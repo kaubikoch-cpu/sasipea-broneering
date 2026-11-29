@@ -39,6 +39,9 @@ final class Settings {
 			// ja kas tuubi lattu võtmisel kantakse see vaikimisi ka veebipoe laost maha.
 			'color_material'      => 'varv',
 			'color_from_shop'     => true,
+			// Kui värvilaos jääb grammidest puudu, võetakse poe laost ise uus pakend; valikus on ka poe tooted selle kaubamärgiga.
+			'color_auto_shop'     => true,
+			'color_brand'         => 'Fuente',
 			// Veebipoe (WooCommerce) ühendus toodete otsinguks ja lao mahaarvamiseks.
 			'woo_url'             => '',
 			'woo_key'             => '',

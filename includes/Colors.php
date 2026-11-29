@@ -249,6 +249,104 @@ final class Colors {
 		return null;
 	}
 
+	/** Teated viimasest kulu lisamisest (nt "poe laost võeti 1 pakend"), kasutajale näitamiseks. */
+	public static array $notes = array();
+
+	/** Kas teadete seas on ebaõnnestumine (poest ei saanud pakendit). */
+	public static bool $failed = false;
+
+	/**
+	 * Mitu pakendit tuleb juurde võtta, et laos oleks vajalik kogus. Puhas funktsioon.
+	 * Miinuses laoseis tehakse samuti tasa. Korraga kuni 5 pakendit (kaitse näpuvea vastu).
+	 */
+	public static function packs_needed( float $stock_g, float $need_g, float $pack_g ): int {
+		if ( $pack_g <= 0 || $need_g <= $stock_g ) {
+			return 0;
+		}
+		return (int) min( 5, ceil( round( $need_g - $stock_g, 2 ) / $pack_g ) );
+	}
+
+	/**
+	 * Kui värvilaos on vajalikust vähem ja värv on poe tootega seotud, võetakse poe laost puuduvad
+	 * pakendid (0 € sisekasutuse tellimus) ja lisatakse värvilattu. Kasutamata jääk jääb värvilattu.
+	 * Kui pood keeldub (toode otsas, võtmel pole kirjutamisõigust), tööd ei peatata: kulu läheb kirja
+	 * ja laoseis miinusesse, kasutaja saab teate.
+	 */
+	private static function restock_from_shop( array $c, float $grams ): void {
+		$packs = self::packs_needed( (float) $c['stock_g'], $grams, (float) $c['pack_g'] );
+		if ( ! $packs || ! $c['woo_pid'] || ! Integrations\Woo::enabled() || empty( Settings::get()['color_auto_shop'] ) ) {
+			return;
+		}
+		$sold = Integrations\Woo::sell( $c['woo_pid'], $c['woo_vid'], $packs, __( 'Akadeemia sisekasutus (värviladu)', 'sasipea-broneering' ), true );
+		if ( is_wp_error( $sold ) ) {
+			self::$failed = true;
+			/* translators: 1: colour name, 2: error message */
+			self::$notes[] = sprintf( __( '%1$s: poe laost ei saanud pakendit võtta (%2$s). Kulu läks kirja, värvilao seis on miinuses.', 'sasipea-broneering' ), $c['title'], $sold->get_error_message() );
+			return;
+		}
+		self::move(
+			array(
+				'color_id'     => $c['id'],
+				'kind'         => 'in',
+				'grams'        => $packs * $c['pack_g'],
+				'woo_order_id' => (int) $sold['order_id'],
+				/* translators: %d: number of packs */
+				'note'         => sprintf( _n( '%d pakend veebipoe laost (automaatselt)', '%d pakendit veebipoe laost (automaatselt)', $packs, 'sasipea-broneering' ), $packs ),
+			)
+		);
+		/* translators: 1: colour name, 2: packs, 3: grams left */
+		self::$notes[] = sprintf( __( '%1$s: poe laost võeti %2$d pakend(it), värvilattu jääb %3$s.', 'sasipea-broneering' ), $c['title'], $packs, self::g( $c['stock_g'] + $packs * $c['pack_g'] - $grams ) );
+	}
+
+	/**
+	 * Valiku võti värvi id-ks. "woo:<toode>:<variatsioon>" on poe toode, mida värvilaos veel pole:
+	 * see lisatakse värvilattu poe tootenimekirja koopia andmetega (ainult koopias olev toode).
+	 */
+	public static function resolve( string $key ): int {
+		if ( ! preg_match( '/^woo:(\d+):(\d+)$/', $key, $m ) ) {
+			return (int) $key;
+		}
+		foreach ( Integrations\Woo::index()['items'] as $it ) {
+			if ( (int) $it['p'] === (int) $m[1] && (int) $it['v'] === (int) $m[2] ) {
+				[ $id ] = self::create_from_shop( (int) $it['p'], (int) $it['v'], (string) $it['n'], (string) $it['s'], (string) $it['g'] );
+				return $id;
+			}
+		}
+		return 0;
+	}
+
+	/**
+	 * Poe tooted (nimes kaubamärk, vaikimisi "Fuente"), mida värvilaos veel pole. Tulevad valikusse
+	 * märkega "poe laos"; esimesel kasutamisel lisatakse värvilattu ja võetakse poest pakend.
+	 *
+	 * @param list<array> $index   poe tootenimekirja koopia
+	 * @param list<string> $linked olemasolevad seosed kujul "toode:variatsioon"
+	 */
+	public static function shop_candidates( array $index, string $brand, array $linked ): array {
+		$out = array();
+		foreach ( self::filter_index( $index, $brand ) as $it ) {
+			if ( in_array( (int) $it['p'] . ':' . (int) $it['v'], $linked, true ) ) {
+				continue;
+			}
+			$name  = (string) $it['n'];
+			$ox    = self::is_ox_name( $name );
+			$code  = $ox ? self::ox_code( $name ) : self::code_from_name( $name );
+			$out[] = array(
+				'id'    => 'woo:' . (int) $it['p'] . ':' . (int) $it['v'],
+				'code'  => $code,
+				'name'  => $name,
+				'sku'   => (string) $it['s'],
+				'pack'  => self::g( self::pack_from_name( $name ) ),
+				'is_ox' => $ox,
+				'ratio' => self::ratio_from_name( $name ),
+				'title' => trim( $code . ' – ' . $name, ' –' ),
+				'stock' => self::g( 0 ),
+				'level' => 'shop',
+			);
+		}
+		return $out;
+	}
+
 	/**
 	 * Märgib broneeringule kulunud värvi: laoseis väheneb ja (kui seadistatud) lisandub materjali rida kliendi arvele.
 	 * Laoseis võib minna miinusesse: töö ei tohi jääda seisma, kui tuub on lattu võtmata.
@@ -262,6 +360,7 @@ final class Colors {
 		if ( ! $c || $grams <= 0 ) {
 			return new \WP_Error( 'sb_invalid', __( 'Vali värv ja sisesta grammid.', 'sasipea-broneering' ), array( 'status' => 400 ) );
 		}
+		self::restock_from_shop( $c, $grams );
 		$sale_id = null;
 		$mat     = self::bill_material( $c['bill'] );
 		if ( $mat && ! Kassa::paid_booking_ids( array( (int) $booking['id'] ) ) ) {
@@ -379,6 +478,21 @@ final class Colors {
 			),
 			self::all( true )
 		);
+	}
+
+	/** Valik koos poe toodetega, mida värvilaos veel pole (kui automaatne poest võtmine on sees). */
+	public static function picker_with_shop(): array {
+		global $wpdb;
+		$own = self::picker();
+		$s   = Settings::get();
+		if ( ! Integrations\Woo::enabled() || empty( $s['color_auto_shop'] ) || '' === trim( (string) $s['color_brand'] ) ) {
+			return $own;
+		}
+		$linked = array();
+		foreach ( $wpdb->get_results( 'SELECT woo_product_id, woo_variation_id FROM ' . self::t( 'colors' ) . ' WHERE woo_product_id > 0', ARRAY_A ) ?: array() as $r ) {
+			$linked[] = (int) $r['woo_product_id'] . ':' . (int) $r['woo_variation_id'];
+		}
+		return array_merge( $own, self::shop_candidates( Integrations\Woo::index()['items'], (string) $s['color_brand'], $linked ) );
 	}
 
 	/* ================= Leht ================= */
@@ -510,13 +624,22 @@ final class Colors {
 			return;
 		}
 		$mat = self::bill_material();
-		echo '<h2>' . esc_html__( 'Kliendi arve', 'sasipea-broneering' ) . '</h2><div class="sb-c-cards"><div class="sb-c-card">';
+		echo '<h2>' . esc_html__( 'Kliendi arve ja poe ladu', 'sasipea-broneering' ) . '</h2><div class="sb-c-cards"><div class="sb-c-card">';
 		self::form_open( 'bill' );
 		echo '<label for="sb-c-bill">' . esc_html__( 'Kulunud värv läheb kliendi arvele', 'sasipea-broneering' ) . '</label><select id="sb-c-bill" name="material"><option value="">' . esc_html__( 'ei lisa arvele (ainult ladu ja kliendikaart)', 'sasipea-broneering' ) . '</option>';
 		foreach ( (array) Settings::get()['materials'] as $m ) {
 			printf( '<option value="%s"%s>%s (%s/g)</option>', esc_attr( $m['id'] ), selected( $mat && $mat['id'] === $m['id'], true, false ), esc_html( $m['name'] ), esc_html( Settings::money( (int) $m['cents_per_g'] ) ) );
 		}
-		echo '</select><p class="description">' . esc_html__( 'Grammihinda muudetakse seadetes materjalide all. Makstud arvele ridu juurde ei lisata.', 'sasipea-broneering' ) . '</p><button class="button" type="submit">' . esc_html__( 'Salvesta', 'sasipea-broneering' ) . '</button></form></div></div>';
+		echo '</select><p class="description">' . esc_html__( 'Grammihinda muudetakse seadetes materjalide all. Makstud arvele ridu juurde ei lisata.', 'sasipea-broneering' ) . '</p>';
+		if ( Integrations\Woo::enabled() ) {
+			$set = Settings::get();
+			echo '<label class="sb-c-check"><input type="checkbox" name="auto_shop" value="1"' . checked( ! empty( $set['color_auto_shop'] ), true, false ) . '> ' . esc_html__( 'Kui värvilaos jääb grammidest puudu, võta poe laost ise uus pakend', 'sasipea-broneering' ) . '</label>';
+			echo '<label for="sb-c-brand">' . esc_html__( 'Otsingus näita ka poe tooteid, mille nimes on', 'sasipea-broneering' ) . '</label><input type="text" id="sb-c-brand" name="brand" value="' . esc_attr( (string) $set['color_brand'] ) . '">';
+			echo '<p class="description">' . esc_html__( 'Pakend läheb poe laost maha 0 € tellimusega "Akadeemia sisekasutus", kasutamata jääk jääb värvilattu.', 'sasipea-broneering' ) . '</p>';
+		} else {
+			echo '<input type="hidden" name="auto_shop" value="1"><input type="hidden" name="brand" value="' . esc_attr( (string) Settings::get()['color_brand'] ) . '">';
+		}
+		echo '<button class="button" type="submit">' . esc_html__( 'Salvesta', 'sasipea-broneering' ) . '</button></form></div></div>';
 	}
 
 	private static function edit_form( array $c ): void {
@@ -829,6 +952,12 @@ final class Colors {
 
 	public static function handle_bill(): void {
 		Admin::guard( 'sb_manage_settings', 'sb_color_bill' );
+		Settings::update(
+			array(
+				'color_auto_shop' => (bool) Admin::post( 'auto_shop' ),
+				'color_brand'     => mb_substr( Admin::post( 'brand' ), 0, 60 ),
+			)
+		);
 		$id = Admin::post( 'material' );
 		$ok = '' === $id || in_array( $id, array_map( 'strval', array_column( (array) Settings::get()['materials'], 'id' ) ), true );
 		if ( $ok ) {

@@ -87,6 +87,34 @@ final class ColorsTest extends TestCase {
 		$this->assertSame( 1.0, Colors::ratio_from_name( 'Fuente Shine 7.1 60 ml' ) );
 	}
 
+	public function test_mitu_pakendit_poest_juurde(): void {
+		$this->assertSame( 0, Colors::packs_needed( 100.0, 80.0, 100.0 ) );
+		$this->assertSame( 0, Colors::packs_needed( 80.0, 80.0, 100.0 ) );
+		$this->assertSame( 1, Colors::packs_needed( 0.0, 80.0, 100.0 ) );
+		$this->assertSame( 1, Colors::packs_needed( 20.0, 80.0, 100.0 ) );
+		$this->assertSame( 2, Colors::packs_needed( 20.0, 150.0, 100.0 ) );
+		$this->assertSame( 2, Colors::packs_needed( -30.0, 80.0, 60.0 ) );
+		$this->assertSame( 5, Colors::packs_needed( 0.0, 5000.0, 100.0 ) );
+		$this->assertSame( 0, Colors::packs_needed( 0.0, 50.0, 0.0 ) );
+	}
+
+	public function test_poe_tooted_mida_varvilaos_pole(): void {
+		$index = array(
+			array( 'p' => 1, 'v' => 0, 'n' => 'Fuente Cream 7.1 100 ml', 's' => 'F71', 'g' => '' ),
+			array( 'p' => 2, 'v' => 0, 'n' => 'Šampoon 250 ml', 's' => 'S1', 'g' => '' ),
+			array( 'p' => 3, 'v' => 0, 'n' => 'Fuente Oxidant 6% 1000 ml', 's' => 'FO6', 'g' => '' ),
+			array( 'p' => 4, 'v' => 9, 'n' => 'Fuente Shine 8.3 60 ml', 's' => 'FS83', 'g' => '' ),
+		);
+		$c = Colors::shop_candidates( $index, 'Fuente', array( '1:0' ) );
+		$this->assertSame( array( 'woo:3:0', 'woo:4:9' ), array_column( $c, 'id' ) );
+		$this->assertSame( true, $c[0]['is_ox'] );
+		$this->assertSame( '6%', $c[0]['code'] );
+		$this->assertSame( '8.3', $c[1]['code'] );
+		$this->assertSame( '60 g', $c[1]['pack'] );
+		$this->assertSame( 'shop', $c[1]['level'] );
+		$this->assertSame( array(), Colors::shop_candidates( $index, '', array() ) );
+	}
+
 	public function test_poe_nimekirjast_ainult_fuente(): void {
 		$items = array(
 			array( 'p' => 1, 'v' => 0, 'n' => 'Fuente Colour 7.1 100 ml', 's' => 'F71', 'g' => '' ),

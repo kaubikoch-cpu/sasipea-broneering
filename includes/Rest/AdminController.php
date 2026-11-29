@@ -408,7 +408,9 @@ final class AdminController {
 			'color_uses'   => \SB\Colors::uses_for_booking( (int) $b['id'] ),
 			'last_formula' => $prev,
 			'sales'        => Repo::sales_for_booking( (int) $b['id'] ),
-			'colors'       => \SB\Colors::picker(),
+			'colors'       => \SB\Colors::picker_with_shop(),
+			'notice'       => implode( ' ', \SB\Colors::$notes ),
+			'notice_bad'   => \SB\Colors::$failed,
 		);
 	}
 
@@ -422,16 +424,17 @@ final class AdminController {
 			return new \WP_Error( 'sb_invalid', __( 'Sisesta grammid numbrina, nt 30 või 25,5.', 'sasipea-broneering' ), array( 'status' => 400 ) );
 		}
 		// Vesinik samas segus: kontrollitakse enne, et värv ei läheks kirja ilma vesinikuta.
-		$ox_id = (int) $req->get_param( 'ox_id' );
-		$ox_g  = null;
-		if ( $ox_id ) {
+		$ox_key = (string) $req->get_param( 'ox_id' );
+		$ox_id  = '' !== $ox_key && '0' !== $ox_key ? \SB\Colors::resolve( $ox_key ) : 0;
+		$ox_g   = null;
+		if ( '' !== $ox_key && '0' !== $ox_key ) {
 			$ox   = \SB\Colors::get( $ox_id );
 			$ox_g = \SB\Colors::parse_grams( (string) $req->get_param( 'ox_grams' ) );
 			if ( ! $ox || ! $ox['is_ox'] || null === $ox_g ) {
 				return new \WP_Error( 'sb_invalid', __( 'Vali vesinik ja sisesta selle grammid või vali "ilma vesinikuta".', 'sasipea-broneering' ), array( 'status' => 400 ) );
 			}
 		}
-		$id = \SB\Colors::add_use( $b, (int) $req->get_param( 'color_id' ), $g );
+		$id = \SB\Colors::add_use( $b, \SB\Colors::resolve( (string) $req->get_param( 'color_id' ) ), $g );
 		if ( is_wp_error( $id ) ) {
 			return $id;
 		}
@@ -444,7 +447,7 @@ final class AdminController {
 	public static function color_use_delete( \WP_REST_Request $req ) {
 		$bid = \SB\Colors::delete_use( (int) $req['id'] );
 		$b   = $bid ? Repo::booking( $bid ) : null;
-		return $b ? self::color_state( $b ) : array( 'color_uses' => array(), 'sales' => array(), 'colors' => \SB\Colors::picker(), 'last_formula' => '' );
+		return $b ? self::color_state( $b ) : array( 'color_uses' => array(), 'sales' => array(), 'colors' => \SB\Colors::picker_with_shop(), 'last_formula' => '', 'notice' => '' );
 	}
 
 	/** Toote otsing veebipoest nime, tootekoodi või triipkoodi järgi. */

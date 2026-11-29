@@ -35,12 +35,13 @@
 	}
 
 	function colorBox(b, opts) {
-		var api = opts.api, drawSales = opts.onChange, C = { colorsUrl: opts.colorsUrl };
+		var api = opts.api, drawSales = opts.onChange, C = { colorsUrl: opts.colorsUrl, autoShop: (b.colors || []).some(function (c) { return c.level === 'shop'; }) || !!b.color_auto };
 		var colors = b.colors || [];
 		var chosen = null;
 		var box = h('div', { class: 'sb-p-colors' });
 		var list = h('ul', { class: 'sb-p-sales-list' });
 		var err = h('div', { class: 'sb-p-err', role: 'alert' });
+		var note = h('div', { class: 'sb-p-note' + (opts.noticeBad ? ' is-bad' : ''), role: 'status' }, opts.notice || '');
 		var results = h('ul', { class: 'sb-p-color-results', role: 'listbox', 'aria-label': 'Leitud värvid' });
 		var pick = h('input', { id: 'sb-color-q', type: 'search', autocomplete: 'off', placeholder: 'otsi: nimi või kood, nt cream 7.1', 'aria-label': 'Otsi värvi nime või koodi järgi' });
 		var grams = h('input', { id: 'sb-color-g', type: 'text', inputmode: 'decimal', placeholder: 'grammid', 'aria-label': 'Grammid', style: 'width:90px' });
@@ -51,12 +52,13 @@
 		var oxG = h('input', { id: 'sb-color-oxg', type: 'text', inputmode: 'decimal', placeholder: 'g', 'aria-label': 'Vesiniku grammid', style: 'width:70px' });
 		var ratioRow = h('span', { class: 'sb-p-ratio', role: 'group', 'aria-label': 'Segusuhe värv : vesinik' });
 		var oxRow = h('div', { class: 'sb-p-ox', hidden: true }, h('label', { for: 'sb-color-ox' }, 'Vesinik'), oxSel, ratioRow, oxG, h('span', { class: 'sb-p-hint' }, 'g'));
+		function where(c) { return c.level === 'shop' ? 'poe laos' : 'laos ' + c.stock; }
 		function num(v) { var n = parseFloat(String(v).replace(',', '.')); return isNaN(n) ? 0 : n; }
 		function oxList() { return colors.filter(function (c) { return c.is_ox; }); }
 		function fillOx() {
 			oxSel.textContent = '';
 			oxSel.appendChild(h('option', { value: '' }, '— vali vesinik —'));
-			oxList().forEach(function (o) { oxSel.appendChild(h('option', { value: o.id, selected: String(o.id) === oxLast }, o.title + ' (laos ' + o.stock + ')')); });
+			oxList().forEach(function (o) { oxSel.appendChild(h('option', { value: o.id, selected: String(o.id) === oxLast }, o.title + ' (' + where(o) + ')')); });
 		}
 		function drawRatio() {
 			ratioRow.textContent = '';
@@ -82,7 +84,9 @@
 			pick.value = c.title;
 			showOx(c);
 			results.textContent = '';
-			results.appendChild(h('li', { class: 'sb-p-hint' + (c.level !== 'ok' ? ' sb-p-warn' : '') }, 'Laos ' + c.stock + ' (pakend ' + c.pack + ')' + (c.level === 'out' ? '. Otsas, võta uus pakend lattu.' : '')));
+			results.appendChild(h('li', { class: 'sb-p-hint' }, c.level === 'shop'
+				? 'Värvilaos seda veel pole. Lisamisel võetakse poe laost 1 pakend (' + c.pack + '), jääk jääb värvilattu.'
+				: 'Värvilaos ' + c.stock + ' (pakend ' + c.pack + ').' + (C.autoShop && c.level !== 'ok' ? ' Kui jääb puudu, võetakse poe laost uus pakend.' : (c.level === 'out' ? ' Otsas, võta uus pakend lattu.' : ''))));
 			grams.focus();
 		}
 		function search() {
@@ -95,15 +99,17 @@
 			hits.slice(0, 8).forEach(function (c) {
 				results.appendChild(h('li', null, h('button', { type: 'button', class: 'sb-p-color-hit', role: 'option', onclick: function () { choose(c); } },
 					h('span', null, h('strong', null, c.code), c.code ? ' ' : '', c.name),
-					h('small', { class: c.level !== 'ok' ? 'sb-p-warn' : '' }, 'laos ' + c.stock))));
+					h('small', { class: c.level === 'out' || c.level === 'low' ? 'sb-p-warn' : '' }, where(c)))));
 			});
 			if (hits.length > 8) results.appendChild(h('li', { class: 'sb-p-hint' }, 'Veel ' + (hits.length - 8) + ' vastet, täpsusta otsingut.'));
 			return hits;
 		}
 		function apply(r) {
 			colors = r.colors || colors;
+			note.textContent = r.notice || '';
+			note.className = 'sb-p-note' + (r.notice_bad ? ' is-bad' : '');
 			draw(r.color_uses || []);
-			if (drawSales) drawSales(r.sales || []);
+			if (drawSales) drawSales(r.sales || [], r);
 		}
 		function draw(uses) {
 			list.textContent = '';
@@ -124,7 +130,7 @@
 			var data = { booking_id: b.id, color_id: chosen.id, grams: grams.value };
 			if (!oxRow.hidden && (oxManual || ratio > 0) && oxG.value.trim() !== '') {
 				if (!oxSel.value) { err.textContent = 'Vali, millist vesinikku kasutasid, või vali suhteks "ilma".'; oxSel.focus(); return; }
-				data.ox_id = +oxSel.value; data.ox_grams = oxG.value;
+				data.ox_id = oxSel.value; data.ox_grams = oxG.value;
 			}
 			api('admin/color-uses', 'POST', data)
 				.then(function (r) { chosen = null; pick.value = ''; grams.value = ''; results.textContent = ''; showOx(null); apply(r); pick.focus(); })
@@ -151,6 +157,7 @@
 		} else {
 			box.appendChild(h('p', { class: 'sb-p-hint' }, 'Värviladu on tühi. ', C.colorsUrl ? h('a', { href: C.colorsUrl }, 'Lisa värvid värvilattu') : 'Lisa värvid värvilattu.'));
 		}
+		box.appendChild(note);
 		box.appendChild(err);
 		draw(b.color_uses || []);
 		return box;
@@ -181,7 +188,10 @@
 		var api = makeApi(el.getAttribute('data-rest'), el.getAttribute('data-nonce'));
 		api('admin/bookings/' + el.getAttribute('data-booking')).then(function (b) {
 			el.textContent = '';
-			el.appendChild(colorBox(b, { api: api, colorsUrl: el.getAttribute('data-colors-url'), onChange: function () { window.location.reload(); } }));
+			var kept = '', bad = false;
+			try { kept = window.sessionStorage.getItem('sbColorNote') || ''; bad = kept.charAt(0) === '!'; if (bad) kept = kept.slice(1); window.sessionStorage.removeItem('sbColorNote'); } catch (e) {}
+			var box = colorBox(b, { api: api, colorsUrl: el.getAttribute('data-colors-url'), notice: kept, noticeBad: bad, onChange: function (sales, r) { try { if (r && r.notice) window.sessionStorage.setItem('sbColorNote', (r.notice_bad ? '!' : '') + r.notice); } catch (e) {} window.location.reload(); } });
+			el.appendChild(box);
 		}).catch(function (e) { el.textContent = e.message; });
 	}
 })();

@@ -22,3 +22,6 @@
 .sb-p-ox select { flex: 1 1 170px; max-width: 260px; }
 .sb-p-ratio { display: inline-flex; gap: 4px; }
 .sb-p-ratio .button { min-width: 0; padding: 0 9px; }
+.sb-p-note { margin-top: 8px; padding: 6px 10px; border-radius: 6px; background: #e7f4ec; color: #17663a; font-weight: 600; }
+.sb-p-note:empty { display: none; }
+.sb-p-note.is-bad { background: #fde2e1; color: #8a1f1b; }
