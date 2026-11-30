@@ -249,7 +249,7 @@ final class Kassa {
 			.sb-kassa .sb-k-total strong{font-size:30px}
 			.sb-kassa .sb-k-methods{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 14px}
 			.sb-kassa .sb-k-methods label{flex:1 1 90px;display:flex;align-items:center;justify-content:center;gap:6px;padding:10px;border:1px solid #c3c4c7;border-radius:8px;background:#fff;font-weight:600;cursor:pointer}
-			.sb-kassa .sb-k-methods label:has(input:checked){border-color:#8a2b52;background:#f6e9ef}
+			.sb-kassa .sb-k-methods label:has(input:checked){border-color:#0f1114;background:#f3f4f6}
 			.sb-kassa .sb-k-colors{margin:14px 0 4px;padding-top:6px;border-top:1px solid #e3e3e6}
 			.sb-kassa .sb-k-colors h3{margin:10px 0 8px}
 			.sb-kassa .sb-k-colors input[type=search]{min-height:36px}
@@ -259,7 +259,7 @@ final class Kassa {
 			.sb-kassa .sb-k-shop input{width:100%}
 			.sb-kassa .sb-k-hits{display:block}
 			.sb-kassa .sb-k-hits button{display:flex;justify-content:space-between;gap:10px;width:100%;margin-top:4px;padding:8px 10px;border:1px solid #c3c4c7;border-radius:6px;background:#fff;text-align:left;font:inherit;cursor:pointer}
-			.sb-kassa .sb-k-hits button:hover,.sb-kassa .sb-k-hits button:focus{border-color:#8a2b52;background:#f6e9ef}
+			.sb-kassa .sb-k-hits button:hover,.sb-kassa .sb-k-hits button:focus{border-color:#0f1114;background:#f3f4f6}
 			.sb-kassa .sb-k-hits button[disabled]{opacity:.55;cursor:not-allowed}
 			.sb-kassa .sb-k-hits small{color:#50575e;white-space:nowrap}
 			.sb-kassa .sb-k-hits em{display:block;margin-top:4px;color:#50575e;font-style:normal}

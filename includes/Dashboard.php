@@ -480,7 +480,22 @@ final class Dashboard {
 		echo '<div class="wrap sbd-home">';
 		echo '<p class="sbd-eyebrow">' . esc_html( Format::date_long( $now ) ) . '</p>';
 		/* translators: %s: user's first name */
-		echo '<h1>' . esc_html( sprintf( __( 'Tere, %s!', 'sasipea-broneering' ), $user->first_name ?: $user->display_name ) ) . '</h1>';
+		echo '<div class="sbd-headrow"><h1>' . esc_html( sprintf( __( 'Tere, %s!', 'sasipea-broneering' ), $user->first_name ?: $user->display_name ) ) . '</h1>';
+		if ( $manager ) {
+			echo '<a class="sbd-pill" href="' . esc_url( Settings::booking_url() ) . '" target="_blank" rel="noopener">' . self::icon( 'link' ) . esc_html__( 'Klientide broneerimise leht', 'sasipea-broneering' ) . '</a>'; // phpcs:ignore WordPress.Security.EscapeOutput -- ikoon on staatiline SVG.
+		}
+		echo '</div>';
+
+		// Kiirlingid: pehmed pillinupud nendele vaadetele, mida see kasutaja näha tohib.
+		$views = self::views();
+		$quick = array( 'paevaplaan' => 'blue', 'kassa' => 'amber', 'toograafik' => 'green', 'kliendid' => 'purple', 'varviladu' => 'red', 'tasud' => 'purple' );
+		echo '<nav class="sbd-quick" aria-label="' . esc_attr__( 'Kiirlingid', 'sasipea-broneering' ) . '">';
+		foreach ( $quick as $key => $tone ) {
+			if ( isset( $views[ $key ] ) && ( 'tasud' !== $key || ! $manager ) ) {
+				echo '<a class="sbd-pill is-' . esc_attr( $tone ) . '" href="' . esc_url( self::url( $key ) ) . '">' . self::icon( $views[ $key ]['icon'] ) . esc_html( $views[ $key ]['label'] ) . '</a>'; // phpcs:ignore WordPress.Security.EscapeOutput -- ikoon on staatiline SVG.
+			}
+		}
+		echo '</nav>';
 
 		if ( $manager && ModellidModule::$legacy ) {
 			echo '<div class="notice notice-info"><p>' . esc_html__( 'Modellide andmebaas on nüüd broneerimissüsteemi osa, kuid vana plugin "Sasipea Modellid" on veel sisse lülitatud.', 'sasipea-broneering' ) . ' <a href="' . esc_url( self::url( 'modellid' ) ) . '">' . esc_html__( 'Ava Modellid ja lülita üle', 'sasipea-broneering' ) . '</a></p></div>';
@@ -538,9 +553,6 @@ final class Dashboard {
 		}
 		echo '</div>';
 
-		if ( $manager ) {
-			echo '<p class="sbd-links"><a href="' . esc_url( Settings::booking_url() ) . '" target="_blank" rel="noopener">' . esc_html__( 'Ava klientide broneerimise leht', 'sasipea-broneering' ) . ' ↗</a></p>';
-		}
 		echo '</div>';
 	}
 
@@ -596,6 +608,7 @@ final class Dashboard {
 			'inbox'    => '<path d="M3 13l3-8h12l3 8v6H3z"/><path d="M3 13h5l1 3h6l1-3h5"/>',
 			'drop'     => '<path d="M12 3c3.5 4.2 6 7.4 6 10.5a6 6 0 01-12 0C6 10.4 8.5 7.2 12 3z"/><path d="M9.5 14.5a2.6 2.6 0 002.5 2.5"/>',
 			'logout'   => '<path d="M9 4H5v16h4M15 8l4 4-4 4M19 12H9"/>',
+			'link'     => '<path d="M8 16L18 6M10 6h8v8"/>',
 		);
 		return '<svg class="sbd-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . ( $paths[ $name ] ?? '' ) . '</svg>';
 	}
@@ -652,10 +665,10 @@ final class Dashboard {
 		$set    = Settings::get();
 		$user   = wp_get_current_user();
 		$groups = array(
-			''          => '',
-			'raha'      => __( 'Raha ja ladu', 'sasipea-broneering' ),
-			'seadistus' => __( 'Seadistus', 'sasipea-broneering' ),
-			'konto'     => __( 'Konto', 'sasipea-broneering' ),
+			''          => array( __( 'Igapäevatöö', 'sasipea-broneering' ), 'calendar' ),
+			'raha'      => array( __( 'Raha ja ladu', 'sasipea-broneering' ), 'coins' ),
+			'seadistus' => array( __( 'Seadistus', 'sasipea-broneering' ), 'gear' ),
+			'konto'     => array( __( 'Konto', 'sasipea-broneering' ), 'user' ),
 		);
 		self::head( $views[ $current ]['label'] ?? __( 'Töölaud', 'sasipea-broneering' ) );
 		echo '<body class="sbd sbd-view-' . esc_attr( $current ) . '"><a class="sbd-skip" href="#sbd-main">' . esc_html__( 'Liigu sisu juurde', 'sasipea-broneering' ) . '</a>';
@@ -672,14 +685,12 @@ final class Dashboard {
 					echo '</ul>';
 				}
 				$open = $v['group'];
-				if ( '' !== $groups[ $open ] ) {
-					echo '<p class="sbd-group">' . esc_html( $groups[ $open ] ) . '</p>';
-				}
+				echo '<p class="sbd-group is-' . esc_attr( '' !== $open ? $open : 'too' ) . '">' . self::icon( $groups[ $open ][1] ) . '<span>' . esc_html( $groups[ $open ][0] ) . '</span></p>'; // phpcs:ignore WordPress.Security.EscapeOutput -- ikoon on staatiline SVG.
 				echo '<ul>';
 			}
-			echo '<li><a href="' . esc_url( self::url( $key ) ) . '"' . ( $key === $active ? ' class="is-current" aria-current="page"' : '' ) . '>' . self::icon( $v['icon'] ) . '<span>' . esc_html( $v['label'] ) . '</span></a></li>'; // phpcs:ignore WordPress.Security.EscapeOutput -- ikoon on staatiline SVG.
+			echo '<li><a href="' . esc_url( self::url( $key ) ) . '"' . ( $key === $active ? ' class="is-current" aria-current="page"' : '' ) . '>' . esc_html( $v['label'] ) . '</a></li>';
 		}
-		echo '<li><a href="' . esc_url( wp_logout_url( self::url() ) ) . '">' . self::icon( 'logout' ) . '<span>' . esc_html__( 'Logi välja', 'sasipea-broneering' ) . '</span></a></li></ul>'; // phpcs:ignore WordPress.Security.EscapeOutput
+		echo '<li><a href="' . esc_url( wp_logout_url( self::url() ) ) . '">' . esc_html__( 'Logi välja', 'sasipea-broneering' ) . '</a></li></ul>';
 		echo '<div class="sbd-who"><span class="sbd-avatar" aria-hidden="true">' . esc_html( mb_strtoupper( mb_substr( $user->display_name, 0, 1 ) ) ) . '</span><span><strong>' . esc_html( $user->display_name ) . '</strong><small>' . esc_html( self::role_label() ) . '</small></span></div>';
 		echo '</nav><div class="sbd-shade"></div>';
 		echo '<main id="sbd-main" class="sbd-main">' . $body . '</main>'; // phpcs:ignore WordPress.Security.EscapeOutput -- vaated escape'ivad ise.

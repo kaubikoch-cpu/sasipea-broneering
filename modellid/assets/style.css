@@ -1,19 +1,19 @@
 /* Modellide andmebaas (broneerimissüsteemi osa): avalik registreerimisvorm ja töölaua vaated */
 .sam {
 	/* Samad värvid mis broneerimislehel (booking.css) ja salongi töölaual (dashboard.css). */
-	--sam-gold: #8a2b52;
-	--sam-gold-dark: #6d1f40;
+	--sam-gold: #0f1114;
+	--sam-gold-dark: #2a2d33;
 	--sam-accent-ink: #ffffff;
-	--sam-ink: #1f1f1f;
-	--sam-muted: #555555;
-	--sam-line: #c9c9c9;
-	--sam-soft: #f6f1f3;
+	--sam-ink: #0f1114;
+	--sam-muted: #5c6269;
+	--sam-line: #dfe2e6;
+	--sam-soft: #f3f4f6;
 	--sam-bg: #ffffff;
-	--sam-ok: #e9f3ec;
-	--sam-ok-ink: #145a2a;
-	--sam-err: #fbeaea;
-	--sam-err-ink: #a3161a;
-	--sam-radius: 10px;
+	--sam-ok: #e2f5ea;
+	--sam-ok-ink: #14663a;
+	--sam-err: #fbe9e9;
+	--sam-err-ink: #b42f2f;
+	--sam-radius: 16px;
 	color: var(--sam-ink);
 	font-size: 16px;
 	line-height: 1.5;
@@ -37,16 +37,16 @@
 /* Nupud */
 .sam-btn, .sam .login-submit input[type=submit] {
 	display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-	min-height: 44px; padding: 10px 20px; border-radius: var(--sam-radius);
-	border: 1px solid var(--sam-line); background: #fff; color: var(--sam-ink);
+	min-height: 44px; padding: 10px 22px; border-radius: 999px;
+	border: 1px solid transparent; background: var(--sam-soft); color: var(--sam-ink);
 	font: inherit; font-weight: 600; text-decoration: none; cursor: pointer;
 	transition: background .15s, border-color .15s;
 }
-.sam-btn:hover { border-color: var(--sam-gold); }
+.sam-btn:hover { background: #e8eaed; }
 .sam-btn-primary, .sam .login-submit input[type=submit] { background: var(--sam-gold); border-color: var(--sam-gold); color: var(--sam-accent-ink); }
 .sam-btn-primary:hover, .sam .login-submit input[type=submit]:hover { background: var(--sam-gold-dark); border-color: var(--sam-gold-dark); color: var(--sam-accent-ink); }
 .sam-btn-ghost { background: transparent; }
-.sam-btn-danger { border-color: var(--sam-err-ink); color: var(--sam-err-ink); }
+.sam-btn-danger { background: var(--sam-err); color: var(--sam-err-ink); }
 .sam-btn-small { min-height: 34px; padding: 6px 14px; font-size: .9em; }
 .sam-link-danger { background: none; border: 0; padding: 0; color: var(--sam-err-ink); text-decoration: underline; cursor: pointer; font: inherit; font-size: .85em; }
 .sam-inline { display: inline; margin: 0; }
