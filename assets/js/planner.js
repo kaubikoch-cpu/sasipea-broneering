@@ -602,7 +602,9 @@
 				content.appendChild(statusRow);
 				if (b.email && b.status.indexOf('cancelled') !== 0) content.appendChild(h('p', { class: 'sb-p-notify' }, h('label', null, cancelNote, ' Tühistamisel teavita klienti e-kirjaga')));
 				content.appendChild(h('p', null, h('button', { type: 'button', class: 'button', onclick: function () { dlg.close(); bookingDialog(b, {}); } }, 'Muuda aega, juuksuriõpilast või teenust')));
-				content.appendChild(salesBox(b));
+				var sales = salesBox(b);
+				content.appendChild(window.SBColors.box(b, { api: api, colorsUrl: C.colorsUrl, onChange: sales.sbDraw }));
+				content.appendChild(sales);
 				if (b.history && b.history.length > 1) {
 					content.appendChild(h('h3', null, 'Kliendi varasemad külastused'));
 					content.appendChild(h('ul', { class: 'sb-p-history' }, b.history.map(function (x) { return h('li', null, x.date + ' · ' + x.service + ' · ' + x.staff + ' · ' + x.status); })));
@@ -647,6 +649,7 @@
 		if (items.shop) box.appendChild(shopSearch(b, draw, err));
 		box.appendChild(err);
 		draw(b.sales || []);
+		box.sbDraw = draw;
 		return box;
 	}
 
