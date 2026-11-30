@@ -1,6 +1,6 @@
 # Sasipea Broneering
 
-Sasipea Akadeemia online-broneerimine ja päevaplaan WordPressi pluginana. Versioon 0.18.0 (1. etapp + kuu töögraafik, tasemed, tasude arvestus, veebipoe ladu, käibemaksu aruanne, oma töölaud /salong/ sidumine modellide andmebaasiga ja kassa).
+Sasipea Akadeemia online-broneerimine ja päevaplaan WordPressi pluginana. Versioon 0.18.1 (1. etapp + kuu töögraafik, tasemed, tasude arvestus, veebipoe ladu, käibemaksu aruanne, oma töölaud /salong/ sidumine modellide andmebaasiga ja kassa).
 
 **NB! Paigalda esmalt staging-keskkonda, mitte päris lehele.**
 
@@ -95,7 +95,7 @@ Kassa on juhendajale ja omanikule (õigus `sb_manage_bookings`), töölaual men�
 
 ## Kujundus (alates 0.18.0)
 
-Töölaud ja avalik broneerimisvorm on minimalistlikud: valge taust, must tekst, suured paksud pealkirjad, pillikujulised nupud (põhinupp must, ülejäänud helehallid), ümarate nurkadega heledad teatekastid ja pehmed pastelsed toonid olekute jaoks. Töölaua vasak menüü on rühmadena (Igapäevatöö, Raha ja ladu, Seadistus, Konto): rühmal on ikoon, lingid on hallid ja aktiivne on paksus kirjas. Avalehel on kiirlingid pastelsete pillidena. Juuksuriõpilase enda valitud värv ja broneeringu oleku värvid päevaplaanis jäid alles. Funktsioone see versioon ei muuda.
+Töölaud ja avalik broneerimisvorm on minimalistlikud: valge taust, must tekst, suured paksud pealkirjad, pillikujulised nupud (põhinupp must, ülejäänud helehallid), ümarate nurkadega heledad teatekastid ja pehmed pastelsed toonid olekute jaoks. Töölaua vasak menüü on rühmadena (Igapäevatöö, Raha ja ladu, Seadistus, Konto): rühmal on ikoon, lingid on hallid ja aktiivne on paksus kirjas. Avalehel on kiirlingid pastelsete pillidena. Avalikul broneerimisvormil on alates 0.18.1 musta asemel pastelne liivakuld (nupud, valitud teenus ja päev), et vorm oleks kerge ja õhuline. Juuksuriõpilase enda valitud värv ja broneeringu oleku värvid päevaplaanis jäid alles. Funktsioone see versioon ei muuda.
 
 Värvid on CSS muutujates: töölaual `assets/css/dashboard.css` (`--sbd-*`), avalikul vormil `assets/css/booking.css` (`--sb-*`). WordPressi adminis (Broneeringud → ...) kehtib endiselt WordPressi enda kujundus.
 
