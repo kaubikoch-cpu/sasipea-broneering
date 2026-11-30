@@ -522,7 +522,7 @@ final class Colors {
 			.sb-colors .sb-c-check{font-weight:400!important}
 			.sb-colors .sb-c-big{font-size:26px;font-weight:700;margin:4px 0}
 			.sb-colors .sb-c-hits button{display:flex;justify-content:space-between;gap:10px;width:100%;margin-top:4px;padding:8px 10px;border:1px solid #c3c4c7;border-radius:6px;background:#fff;text-align:left;font:inherit;cursor:pointer}
-			.sb-colors .sb-c-hits button:hover,.sb-colors .sb-c-hits button:focus{border-color:#8a2b52;background:#f6e9ef}
+			.sb-colors .sb-c-hits button:hover,.sb-colors .sb-c-hits button:focus{border-color:#0f1114;background:#f3f4f6}
 			.sb-colors .sb-c-hits small{color:#50575e;white-space:nowrap}
 			.sb-colors .sb-c-plus{color:#17663a}.sb-colors .sb-c-minus{color:#8a1f1b}
 			.sb-colors .sb-c-inline{display:inline}
