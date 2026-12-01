@@ -26,14 +26,24 @@ final class Views {
 		header( 'Content-Type: text/html; charset=utf-8' );
 		echo '<!doctype html><html lang="et"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="robots" content="noindex,nofollow">';
 		echo '<title>' . self::h( $title ) . ' · Sasipea tööd</title>';
-		echo '<link rel="manifest" href="' . esc_url( App::url( 'manifest' ) ) . '"><meta name="theme-color" content="#faf8f4"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Sasipea tööd">';
+		echo '<link rel="manifest" href="' . esc_url( App::url( 'manifest' ) ) . '"><meta name="theme-color" content="#ffffff"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Sasipea tööd">';
 		echo '<link rel="apple-touch-icon" href="' . esc_url( SL_URL . 'assets/icon-192.png' ) . '"><link rel="icon" href="' . esc_url( SL_URL . 'assets/icon-192.png' ) . '">';
 		echo '<link rel="stylesheet" href="' . esc_url( SL_URL . 'assets/app.css?v=' . SL_VERSION ) . '"></head>';
 	}
 
+	private static function icon( string $name ): string {
+		$paths = array(
+			'calendar' => '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+			'coins'    => '<ellipse cx="12" cy="7" rx="8" ry="3.5"/><path d="M4 7v5c0 1.9 3.6 3.5 8 3.5s8-1.6 8-3.5V7"/><path d="M4 12v5c0 1.9 3.6 3.5 8 3.5s8-1.6 8-3.5v-5"/>',
+			'gear'     => '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',
+			'user'     => '<circle cx="12" cy="8" r="4"/><path d="M4 21c.8-4 4-6 8-6s7.2 2 8 6"/>',
+		);
+		return '<svg class="sl-ico" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . ( $paths[ $name ] ?? '' ) . '</svg>';
+	}
+
 	public static function login( string $error = '', bool $logged_in = false ): void {
 		self::head( 'Logi sisse' );
-		echo '<body class="sl-login"><main class="sl-card sl-login-card"><h1>Sasipea tööd</h1><p class="sl-muted">Muude tööde ja lisatasu arvestus</p>';
+		echo '<body class="sl-login"><main class="sl-card sl-login-card"><p class="sl-brandline">' . self::h( get_bloginfo( 'name' ) ) . '</p><h1>Muud tööd</h1><p class="sl-muted">Logi sisse, et panna kirja tehtud tööd ja näha oma lisatasu.</p>';
 		if ( '' !== $error ) {
 			echo '<div class="sl-note sl-err" role="alert">' . self::h( $error ) . '</div>';
 		}
@@ -55,6 +65,7 @@ final class Views {
 			? array(
 				'avaleht'   => 'Avaleht',
 				'ootel'     => 'Ootel',
+				'graafik'   => 'Töögraafik',
 				'kanded'    => 'Kanded',
 				'kokkuvote' => 'Kuu kokkuvõte',
 				'plaan'     => 'Aastaplaan',
@@ -64,6 +75,7 @@ final class Views {
 			)
 			: array(
 				'avaleht' => 'Avaleht',
+				'graafik' => 'Töögraafik',
 				'kuu'     => 'Minu kuu',
 				'plaan'   => 'Aastaplaan',
 			);
@@ -72,6 +84,7 @@ final class Views {
 			'kanne'     => 'entry_form',
 			'ootel'     => 'pending',
 			'kanded'    => 'entries',
+			'graafik'   => 'schedule',
 			'kokkuvote' => 'summary',
 			'kuu'       => 'my_month',
 			'plaan'     => 'plan',
@@ -88,13 +101,42 @@ final class Views {
 
 		self::head( $nav[ $view ] ?? 'Kanne' );
 		$pending = $admin ? Repo::pending_count() : 0;
-		echo '<body><header class="sl-top"><a class="sl-brand" href="' . esc_url( App::url() ) . '">Sasipea tööd</a><span class="sl-who">' . self::h( Access::actor_name() ) . ' · <a href="' . esc_url( wp_logout_url( App::url() ) ) . '">Välju</a></span></header>';
-		echo '<nav class="sl-nav" aria-label="Menüü">';
-		foreach ( $nav as $k => $label ) {
-			$n = ( 'ootel' === $k && $pending ) ? ' <span class="sl-count">' . $pending . '</span>' : '';
-			echo '<a href="' . esc_url( App::url( $k ) ) . '"' . ( $k === $view ? ' class="on" aria-current="page"' : '' ) . '>' . self::h( $label ) . $n . '</a>';
+		$user    = wp_get_current_user();
+		$title   = $nav[ $view ] ?? ( $admin ? 'Kanne' : 'Lisa töö' );
+		$groups  = $admin
+			? array(
+				'too'       => array( 'Igapäevatöö', 'calendar', array( 'avaleht', 'ootel', 'graafik', 'kanded', 'plaan' ) ),
+				'raha'      => array( 'Lisatasu', 'coins', array( 'kokkuvote' ) ),
+				'seadistus' => array( 'Seadistus', 'gear', array( 'tootajad', 'liigid', 'seaded' ) ),
+			)
+			: array(
+				'too'  => array( 'Igapäevatöö', 'calendar', array( 'avaleht', 'kanne', 'graafik', 'plaan' ) ),
+				'raha' => array( 'Lisatasu', 'coins', array( 'kuu' ) ),
+			);
+		$labels  = $nav + array( 'kanne' => 'Lisa töö' );
+		echo '<body><a class="sl-skip" href="#sl-main">Liigu sisu juurde</a>';
+		echo '<header class="sl-top"><button type="button" class="sl-burger" aria-controls="sl-nav" aria-expanded="false" aria-label="Menüü"><span></span><span></span><span></span></button><span class="sl-top-title">' . self::h( $title ) . '</span></header>';
+		echo '<nav id="sl-nav" class="sl-side" aria-label="Menüü"><a class="sl-brand" href="' . esc_url( App::url() ) . '">' . self::h( get_bloginfo( 'name' ) ) . '<small>Muud tööd ja lisatasu</small></a>';
+		foreach ( $groups as $gk => $g ) {
+			echo '<p class="sl-group is-' . esc_attr( $gk ) . '">' . self::icon( $g[1] ) . '<span>' . self::h( $g[0] ) . '</span></p><ul>'; // phpcs:ignore WordPress.Security.EscapeOutput -- staatiline SVG.
+			foreach ( $g[2] as $k ) {
+				$n = ( 'ootel' === $k && $pending ) ? ' <span class="sl-count">' . $pending . '</span>' : '';
+				echo '<li><a href="' . esc_url( App::url( $k ) ) . '"' . ( ( $k === $view && ( 'kanne' !== $k || empty( $_GET['id'] ) ) ) ? ' class="on" aria-current="page"' : '' ) . '>' . self::h( $labels[ $k ] ) . $n . '</a></li>'; // phpcs:ignore WordPress.Security.NonceVerification
+			}
+			echo '</ul>';
 		}
-		echo '</nav><main class="sl-main">';
+		echo '<p class="sl-group is-konto">' . self::icon( 'user' ) . '<span>Konto</span></p><ul>'; // phpcs:ignore WordPress.Security.EscapeOutput
+		// Kui samal lehel on salongi töölaud ja kasutajal on sinna õigus, näita otseteed. Broneerimisplugina koodi ei kutsuta.
+		if ( current_user_can( 'sb_view_own' ) || current_user_can( 'sb_manage_bookings' ) || current_user_can( 'sb_manage_settings' ) ) {
+			$sb   = get_option( 'sb_settings' );
+			$slug = sanitize_title( is_array( $sb ) ? (string) ( $sb['dashboard_slug'] ?? '' ) : '' );
+			if ( in_array( 'sasipea-broneering/sasipea-broneering.php', (array) get_option( 'active_plugins', array() ), true ) ) {
+				echo '<li><a href="' . esc_url( home_url( '/' . ( '' !== $slug ? $slug : 'salong' ) . '/' ) ) . '">Salongi töölaud</a></li>';
+			}
+		}
+		echo '<li><a href="' . esc_url( wp_logout_url( App::url() ) ) . '">Logi välja</a></li></ul>';
+		echo '<div class="sl-who"><span class="sl-avatar" aria-hidden="true">' . self::h( mb_strtoupper( mb_substr( (string) $user->display_name, 0, 1 ) ) ) . '</span><span><strong>' . self::h( $user->display_name ) . '</strong><small>' . ( $admin ? 'Admin' : 'Töötaja' ) . '</small></span></div>';
+		echo '</nav><div class="sl-shade"></div><main id="sl-main" class="sl-main">';
 		foreach ( App::take_flash() as $f ) {
 			echo '<div class="sl-note ' . ( 'err' === $f[0] ? 'sl-err' : 'sl-ok' ) . '" role="' . ( 'err' === $f[0] ? 'alert' : 'status' ) . '">' . self::h( $f[1] ) . '</div>';
 		}
@@ -222,7 +264,7 @@ final class Views {
 				}
 				echo '</select></label>';
 			}
-			echo '<label>Kuupäev<input type="date" name="work_date" value="' . esc_attr( $val( 'work_date', Calc::today() ) ) . '" required></label>';
+			echo '<label>Kuupäev<input type="date" name="work_date" value="' . esc_attr( $val( 'work_date', ( isset( $_GET['kp'] ) && Calc::valid_date( (string) wp_unslash( $_GET['kp'] ) ) ) ? (string) wp_unslash( $_GET['kp'] ) : Calc::today() ) ) . '" required></label>';
 			echo '<div class="sl-row"><label>Algus<input type="time" name="start_time" step="300" value="' . esc_attr( $val( 'start_time' ) ) . '" required></label>';
 			echo '<label>Lõpp<input type="time" name="end_time" step="300" value="' . esc_attr( $val( 'end_time' ) ) . '" required></label></div>';
 			echo '<div class="sl-chips" data-sl-dur><span class="sl-muted">Kestus:</span>';
@@ -451,6 +493,69 @@ final class Views {
 			echo self::entry_row( $e, $types, $emps ); // phpcs:ignore
 		}
 		echo '</div>';
+	}
+
+	/** Töögraafik: töötajad ridades, kuupäevad veergudes (sama ülesehitus mis salongi töölaua töögraafikul). */
+	public static function schedule(): void {
+		$admin = Access::is_admin();
+		$me    = Access::employee();
+		$month = self::month_param();
+		$types = Repo::types();
+		$f     = array( 'month' => $month, 'order' => 'asc' );
+		if ( $admin ) {
+			$emps = array_filter( Repo::employees(), static fn( $e ) => (int) $e['active'] );
+		} else {
+			// Töötaja näeb graafikus ainult enda rida.
+			$emps             = array( (int) $me['id'] => $me );
+			$f['employee_id'] = (int) $me['id'];
+		}
+		$cells = array();
+		$tot   = array();
+		foreach ( Repo::entries( $f ) as $e ) {
+			if ( Calc::REJECTED === $e['status'] ) {
+				continue;
+			}
+			$cells[ (int) $e['employee_id'] ][ $e['work_date'] ][] = $e;
+			$tot[ (int) $e['employee_id'] ]                      = ( $tot[ (int) $e['employee_id'] ] ?? 0 ) + (int) $e['minutes'];
+			if ( ! isset( $emps[ (int) $e['employee_id'] ] ) && $admin ) {
+				$emps[ (int) $e['employee_id'] ] = Repo::employee( (int) $e['employee_id'] );
+			}
+		}
+		list( $first, $last ) = Calc::month_bounds( $month );
+		$days   = (int) substr( $last, 8, 2 );
+		$today  = Calc::today();
+		$locked = null !== Repo::lock( $month );
+		$dn     = array( 1 => 'E', 'T', 'K', 'N', 'R', 'L', 'P' );
+
+		echo '<h1>Töögraafik</h1>';
+		echo '<div class="sl-monthnav"><a class="sl-btn" href="' . esc_url( App::url( 'graafik', array( 'kuu' => Calc::month_shift( $month, -1 ) ) ) ) . '">‹ Eelmine kuu</a><strong class="sl-month">' . self::h( ucfirst( Calc::month_label( $month ) ) ) . '</strong><a class="sl-btn" href="' . esc_url( App::url( 'graafik', array( 'kuu' => Calc::month_shift( $month, 1 ) ) ) ) . '">Järgmine kuu ›</a>' . ( $locked ? ' <span class="sl-badge sl-b-confirmed">Saloninfrasse sisestatud</span>' : '' ) . '</div>';
+		echo '<p class="sl-muted">' . ( $admin ? 'Muude tööde graafik töötajate kaupa. Vajuta kellaajal, et kanne avada, või plussil, et sellele päevale töö või ülesanne lisada.' : 'Sinu muud tööd päevade kaupa. Vajuta kellaajal, et kanne avada, või plussil, et sellele päevale töö lisada.' ) . '</p>';
+		echo '<p class="sl-legend">' . self::badge( Calc::PLANNED ) . ' ' . self::badge( Calc::PENDING ) . ' ' . self::badge( Calc::CONFIRMED ) . '</p>'; // phpcs:ignore
+		echo '<div class="sl-sched-wrap"><table class="sl-sched"><thead><tr><th class="sl-sched-name">Töötaja</th>';
+		for ( $d = 1; $d <= $days; $d++ ) {
+			$date = $month . '-' . sprintf( '%02d', $d );
+			$wd   = (int) gmdate( 'N', strtotime( $date ) );
+			echo '<th class="' . ( $wd >= 6 ? 'sl-off ' : '' ) . ( $date === $today ? 'sl-now' : '' ) . ( 1 === $wd ? ' sl-week' : '' ) . '"><span>' . self::h( $dn[ $wd ] ) . '</span>' . self::h( sprintf( '%02d.%s', $d, substr( $month, 5, 2 ) ) ) . '</th>';
+		}
+		echo '<th class="sl-num">Kokku</th></tr></thead><tbody>';
+		foreach ( $emps as $id => $emp ) {
+			echo '<tr><th class="sl-sched-name"><span class="sl-dot" style="background:' . esc_attr( Calc::COLORS[ (int) $emp['color'] ][1] ?? '#999' ) . '"></span>' . self::h( $emp['name'] ) . '</th>';
+			for ( $d = 1; $d <= $days; $d++ ) {
+				$date = $month . '-' . sprintf( '%02d', $d );
+				$wd   = (int) gmdate( 'N', strtotime( $date ) );
+				$list = $cells[ $id ][ $date ] ?? array();
+				echo '<td class="' . ( $wd >= 6 ? 'sl-off ' : '' ) . ( $date === $today ? 'sl-now ' : '' ) . ( $list ? 'sl-has' : '' ) . ( 1 === $wd ? ' sl-week' : '' ) . '">';
+				foreach ( $list as $e ) {
+					echo '<a class="sl-shift sl-b-' . esc_attr( $e['status'] ) . '" href="' . esc_url( App::url( 'kanne', array( 'id' => (int) $e['id'], 'tagasi' => 'graafik' ) ) ) . '" title="' . esc_attr( ( $types[ (int) $e['type_id'] ]['name'] ?? '' ) . ' · ' . ( Calc::STATUSES[ $e['status'] ] ?? '' ) . ( '' !== trim( (string) $e['description'] ) ? ' · ' . $e['description'] : '' ) ) . '">' . self::h( $e['start_time'] . '–' . $e['end_time'] ) . '<small>' . self::h( $types[ (int) $e['type_id'] ]['name'] ?? '' ) . '</small></a>';
+				}
+				if ( ! $locked ) {
+					echo '<a class="sl-add" href="' . esc_url( App::url( 'kanne', array( 'kp' => $date, 'tagasi' => 'graafik' ) + ( $admin ? array( 'tootaja' => $id ) : array() ) ) ) . '" aria-label="' . esc_attr( 'Lisa töö: ' . $emp['name'] . ', ' . Calc::date_label( $date ) ) . '">+</a>';
+				}
+				echo '</td>';
+			}
+			echo '<td class="sl-num"><strong>' . self::h( Calc::hours( $tot[ $id ] ?? 0 ) ) . ' h</strong></td></tr>';
+		}
+		echo '</tbody></table></div>';
 	}
 
 	public static function summary(): void {

@@ -135,8 +135,8 @@ final class App {
 				'start_url'        => self::base(),
 				'scope'            => self::base(),
 				'display'          => 'standalone',
-				'background_color' => '#faf8f4',
-				'theme_color'      => '#faf8f4',
+				'background_color' => '#ffffff',
+				'theme_color'      => '#ffffff',
 				'lang'             => 'et',
 				'icons'            => array(
 					array( 'src' => SL_URL . 'assets/icon-192.png', 'sizes' => '192x192', 'type' => 'image/png' ),
@@ -204,7 +204,7 @@ final class App {
 					self::back( 'kanne', $id ? array( 'id' => $id ) : array() );
 				}
 				self::flash( $admin ? 'Kanne salvestatud.' : 'Kanne salvestatud ja saadetud kinnitamiseks.' );
-				self::back( $admin ? ( self::p( 'tagasi' ) ?: 'kanded' ) : '' );
+				self::back( $admin ? ( sanitize_key( self::p( 'tagasi' ) ) ?: 'kanded' ) : ( 'graafik' === self::p( 'tagasi' ) ? 'graafik' : '' ), 'graafik' === self::p( 'tagasi' ) ? array( 'kuu' => substr( self::p( 'work_date' ), 0, 7 ) ) : array() );
 				break;
 
 			case 'entry_done':

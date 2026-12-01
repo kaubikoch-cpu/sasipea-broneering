@@ -37,6 +37,15 @@
 		});
 	}
 
+	// Telefonis: menüü avamine ja sulgemine.
+	var burger = document.querySelector('.sl-burger'), shade = document.querySelector('.sl-shade');
+	if (burger && shade) {
+		var toggle = function (o) { document.body.classList.toggle('sl-open', o); burger.setAttribute('aria-expanded', o ? 'true' : 'false'); };
+		burger.addEventListener('click', function () { toggle(!document.body.classList.contains('sl-open')); });
+		shade.addEventListener('click', function () { toggle(false); });
+		document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { toggle(false); } });
+	}
+
 	// Aastaplaan: kalendrite sisse- ja väljalülitamine.
 	document.querySelectorAll('[data-sl-cal]').forEach(function (cb) {
 		cb.addEventListener('change', function () {
