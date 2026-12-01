@@ -5,6 +5,9 @@
 	var root = document.querySelector('.sb-app');
 	if (!root) return;
 	var cfg = JSON.parse(root.getAttribute('data-sb-config'));
+	// Pop-up aken ([sasipea_broneeri_nupp]): vorm on <dialog> sees ja käivitub esimesel avamisel.
+	var modal = root.closest ? root.closest('dialog.sb-modal') : null;
+	var modalBody = modal ? modal.querySelector('.sb-modal-body') : null;
 
 	var MONTHS = ['jaanuar', 'veebruar', 'märts', 'aprill', 'mai', 'juuni', 'juuli', 'august', 'september', 'oktoober', 'november', 'detsember'];
 	var DAYS_SHORT = ['E', 'T', 'K', 'N', 'R', 'L', 'P'];
@@ -91,6 +94,7 @@
 
 	var firstRender = true;
 	function focusHeading(el) {
+		if (modalBody) modalBody.scrollTop = 0; // pop-up aknas algab iga samm ülevalt
 		if (firstRender) { firstRender = false; return; } // ära keri lehte esimesel laadimisel
 		var hd = el.querySelector('h2, h3');
 		if (hd) { hd.setAttribute('tabindex', '-1'); hd.focus({ preventScroll: false }); }
@@ -134,20 +138,35 @@
 
 	/* ---------- raam ---------- */
 
-	var main, summaryEl;
+	var main, summaryEl, stepsEl;
+	var STEPS = ['Teenus', 'Juuksuriõpilane', 'Aeg', 'Andmed'];
 
 	function frame() {
 		root.textContent = '';
+		stepsEl = h('ol', { class: 'sb-steps', 'aria-label': 'Broneerimise sammud' });
 		summaryEl = h('div', { class: 'sb-summary', 'aria-label': 'Sinu valikud' });
 		main = h('div', { class: 'sb-step' });
 		root.appendChild(h('div', { class: 'sb-live sb-visually-hidden', 'aria-live': 'polite' }));
+		root.appendChild(stepsEl);
 		root.appendChild(summaryEl);
 		root.appendChild(main);
+	}
+
+	function renderSteps(step) {
+		stepsEl.textContent = '';
+		if (!step) return;
+		STEPS.forEach(function (label, i) {
+			var n = i + 1;
+			stepsEl.appendChild(h('li', { class: n < step ? 'is-done' : (n === step ? 'is-current' : null), 'aria-current': n === step ? 'step' : null },
+				h('span', { class: 'sb-steps-no', 'aria-hidden': 'true' }, String(n)),
+				h('span', { class: 'sb-steps-label' }, h('span', { class: 'sb-visually-hidden' }, 'Samm ' + n + '/4: '), label)));
+		});
 	}
 
 	function renderSummary(step) {
 		root.classList.toggle('sb-wide', step === 1 || step === 3); // teenuse ja aja valik kasutavad laia ekraani kahe veeru jaoks
 		summaryEl.textContent = '';
+		renderSteps(state.manage ? 0 : step);
 		var rows = [];
 		// Kestus ja hind sõltuvad valitud juuksuriõpilasest (tase: soodustus ja lisaaeg).
 		var terms = (state.staff && step > 2 && state.staff.duration_label) ? state.staff : state.service;
@@ -170,9 +189,7 @@
 	}
 
 	function stepHeader(n, title) {
-		return h('div', { class: 'sb-step-head' },
-			h('p', { class: 'sb-step-no' }, 'Samm ' + n + '/4'),
-			h('h2', null, title));
+		return h('div', { class: 'sb-step-head' }, h('h2', null, title));
 	}
 
 	/* ---------- 1. teenus ---------- */
@@ -629,7 +646,8 @@
 			// Meelde jäetakse alles pärast õnnestunud broneeringut; linnukeseta kustutatakse varem salvestatu.
 			if (remember) saveClient({ first_name: data.first_name, last_name: data.last_name, phone: data.phone, email: data.email });
 			else forgetClient();
-			confirmation(res, 'Broneering on kinnitatud!');
+			state.done = true; // pop-up aknas algab järgmine avamine puhtalt lehelt
+			confirmation(res, 'Broneering on kinnitatud');
 		}).catch(function (e) {
 			btn.disabled = false; btn.textContent = 'Kinnita broneering';
 			if (e.data && e.data.fields) { showErrors(form, e.data.fields); return; }
@@ -668,6 +686,7 @@
 
 	function confirmation(b, title) {
 		summaryEl.textContent = '';
+		renderSteps(0);
 		main.textContent = '';
 		var cancelled = b.status.indexOf('cancelled') === 0;
 		main.appendChild(h('div', { class: 'sb-confirm' + (cancelled ? ' is-cancelled' : '') },
@@ -752,9 +771,45 @@
 		return api('nonce').then(function (r) { state.nonce = r.nonce; });
 	}
 
-	frame();
-	getNonce().then(function () {
-		if (cfg.manageToken) { manage(cfg.manageToken); return; }
-		return api('services').then(function (cat) { state.catalog = cat; stepService(); });
-	}).catch(function (e) { main.textContent = ''; main.appendChild(errorBox(e.message || 'Laadimine ebaõnnestus.')); });
+	var started = false;
+	function start() {
+		started = true;
+		frame();
+		main.appendChild(h('p', { class: 'sb-loading' }, 'Laen…'));
+		getNonce().then(function () {
+			if (cfg.manageToken) { manage(cfg.manageToken); return; }
+			return api('services').then(function (cat) { state.catalog = cat; stepService(); });
+		}).catch(function (e) { main.textContent = ''; main.appendChild(errorBox(e.message || 'Laadimine ebaõnnestus.')); });
+	}
+
+	if (!modal) { start(); return; }
+
+	// Teema sisuveerg võib akna laiust ja asukohta piirata, seepärast tõstetakse aken otse <body> alla.
+	if (modal.parentNode !== document.body) document.body.appendChild(modal);
+
+	/* ---------- pop-up aken ---------- */
+
+	function openModal(ev) {
+		if (typeof modal.showModal !== 'function') return; // väga vana brauser: link viib broneerimislehele
+		if (ev) ev.preventDefault();
+		if (modal.open) return;
+		if (!started) start();
+		else if (state.done) {
+			// Eelmine broneering sai kinnitatud: alusta uut valikut algusest.
+			state.done = false; state.picked = []; state.service = null; state.staff = null; state.slot = null; state.date = null; state.month = null;
+			state.startedAt = Date.now();
+			stepService();
+		}
+		modal.showModal();
+		document.documentElement.classList.add('sb-modal-open');
+	}
+	modal.addEventListener('close', function () { document.documentElement.classList.remove('sb-modal-open'); });
+	modal.addEventListener('click', function (ev) { if (ev.target === modal) modal.close(); }); // klõps aknast väljapoole
+	modal.querySelector('.sb-modal-close').addEventListener('click', function () { modal.close(); });
+	// Avajad: plugina nupp ning iga link lehel, mille aadress lõpeb #broneeri (näiteks menüüs).
+	document.addEventListener('click', function (ev) {
+		var t = ev.target.closest && ev.target.closest('[data-sb-open], a[href$="#broneeri"]');
+		if (t) openModal(ev);
+	});
+	if (cfg.manageToken || window.location.hash === '#broneeri') openModal();
 })();
