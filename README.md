@@ -1,6 +1,6 @@
 # Sasipea Broneering
 
-Sasipea Akadeemia online-broneerimine ja päevaplaan WordPressi pluginana. Versioon 0.18.1 (1. etapp + kuu töögraafik, tasemed, tasude arvestus, veebipoe ladu, käibemaksu aruanne, oma töölaud /salong/ sidumine modellide andmebaasiga ja kassa).
+Sasipea Akadeemia online-broneerimine ja päevaplaan WordPressi pluginana. Versioon 0.19.0 (1. etapp + kuu töögraafik, tasemed, tasude arvestus, veebipoe ladu, käibemaksu aruanne, oma töölaud /salong/ sidumine modellide andmebaasiga ja kassa).
 
 **NB! Paigalda esmalt staging-keskkonda, mitte päris lehele.**
 
@@ -199,3 +199,17 @@ Andmeid ei viida kuhugi üle. Uus kood loeb täpselt samu andmeid, mida vana plu
 Tagasi saab igal ajal: lülita vana plugin uuesti sisse, siis jääb selle plugina modellide osa ootele.
 
 Mis jääb samaks: lühikood `[sam_modell_vorm]` (modelliks registreerumise vorm) töötab edasi samal lehel. Vana juhendaja leht (`[sam_juhendaja]`) näitab linki salongi töölauale. Modelle näevad omanik ja juhendaja; juuksuriõpilane ei näe. Modellide seaded (teavituse e-post, säilitusaeg, avalduste vorm) ja kategooriad on WordPressi halduses menüüs Modellid.
+
+## Pop-up aken ja soliidsem vorm (alates 0.19.0)
+
+Avalik broneerimisvorm on rahulikum ja akadeemilisem: serif-pealkirjad (Cormorant Garamond, fail on plugina kaustas `assets/fonts/`, välist päringut ei tehta), peened jooned, väiksema raadiusega nurgad, sammude riba (1 Teenus, 2 Juuksuriõpilane, 3 Aeg, 4 Andmed) ja valge kinnituskaart. Põhitoon on endiselt pastelne liivakuld.
+
+Vormi saab avada ka lehe peal pop-up aknas:
+
+- `[sasipea_broneeri_nupp]` lisab nupu "Broneeri aeg". Klõps avab akna samal lehel, klient ei lahku lehelt.
+- `[sasipea_broneeri_nupp tekst="Pane aeg kinni"]` muudab nupu teksti; `klass="..."` annab nupule teema enda klassi.
+- `[sasipea_broneeri_nupp tekst=""]` lisab ainult akna. Selle avab iga link samal lehel, mille aadress lõpeb `#broneeri` (näiteks menüülink või Elementori nupp).
+- Telefonis täidab aken kogu ekraani. Akna sulgemisel valikud säilivad, pärast kinnitatud broneeringut algab uus avamine algusest.
+- Leht `/broneeri/` lühikoodiga `[sasipea_broneering]` töötab edasi; sinna viivad e-kirjade lingid ja nupp siis, kui JavaScript puudub.
+
+Nupp töötab lehel, kuhu plugin on paigaldatud.
