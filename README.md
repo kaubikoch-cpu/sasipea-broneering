@@ -1,6 +1,6 @@
 # Sasipea Broneering
 
-Sasipea Akadeemia online-broneerimine ja päevaplaan WordPressi pluginana. Versioon 0.32.0 (1. etapp + kuu töögraafik, tasemed, tasude arvestus, veebipoe ladu, käibemaksu aruanne, oma töölaud /salong/ sidumine modellide andmebaasiga ja kassa).
+Sasipea Akadeemia online-broneerimine ja päevaplaan WordPressi pluginana. Versioon 0.33.0 (1. etapp + kuu töögraafik, tasemed, tasude arvestus, veebipoe ladu, käibemaksu aruanne, oma töölaud /salong/ sidumine modellide andmebaasiga ja kassa).
 
 **NB! Paigalda esmalt staging-keskkonda, mitte päris lehele.**
 
@@ -352,3 +352,7 @@ Arvel, broneeringu värvikastis ja kliendikaardi retseptis on värvikoodi ees li
 - **Aja venitamine hiirega**: broneeringu alumisest servast tirides saab aega 15 minuti kaupa pikemaks või lühemaks teha. Algus ja hind jäävad samaks ning kliendile kirja ei saadeta. Sama kontroll: üle tööaja küsitakse kinnitust, teise broneeringu peale ei saa.
 - Ka broneeringu teise kohta lohistamisel küsib nüüd aken sama kinnitust, kui aeg läheb üle tööaja.
 
+
+## 0.33.0: avalehe sisselogimise plokk päisesse
+
+Avalehelt on sisselogimise plokk (rollikaardid) eemaldatud; sama valik avaneb päise lingist "Sisselogimine". Sisseloginud kasutajale on lingi nimi "Töölaud" ja aknas on tema töölauad (Broneerimine, Muud tööd; filter `sasipea_apps`), lehe adminile ka "WordPressi töölaud", ning "Logi välja".
