@@ -174,8 +174,8 @@ final class Kassa {
 		echo '<label>' . esc_html__( 'Loetud vahetusraha kassas (€)', 'sasipea-broneering' ) . '<input name="float" inputmode="decimal" required autocomplete="off" value="' . esc_attr( number_format( self::last_counted( $day ) / 100, 2, ',', '' ) ) . '"></label>';
 		echo '<button class="button button-primary" type="submit">' . esc_html__( 'Ava kassa', 'sasipea-broneering' ) . '</button></form>';
 		echo '<p class="sb-k-dialog-foot"><a href="' . esc_url( Admin::url( 'sb-planner' ) ) . '">' . esc_html__( 'Tagasi päevaplaani', 'sasipea-broneering' ) . '</a></p></dialog>';
-		// Esc ei sulge akent: kassa peab olema avatud.
-		echo "<script>(function(){var d=document.getElementById('sb-k-open');if(!d||!d.showModal)return;d.addEventListener('cancel',function(e){e.preventDefault();});d.showModal();var i=d.querySelector('input[name=who]');if(i&&!i.value)i.focus();else{i=d.querySelector('input[name=float]');i.focus();i.select();}})();</script>";
+		// Esc ei sulge akent: kassa peab olema avatud. Brauser võib teise Esc-i peale akna siiski sulgeda, siis avatakse see kohe uuesti.
+		echo "<script>(function(){var d=document.getElementById('sb-k-open');if(!d||!d.showModal)return;d.addEventListener('cancel',function(e){e.preventDefault();});d.addEventListener('close',function(){if(!d.open)d.showModal();});d.showModal();var i=d.querySelector('input[name=who]');if(i&&!i.value)i.focus();else{i=d.querySelector('input[name=float]');i.focus();i.select();}})();</script>";
 	}
 
 	/** Kassa päeva vaate kast: avamine, liikumised ja tee päeva lõppu. */
