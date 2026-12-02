@@ -424,7 +424,7 @@ final class Admin {
 		}
 		echo '<p class="description">' . esc_html__( 'Teenuse tasu arvestatakse broneeringutelt staatusega "Kohal", kliendi makstud hinnast. 0 = tasu ei arvestata.', 'sasipea-broneering' ) . '</p></td></tr>';
 
-		echo '<tr><th>' . esc_html__( 'Nädalapõhi', 'sasipea-broneering' ) . '</th><td><p class="description">' . esc_html__( 'Tavaline nädal, mille järgi kuu töögraafik eeltäidetakse. Vali iga päeva algus ja lõpp. Pausiga päeva jaoks vajuta "kirjuta käsitsi": 10:00-13:00, 13:30-16:00.', 'sasipea-broneering' ) . '</p>';
+		echo '<tr><th>' . esc_html__( 'Nädalapõhi', 'sasipea-broneering' ) . '</th><td><p class="description">' . esc_html__( 'Tavaline nädal, mille järgi kuu töögraafik eeltäidetakse. Vali iga päeva algus ja lõpp. Kui päeva sees on paus (nt lõuna), vajuta "päeva sees on paus" ja kirjuta kaks ajavahemikku komaga: 10:00-13:00, 13:30-16:00.', 'sasipea-broneering' ) . '</p>';
 		self::range_picker();
 		$long = Format::days();
 		foreach ( $long as $wd => $name ) {
@@ -445,28 +445,12 @@ final class Admin {
 		echo '</form>';
 
 		if ( $edit ) {
-			echo '<h2>' . esc_html__( 'Päevade erandid', 'sasipea-broneering' ) . '</h2><p class="description">' . esc_html__( 'Erand asendab sel päeval nädala graafiku: teised tunnid või vaba päev.', 'sasipea-broneering' ) . '</p>';
-			$ex = Repo::exceptions( $s['id'] );
-			if ( $ex ) {
-				echo '<table class="widefat striped" style="max-width:600px"><tbody>';
-				foreach ( $ex as $e ) {
-					echo '<tr><td>' . esc_html( $e['day'] ) . '</td><td>' . ( (int) $e['is_off'] ? esc_html__( 'vaba päev', 'sasipea-broneering' ) : esc_html( Settings::from_min( (int) $e['start_min'] ) . '–' . Settings::from_min( (int) $e['end_min'] ) ) ) . '</td><td>';
-					echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
-					wp_nonce_field( 'sb_delete_exception' );
-					echo '<input type="hidden" name="action" value="sb_delete_exception"><input type="hidden" name="id" value="' . (int) $e['id'] . '"><input type="hidden" name="staff_id" value="' . (int) $s['id'] . '">';
-					submit_button( __( 'Eemalda', 'sasipea-broneering' ), 'link-delete small', 'submit', false );
-					echo '</form></td></tr>';
-				}
-				echo '</tbody></table>';
-			}
-			echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" style="margin-top:10px">';
-			wp_nonce_field( 'sb_add_exception' );
-			echo '<input type="hidden" name="action" value="sb_add_exception"><input type="hidden" name="staff_id" value="' . (int) $s['id'] . '">';
-			echo '<label>' . esc_html__( 'Kuupäev', 'sasipea-broneering' ) . ' <input type="date" name="day" required></label> ';
-			echo '<label>' . esc_html__( 'Tunnid', 'sasipea-broneering' ) . ' <input name="ranges" placeholder="10:00-14:00" data-sb-range="inline" data-empty="—" data-default="10:00-14:00" data-step="' . self::range_step() . '" aria-label="' . esc_attr__( 'Tunnid', 'sasipea-broneering' ) . '"></label> ';
-			echo '<label><input type="checkbox" name="is_off" value="1"> ' . esc_html__( 'Vaba päev', 'sasipea-broneering' ) . '</label> ';
-			submit_button( __( 'Lisa erand', 'sasipea-broneering' ), 'secondary', 'submit', false );
-			echo '</form>';
+			// Päeva erandid (teised tunnid, vaba päev) tehakse töögraafikus; eraldi vorm siin oli sama asja teine koht.
+			echo '<p class="description">' . wp_kses_post( sprintf(
+				/* translators: %s: link to the month schedule */
+				__( 'Üksiku päeva teised tunnid või vaba päev märgi lehel %s.', 'sasipea-broneering' ),
+				'<a href="' . esc_url( self::url( 'sb-month' ) ) . '">' . esc_html__( 'Töögraafik', 'sasipea-broneering' ) . '</a>'
+			) ) . '</p>';
 		}
 		echo '</div>';
 	}
@@ -611,6 +595,10 @@ final class Admin {
 			.sb-month .sb-m-hours:disabled{visibility:hidden}
 			.sb-month td.is-closed .sb-m-hours:disabled{display:none}
 			.sb-month td.sb-m-cell.is-closed.is-on{background:#e3f1e3}
+			.sb-month td.sb-m-cell.is-odd,.sb-month td.sb-m-cell.is-closed.is-odd{background:#fdecc8}
+			.sb-month td.sb-m-cell.is-odd .sb-m-hours{border-color:#c98a00;background:#fff8e6;font-weight:600}
+			.sb-month .sb-m-key{display:inline-block;width:14px;height:14px;margin:0 4px 0 10px;border:1px solid #c3c4c7;vertical-align:-2px}
+			.sb-month .sb-m-key:first-child{margin-left:0}
 			.sb-month .sb-m-hours[readonly]{cursor:pointer}
 			.sb-month .sb-m-hours:focus:not([readonly]){position:absolute;left:2px;bottom:4px;width:180px;z-index:1;font-size:13px;text-align:left;padding:0 6px}
 			.sb-month .sb-m-count{position:absolute;top:2px;right:2px;min-width:14px;padding:0 3px;border-radius:8px;background:#8a2424;color:#fff;font-size:10px;line-height:14px;font-weight:600}
@@ -650,6 +638,8 @@ final class Admin {
 		}
 		echo '<p class="description">' . esc_html__( 'Linnuke = töötab. Kellaaja muutmiseks klõpsa kellaajal ja vali algus ja lõpp. Olemasolevaid broneeringuid graafiku muutmine ei tühista.', 'sasipea-broneering' ) . '</p>';
 		echo '<p class="description">' . esc_html__( 'Hall veerg on päev, mil salong on lahtiolekuaegade järgi suletud. Kui paned sinna kellelegi linnukese ja kellaaja, on salong sel päeval nendeks tundideks avatud ja kliendid saavad neid aegu broneerida. Samamoodi võib tavalisel päeval panna tunnid lahtiolekuajast varasemaks või hilisemaks.', 'sasipea-broneering' ) . '</p>';
+
+		echo '<p class="description"><span class="sb-m-key" style="background:#edf7ed"></span>' . esc_html__( 'töötab lahtiolekuaja järgi', 'sasipea-broneering' ) . '<span class="sb-m-key" style="background:#fdecc8"></span>' . esc_html__( 'erand: kellaaeg erineb lahtiolekuajast või salong on sel päeval tavaliselt suletud', 'sasipea-broneering' ) . '</p>';
 
 		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
 		wp_nonce_field( 'sb_save_month' );
@@ -703,7 +693,7 @@ final class Admin {
 				$n      = (int) ( $counts[ $s['id'] ][ $date ] ?? 0 );
 				printf(
 					'<td class="%1$s"><input type="checkbox" name="on[%2$d][%3$s]" value="1" data-staff="%2$d" data-default="%4$s" aria-label="%5$s"%6$s%11$s><input class="sb-m-hours" name="hours[%2$d][%3$s]" value="%7$s" placeholder="%4$s" title="%7$s" aria-label="%8$s" data-sb-range="pop" data-step="%12$d"%9$s>%10$s</td>',
-					esc_attr( 'sb-m-cell' . ( $closed ? ' is-closed' : '' ) . ( $ranges ? ' is-on' : '' ) . $day['class'] ),
+					esc_attr( 'sb-m-cell' . ( $closed ? ' is-closed' : '' ) . ( $ranges ? ' is-on' : '' ) . ( self::is_odd_hours( $ranges, $day['opening'] ) ? ' is-odd' : '' ) . $day['class'] ),
 					(int) $s['id'],
 					esc_attr( $date ),
 					esc_attr( self::ranges_str( $closed ? $fallback : $day['opening'] ) ),
@@ -728,17 +718,34 @@ final class Admin {
 		echo "<script>
 		(function(){
 			var f=document.querySelector('.sb-month form');
-			function sync(cb){var t=cb.parentNode.querySelector('.sb-m-hours');t.disabled=!cb.checked;if(cb.checked&&!t.value)t.value=cb.getAttribute('data-default');cb.parentNode.classList.toggle('is-on',cb.checked);}
+			function norm(v){return String(v||'').replace(/[–—]/g,'-').replace(/\\s+/g,'');}
+			function odd(cb,t){return cb.checked&&(cb.hasAttribute('data-closed')||norm(t.value)!==norm(cb.getAttribute('data-default')));}
+			function sync(cb){var t=cb.parentNode.querySelector('.sb-m-hours');t.disabled=!cb.checked;if(cb.checked&&!t.value)t.value=cb.getAttribute('data-default');cb.parentNode.classList.toggle('is-on',cb.checked);cb.parentNode.classList.toggle('is-odd',odd(cb,t));}
 			var td=f.querySelector('th.is-today'),sc=f.querySelector('.sb-m-scroll');if(td&&sc){sc.scrollLeft=Math.max(0,td.offsetLeft-f.querySelector('.sb-m-name').offsetWidth-70);}
 			f.addEventListener('change',function(e){
 				var el=e.target;
 				if(el.classList.contains('sb-m-all')){f.querySelectorAll('td input[type=checkbox][data-staff=\"'+el.getAttribute('data-staff')+'\"]:not([data-closed])').forEach(function(cb){cb.checked=el.checked;sync(cb);});}
 				else if(el.type==='checkbox'){sync(el);}
-				else if(el.classList.contains('sb-m-hours')){el.title=el.value;}
+				else if(el.classList.contains('sb-m-hours')){el.title=el.value;var c=el.parentNode.querySelector('input[type=checkbox]');el.parentNode.classList.toggle('is-odd',odd(c,el));}
 			});
 		})();
 		</script>";
 		echo '</div>';
+	}
+
+	/**
+	 * Kas juuksuriõpilase tunnid on erand: erinevad päeva lahtiolekuajast või salong on sel päeval suletud.
+	 * Töögraafikus märgitakse selline lahter teise värviga.
+	 *
+	 * @param list<array{0:int,1:int}> $ranges  õpilase tunnid minutites
+	 * @param list<array{0:int,1:int}> $opening päeva lahtiolekuaeg minutites
+	 */
+	public static function is_odd_hours( array $ranges, array $opening ): bool {
+		if ( ! $ranges ) {
+			return false;
+		}
+		$norm = static fn( array $rs ) => array_map( static fn( $r ) => array( (int) $r[0], (int) $r[1] ), array_values( $rs ) );
+		return ! $opening || $norm( $ranges ) !== $norm( $opening );
 	}
 
 	/** Vaikimisi tunnid suletud päeva jaoks: esimese avatud nädalapäeva lahtiolekuaeg. */

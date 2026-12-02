@@ -284,6 +284,8 @@ body.sbd-login { display: grid; place-items: center; min-height: 100vh; padding:
 .sbd-main .sb-month .is-week-start { border-left: 1px solid #c3c8ce; }
 .sbd-main .sb-month thead th.is-today { background: var(--sbd-amber); }
 .sbd-main .sb-month td.is-on, .sbd-main .sb-month td.sb-m-cell.is-closed.is-on { background: #f0faf4; }
+.sbd-main .sb-month td.sb-m-cell.is-odd, .sbd-main .sb-month td.sb-m-cell.is-closed.is-odd { background: #fdf0d2; }
+.sbd-main .sb-month td.sb-m-cell.is-odd .sb-m-hours { border-color: #c98a00; background: #fffaf0; font-weight: 600; }
 .sbd-main .sb-month .sb-m-count { background: var(--sbd-ink); }
 .sbd-main .sb-month .sb-m-sub, .sbd-main .sb-pay .sb-pay-rate { color: var(--sbd-muted); }
 .sbd .sb-tr-manual { color: var(--sbd-muted); }

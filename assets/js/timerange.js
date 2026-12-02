@@ -70,8 +70,8 @@
 		if (parse(input.value).length > 1) return; // pausiga päev jääb tekstiks
 		var wrap = el('span', { 'class': 'sb-tr' });
 		var p = pair(input, input.getAttribute('data-empty') || '—', function (v) { input.value = v; });
-		var manual = el('button', { type: 'button', 'class': 'sb-tr-manual' }, 'kirjuta käsitsi');
-		manual.title = 'Pausiga päeva jaoks, näiteks 10:00-13:00, 13:30-16:00';
+		var manual = el('button', { type: 'button', 'class': 'sb-tr-manual' }, 'päeva sees on paus');
+		manual.title = 'Kui päeva sees on paus (nt lõuna), kirjuta kaks ajavahemikku komaga: 10:00-13:00, 13:30-16:00';
 		manual.addEventListener('click', function () { wrap.remove(); input.hidden = false; input.focus(); });
 		wrap.appendChild(p.start);
 		wrap.appendChild(el('span', { 'class': 'sb-tr-dash', 'aria-hidden': 'true' }, '–'));
@@ -95,7 +95,7 @@
 		row.appendChild(p.end);
 		var done = el('button', { type: 'button', 'class': 'button sb-tr-done' }, 'Valmis');
 		done.addEventListener('click', function () { closePop(); input.focus(); });
-		var manual = el('button', { type: 'button', 'class': 'sb-tr-manual' }, 'Pausiga päev: kirjuta käsitsi');
+		var manual = el('button', { type: 'button', 'class': 'sb-tr-manual' }, 'Päeva sees on paus? Kirjuta kaks ajavahemikku');
 		manual.addEventListener('click', function () { closePop(); input.readOnly = false; input.removeAttribute('data-sb-range'); input.focus(); input.select(); });
 		pop.appendChild(el('strong', null, input.getAttribute('aria-label') || 'Kellaaeg'));
 		pop.appendChild(row);

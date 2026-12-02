@@ -1,6 +1,6 @@
 # Sasipea Broneering
 
-Sasipea Akadeemia online-broneerimine ja päevaplaan WordPressi pluginana. Versioon 0.21.7 (1. etapp + kuu töögraafik, tasemed, tasude arvestus, veebipoe ladu, käibemaksu aruanne, oma töölaud /salong/ sidumine modellide andmebaasiga ja kassa).
+Sasipea Akadeemia online-broneerimine ja päevaplaan WordPressi pluginana. Versioon 0.21.8 (1. etapp + kuu töögraafik, tasemed, tasude arvestus, veebipoe ladu, käibemaksu aruanne, oma töölaud /salong/ sidumine modellide andmebaasiga ja kassa).
 
 **NB! Paigalda esmalt staging-keskkonda, mitte päris lehele.**
 
@@ -250,3 +250,9 @@ Juuksuriõpilase perekonnanime võõrastele ei näidata. Avalik broneerimisvorm,
 ## 0.21.7: sisselogimise pop-up
 
 Päise ja jaluse link "Sisselogimine" avab igal lehel pop-up akna, kus saab valida rolli (juuksuriõpilane, juhendaja, töötaja). Ilma JavaScriptita viib link avalehe sisselogimise jaotisse.
+
+## 0.21.8: erandtunnid töögraafikus teise värviga
+
+- Töögraafikus on lahter kollakas, kui juuksuriõpilase kellaaeg erineb selle päeva lahtiolekuajast või kui salong on sel päeval tavaliselt suletud. Tabeli kohal on värvide selgitus; värv muutub kohe, kui kellaaega muuta.
+- Juuksuriõpilase lehelt on eemaldatud eraldi osa "Päevade erandid": see tegi sama, mida töögraafik (samad andmed), ja näitas iga salvestatud kuu päeva eraldi reana. Üksiku päeva teised tunnid või vaba päev märgitakse nüüd ainult töögraafikus.
+- Kellaaja valikus on "kirjuta käsitsi" asemel "päeva sees on paus": kui päeva sees on paus (nt lõuna), kirjutatakse kaks ajavahemikku komaga, näiteks 10:00-13:00, 13:30-16:00.
