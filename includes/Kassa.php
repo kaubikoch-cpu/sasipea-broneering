@@ -478,7 +478,8 @@ JS;
 				echo '<p><label for="sb-k-price"><strong>' . esc_html__( 'Teenuse hind (€)', 'sasipea-broneering' ) . '</strong></label><br><input id="sb-k-price" name="service_price" inputmode="decimal" value="' . esc_attr( number_format( (int) $t['service_cents'] / 100, 2, ',', '' ) ) . '" style="width:120px" data-cents="' . (int) ( $total - (int) $t['service_cents'] ) . '"><span class="description"> ' . esc_html__( 'Muuda, kui teed soodustust või hind erines.', 'sasipea-broneering' ) . '</span></p>';
 			}
 			echo '<div class="sb-k-total"><span>' . esc_html__( 'Kokku maksta', 'sasipea-broneering' ) . '</span><strong id="sb-k-total">' . esc_html( Settings::money( $total ) ) . '</strong></div>';
-			echo '<p><label for="sb-k-email"><strong>' . esc_html__( 'Kviitung e-postile', 'sasipea-broneering' ) . '</strong></label><br><input id="sb-k-email" type="email" name="email" value="' . esc_attr( (string) ( $b['email'] ?? '' ) ) . '" autocomplete="off" style="width:100%"><span class="description">' . esc_html__( 'Kviitung saadetakse sellele aadressile kohe pärast makset. Jäta tühjaks, kui klient kviitungit ei soovi.', 'sasipea-broneering' ) . '</span></p>';
+			// Kviitung läheb e-postile ainult siis, kui linnuke on märgitud (vaikimisi ei saadeta).
+			echo '<p><label><input type="checkbox" name="send_receipt" value="1"> <strong>' . esc_html__( 'Saada kviitung e-postile', 'sasipea-broneering' ) . '</strong></label><br><label class="screen-reader-text" for="sb-k-email">' . esc_html__( 'Kviitungi e-posti aadress', 'sasipea-broneering' ) . '</label><input id="sb-k-email" type="email" name="email" value="' . esc_attr( (string) ( $b['email'] ?? '' ) ) . '" autocomplete="off" style="width:100%"><span class="description">' . esc_html__( 'Ilma linnukeseta kviitungit ei saadeta. Hiljem saab selle saata kviitungi lehelt.', 'sasipea-broneering' ) . '</span></p>';
 			echo '<fieldset style="border:0;padding:0;margin:0"><legend><strong>' . esc_html__( 'Kuidas klient maksab', 'sasipea-broneering' ) . '</strong></legend><p class="description" style="margin:2px 0 8px">' . esc_html__( 'Kirjuta igale reale summa, mille klient selle makseviisiga annab. Sularaha reale kirjuta see, mis klient tegelikult ulatas (nt 100): kassa arvutab tagasi antava raha.', 'sasipea-broneering' ) . '</p><div class="sb-k-split" id="sb-k-split" data-total="' . (int) $total . '">';
 			foreach ( self::METHODS as $k => $label ) {
 				echo '<div class="sb-k-row"><label for="sb-k-pay-' . esc_attr( $k ) . '">' . esc_html( 'cash' === $k ? __( 'Sularaha (klient andis)', 'sasipea-broneering' ) : $label ) . '</label><input id="sb-k-pay-' . esc_attr( $k ) . '" class="sb-k-part" name="pay_' . esc_attr( $k ) . '" inputmode="decimal" autocomplete="off" placeholder="0"><button type="button" class="button sb-k-rest" data-for="sb-k-pay-' . esc_attr( $k ) . '" aria-label="' . esc_attr( sprintf( /* translators: %s: payment method */ __( 'Kogu jääk: %s', 'sasipea-broneering' ), $label ) ) . '">' . esc_html__( 'Kogu jääk', 'sasipea-broneering' ) . '</button></div>';
@@ -706,7 +707,10 @@ JS;
 			}
 		}
 		$args  = array( 'arve' => (int) $t['id'] );
-		$email = sanitize_email( Admin::post( 'email' ) );
+		$email = Admin::post( 'send_receipt' ) ? sanitize_email( Admin::post( 'email' ) ) : '';
+		if ( Admin::post( 'send_receipt' ) && '' === $email ) {
+			$args['sb_error'] = __( 'Makse on salvestatud, aga kviitungit ei saadetud, sest e-posti aadress puudub või on vigane. Saada see kviitungi lehelt.', 'sasipea-broneering' );
+		}
 		if ( '' !== $email && ! self::send_receipt( (int) $t['id'], $email ) ) {
 			$args['sb_error'] = __( 'Makse on salvestatud, aga kviitungi saatmine e-postiga ebaõnnestus. Proovi kviitungi lehelt uuesti.', 'sasipea-broneering' );
 		}
