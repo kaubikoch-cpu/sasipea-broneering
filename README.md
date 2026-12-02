@@ -1,6 +1,6 @@
 # Sasipea Broneering
 
-Sasipea Akadeemia online-broneerimine ja päevaplaan WordPressi pluginana. Versioon 0.30.0 (1. etapp + kuu töögraafik, tasemed, tasude arvestus, veebipoe ladu, käibemaksu aruanne, oma töölaud /salong/ sidumine modellide andmebaasiga ja kassa).
+Sasipea Akadeemia online-broneerimine ja päevaplaan WordPressi pluginana. Versioon 0.31.0 (1. etapp + kuu töögraafik, tasemed, tasude arvestus, veebipoe ladu, käibemaksu aruanne, oma töölaud /salong/ sidumine modellide andmebaasiga ja kassa).
 
 **NB! Paigalda esmalt staging-keskkonda, mitte päris lehele.**
 
@@ -308,6 +308,14 @@ Senised kolm lehte (Töötajad, Juuksuriõpilased, Kasutajad) on üks leht **Mee
 - Vanad aadressid (`vaade=praktikandid`, `vaade=kasutajad`, `vaade=tootajad`, WP admini `sb-staff`, `sb-users`) suunatakse Meeskonda, `edit=N` õige kaardi õigele vahelehele.
 - Nõrk sidumine teiste Sasipea pluginatega (filtrid, ühtegi teise plugina funktsiooni otse ei kutsuta): `sasipea_people` (read nimekirja), `sasipea_person_roles` (rollid lisamise vormi), `sasipea_person_add` (uue inimese lisamine), `sasipea_person_sections` (jaotised kaardil; vormid tulevad tagasi parameetritega `sasipea_ok` / `sasipea_viga`), `sasipea_people_url` (Meeskonna aadress).
 - Andmebaasi versioon ei muutu. Kood: `includes/Profile.php`, `includes/Users.php` (lehte enam ei ole, ainult salvestamine), `includes/Admin.php` (`staff_form`, `create_staff`, `old_page_target`). Testid `tests/ProfileTest.php`.
+
+## 0.31.0: kassa avamine, sulgemine ja sularaha liikumised
+
+- **Kassa avamine**: Kassa lehel avab töötaja hommikul kassa oma nimega ja kirjutab vahetusraha summa (vaikimisi eelmisel sulgemisel loetud summa). Nimi valitakse nimekirjast või kirjutatakse ise, sest salongi arvuti on ühiskonto.
+- **Sissemaksed ja väljamaksed**: avatud kassasse saab lisada sularaha liikumisi (summa, selgitus, kes tegi). Kassa näitab, palju sularaha peab kassas olema: vahetusraha + sularahamüük + sissemaksed − väljamaksed.
+- **Päeva lõpp**: päevalõpu aruandel kirjutatakse loetud sularaha ja soovi korral terminali summa, kassa näitab vahe. "Kinnita ja sulge kassa" salvestab summad, vahe, sulgeja nime ja kellaaja. Suletud kassaga makseid teha ei saa; "Ava kassa uuesti" kustutab sulgemise andmed.
+- Kassa avamata jätmine makseid ei takista (ainult teade).
+- Andmebaasi versioon 18: tabelid `sb_cash_days` ja `sb_cash_moves`. Kood: `Kassa::cash_state()`, `Kassa::cash_box()`, `handle_open_day/move/close_day/reopen_day`.
 
 ## 0.30.0: kassa päevalõpu aruanne
 

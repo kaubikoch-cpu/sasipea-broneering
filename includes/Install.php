@@ -274,6 +274,40 @@ final class Install {
   KEY status_paid (status,paid_at)
 ) ENGINE=InnoDB $c;";
 
+		// Kassapäev: avamine (kes, millal, vahetusraha) ja sulgemine (kes, millal, loetud sularaha, terminali summa).
+		$sql[] = "CREATE TABLE {$t('cash_days')} (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  day date NOT NULL,
+  float_cents int(11) NOT NULL DEFAULT 0,
+  opened_at datetime NULL,
+  opened_name varchar(100) NULL,
+  opened_by bigint(20) unsigned NULL,
+  closed_at datetime NULL,
+  closed_name varchar(100) NULL,
+  closed_by bigint(20) unsigned NULL,
+  counted_cents int(11) NULL,
+  expected_cents int(11) NULL,
+  terminal_cents int(11) NULL,
+  card_cents int(11) NULL,
+  note varchar(500) NOT NULL DEFAULT '',
+  PRIMARY KEY  (id),
+  UNIQUE KEY day (day)
+) ENGINE=InnoDB $c;";
+
+		// Kassa liikumised: sularaha sissemaksed (in) ja väljamaksed (out).
+		$sql[] = "CREATE TABLE {$t('cash_moves')} (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  day date NOT NULL,
+  kind varchar(5) NOT NULL,
+  amount_cents int(11) NOT NULL DEFAULT 0,
+  reason varchar(190) NOT NULL DEFAULT '',
+  name varchar(100) NOT NULL DEFAULT '',
+  created_at datetime NOT NULL,
+  created_by bigint(20) unsigned NULL,
+  PRIMARY KEY  (id),
+  KEY day (day)
+) ENGINE=InnoDB $c;";
+
 		// Värviladu: toonid ja nende liikumised grammides. Laoseis = liikumiste summa.
 		$sql[] = "CREATE TABLE {$t('colors')} (
   id bigint(20) unsigned NOT NULL AUTO_INCREMENT,

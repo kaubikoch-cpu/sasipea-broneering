@@ -65,6 +65,15 @@ final class KassaTest extends TestCase {
 		$this->assertSame( 3, $r['count'] );
 	}
 
+	public function test_sularaha_seis_kassas(): void {
+		$st = Kassa::cash_state( 5000, 5390, array( array( 'kind' => 'in', 'amount_cents' => '2000' ), array( 'kind' => 'out', 'amount_cents' => 1250 ), array( 'kind' => 'out', 'amount_cents' => 300 ) ) );
+		$this->assertSame( array( 'float' => 5000, 'sales' => 5390, 'in' => 2000, 'out' => 1550, 'expected' => 10840 ), $st );
+		$this->assertSame( 0, Kassa::cash_state( 0, 0, array() )['expected'] );
+		$this->assertSame( 'klapib', Kassa::diff_label( 0 ) );
+		$this->assertSame( '+2,50 €', Kassa::diff_label( 250 ) );
+		$this->assertSame( '−3,90 €', Kassa::diff_label( -390 ) );
+	}
+
 	public function test_kviitungi_kiri_sisaldab_ridu_ja_kogusummat(): void {
 		$html = Kassa::receipt_html( array( 'Klient: Mari <Tamm>' ), array( array( 'label' => 'Juukselõikus', 'qty' => '1', 'total' => '20 €' ), array( 'label' => 'Värv', 'qty' => '45 g', 'total' => '13,50 €' ) ), '33,50 €' );
 		$this->assertSame( true, str_contains( $html, 'Juukselõikus' ) );
