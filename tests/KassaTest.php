@@ -4,6 +4,27 @@ use SB\Kassa;
 
 final class KassaTest extends TestCase {
 
+	public function test_hind_muutub_teenuste_vahe_vorra(): void {
+		// Lõikus 20 € + hooldus koos teise teenusega 14 €: 20 -> 34.
+		$this->assertSame( 3400, \SB\BookingService::price_after_change( 2000, 2000, 3400 ) );
+		// Käsitsi kokku lepitud 15 € jääb aluseks: 15 + 14.
+		$this->assertSame( 2900, \SB\BookingService::price_after_change( 1500, 2000, 3400 ) );
+		// Eemaldamine viib tagasi; alla nulli ei lähe.
+		$this->assertSame( 2000, \SB\BookingService::price_after_change( 3400, 3400, 2000 ) );
+		$this->assertSame( 0, \SB\BookingService::price_after_change( 500, 3400, 2000 ) );
+	}
+
+	public function test_lisateenuse_lisamine_ja_eemaldamine(): void {
+		$this->assertSame( array( 1, 13 ), \SB\Kassa::services_after( array( 1 ), 13, 0 ) );
+		$this->assertSame( null, \SB\Kassa::services_after( array( 1, 13 ), 13, 0 ) ); // juba arvel
+		$this->assertSame( null, \SB\Kassa::services_after( array( 1 ), 0, 0 ) );
+		$this->assertSame( array( 1 ), \SB\Kassa::services_after( array( 1, 13 ), 0, 13 ) );
+		$this->assertSame( array( 13 ), \SB\Kassa::services_after( array( 1, 13 ), 0, 1 ) );
+		$this->assertSame( null, \SB\Kassa::services_after( array( 1 ), 0, 1 ) ); // viimast ei saa eemaldada
+		$this->assertSame( null, \SB\Kassa::services_after( array( 1, 2, 3, 4, 5 ), 6, 0 ) ); // kuni 5 teenust
+	}
+
+
 	public function test_arve_summa_on_teenus_pluss_read(): void {
 		$this->assertSame( 2000 + 900 + 1800, Kassa::total( 2000, array( array( 'total_cents' => 900 ), array( 'total_cents' => '1800' ) ) ) );
 		$this->assertSame( 1800, Kassa::total( 0, array( array( 'total_cents' => 1800 ) ) ) );

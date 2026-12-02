@@ -28,6 +28,7 @@ require dirname( __DIR__ ) . '/includes/Site.php';
 require dirname( __DIR__ ) . '/includes/Format.php';
 require dirname( __DIR__ ) . '/includes/Admin.php';
 require dirname( __DIR__ ) . '/includes/Profile.php';
+require dirname( __DIR__ ) . '/includes/BookingService.php';
 $autoload = dirname( __DIR__ ) . '/vendor/autoload.php';
 if ( is_readable( $autoload ) ) {
 	require $autoload;

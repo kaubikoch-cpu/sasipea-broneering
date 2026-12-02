@@ -160,6 +160,11 @@ final class BookingService {
 		);
 	}
 
+	/** Broneeringu hind pärast teenuste muutmist: senine hind pluss uute ja vanade teenuste hinnavahe. */
+	public static function price_after_change( int $current, int $before, int $after ): int {
+		return max( 0, $current + $after - $before );
+	}
+
 	/**
 	 * Muudab aega, juuksuriõpilast, teenust, staatust või kommentaari.
 	 *
@@ -173,13 +178,26 @@ final class BookingService {
 				if ( ! $b ) {
 					return new \WP_Error( 'sb_404', __( 'Broneeringut ei leitud.', 'sasipea-broneering' ), array( 'status' => 404 ) );
 				}
-				$service_id = isset( $ch['service_id'] ) ? (int) $ch['service_id'] : (int) $b['service_id'];
-				// Teenust muutmata jääb mitme teenusega broneering kombinatsiooniks; uus teenus asendab selle ühega.
-				$changed    = $service_id !== (int) $b['service_id'];
-				$service    = $changed ? Repo::service( $service_id ) : Repo::booking_service( $b );
+				// Teenust muutmata jääb mitme teenusega broneering kombinatsiooniks. 'service_ids' ("3,7" või massiiv)
+				// määrab kõik teenused korraga (lisateenuse lisamine või eemaldamine); üksik 'service_id' asendab ühega.
+				$current = Repo::booking_service( $b );
+				$cur_ids = $current ? Repo::ids_of( $current ) : array( (int) $b['service_id'] );
+				$new_ids = $cur_ids;
+				if ( isset( $ch['service_ids'] ) ) {
+					$new_ids = Repo::parse_ids( $ch['service_ids'] );
+				} elseif ( isset( $ch['service_id'] ) && (int) $ch['service_id'] !== (int) $b['service_id'] ) {
+					$new_ids = array( (int) $ch['service_id'] );
+				}
+				// Sama nimekiri, mis broneeringul kirjas (ka siis, kui mõni teenus on vahepeal kustutatud), ei ole muudatus.
+				$stored  = ! empty( $b['service_ids'] ) ? Repo::parse_ids( $b['service_ids'] ) : array( (int) $b['service_id'] );
+				$changed = $new_ids !== $cur_ids && $new_ids !== $stored;
+				$service = $changed ? Repo::combo( $new_ids ) : $current;
 				if ( ! $service ) {
 					return new \WP_Error( 'sb_service', __( 'Teenust ei leitud.', 'sasipea-broneering' ), array( 'status' => 400 ) );
 				}
+				$service_id = (int) $service['id'];
+				// Kassas lisatud teenus: töö on juba tehtud, aega kalendris ei muudeta ega kontrollita.
+				$keep_time = ! empty( $ch['keep_time'] );
 				$start  = isset( $ch['start'] ) ? (int) $ch['start'] : Repo::ts( $b['start_utc'] );
 				$staff  = isset( $ch['staff_id'] ) ? (int) $ch['staff_id'] : (int) $b['staff_id'];
 				$status = $ch['status'] ?? $b['status'];
@@ -187,12 +205,12 @@ final class BookingService {
 					return new \WP_Error( 'sb_status', __( 'Vigane staatus.', 'sasipea-broneering' ), array( 'status' => 400 ) );
 				}
 
-				$moved = $start !== Repo::ts( $b['start_utc'] ) || $staff !== (int) $b['staff_id'] || $service_id !== (int) $b['service_id'];
+				$moved = $start !== Repo::ts( $b['start_utc'] ) || $staff !== (int) $b['staff_id'] || ( $changed && ! $keep_time );
 				// Ainult aja muutmisel jääb kestus ja hind samaks, mis kliendile lubati. Teise juuksuriõpilase
 				// või teenuse korral arvutatakse need uuesti selle juuksuriõpilase taseme järgi.
-				$reprice  = $staff !== (int) $b['staff_id'] || $service_id !== (int) $b['service_id'];
+				$reprice  = $staff !== (int) $b['staff_id'] || $changed;
 				$terms    = Repo::service_terms( $service, Repo::staff( $staff ) );
-				$duration = $reprice ? $terms['duration'] : (int) round( ( Repo::ts( $b['end_utc'] ) - Repo::ts( $b['start_utc'] ) ) / 60 );
+				$duration = $reprice && ! $keep_time ? $terms['duration'] : (int) round( ( Repo::ts( $b['end_utc'] ) - Repo::ts( $b['start_utc'] ) ) / 60 );
 				$reactivated = in_array( $status, Repo::ACTIVE, true ) && ! in_array( $b['status'], Repo::ACTIVE, true );
 				if ( in_array( $status, Repo::ACTIVE, true ) && ( $moved || $reactivated ) ) {
 					$ok = self::pick_staff( $service, $staff, $start, $id, $admin, $duration );
@@ -210,10 +228,17 @@ final class BookingService {
 				);
 				if ( $reprice ) {
 					$data['price_cents'] = $terms['price_cents'];
+					// Lisateenuse lisamine või eemaldamine samal juuksuriõpilasel: hind muutub teenuste vahe võrra,
+					// nii jääb alles käsitsi kokku lepitud või imporditud hind.
+					if ( isset( $ch['service_ids'] ) && $current && $staff === (int) $b['staff_id'] ) {
+						$before              = Repo::service_terms( $current, Repo::staff( $staff ) );
+						$data['price_cents'] = self::price_after_change( (int) $b['price_cents'], $before['price_cents'], $terms['price_cents'] );
+					}
 				}
 				if ( $changed ) {
-					$data['service_ids']   = null;
-					$data['service_label'] = null;
+					$many                  = count( Repo::ids_of( $service ) ) > 1;
+					$data['service_ids']   = $many ? implode( ',', Repo::ids_of( $service ) ) : null;
+					$data['service_label'] = $many ? mb_substr( $service['name'], 0, 255 ) : null;
 				}
 				if ( isset( $ch['comment'] ) ) {
 					$data['comment'] = $ch['comment'];
@@ -223,8 +248,8 @@ final class BookingService {
 				}
 				$wpdb->update( Install::table( 'bookings' ), $data, array( 'id' => $id ) );
 				$diff = array();
-				foreach ( array( 'service_id', 'staff_id', 'start_utc', 'end_utc', 'price_cents', 'status' ) as $k ) {
-					if ( isset( $data[ $k ] ) && (string) $data[ $k ] !== (string) $b[ $k ] ) {
+				foreach ( array( 'service_id', 'service_ids', 'staff_id', 'start_utc', 'end_utc', 'price_cents', 'status' ) as $k ) {
+					if ( array_key_exists( $k, $data ) && (string) $data[ $k ] !== (string) $b[ $k ] ) {
 						$diff[ $k ] = array( $b[ $k ], $data[ $k ] );
 					}
 				}

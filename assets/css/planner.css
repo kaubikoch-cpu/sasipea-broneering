@@ -164,5 +164,8 @@
 .sb-p-swatch:hover, .sb-p-swatch:focus-visible { transform: scale(1.12); outline: none; box-shadow: 0 0 0 2px #0f1114; }
 .sb-p-swatch.is-on { box-shadow: 0 0 0 3px #0f1114; }
 
+.sb-p-extra { display: flex; gap: 10px; align-items: center; margin: 6px 0; }
+.sb-p-extra select { flex: 1; min-width: 0; }
+.sb-p-extra-add { margin: 2px 0 10px; }
 .sb-p-notify label { display: inline-flex; align-items: center; gap: 8px; font-weight: 500; cursor: pointer; }
 .sb-p-notify input { width: 18px; height: 18px; margin: 0; }

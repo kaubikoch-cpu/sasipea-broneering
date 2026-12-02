@@ -1,6 +1,6 @@
 # Sasipea Broneering
 
-Sasipea Akadeemia online-broneerimine ja päevaplaan WordPressi pluginana. Versioon 0.25.0 (1. etapp + kuu töögraafik, tasemed, tasude arvestus, veebipoe ladu, käibemaksu aruanne, oma töölaud /salong/ sidumine modellide andmebaasiga ja kassa).
+Sasipea Akadeemia online-broneerimine ja päevaplaan WordPressi pluginana. Versioon 0.26.0 (1. etapp + kuu töögraafik, tasemed, tasude arvestus, veebipoe ladu, käibemaksu aruanne, oma töölaud /salong/ sidumine modellide andmebaasiga ja kassa).
 
 **NB! Paigalda esmalt staging-keskkonda, mitte päris lehele.**
 
@@ -289,3 +289,11 @@ Päise ja jaluse link "Sisselogimine" avab igal lehel pop-up akna, kus saab vali
 - Omanik saab arvuti igal ajal eemaldada (seanss lõpeb järgmise klõpsuga) ja PIN-i vahetada (kõik ühiskonto seansid lõpevad). Lubada saab kuni viis arvutit.
 - **Kes teenindas** ei sõltu sisse logitud kontost: tasu läheb broneeringu juuksuriõpilasele ja toote müügil küsib kassa müüjat nagu varem. Makstud arve taasavamine ja kustutamine jääb omanikule.
 - Ühiskontole ei saadeta ühtegi e-kirja ja andmebaasi versioon ei muutu. Kood: `includes/Kiosk.php`, testid `tests/KioskTest.php`.
+
+## 0.26.0: lisateenus kassas ja päevaplaanis
+
+- **Kassa**: broneeringu arvel on jaotis **Lisa teenus**. Valitud teenus lisatakse sama juuksuriõpilase broneeringule, arve teenuse rida ja summa uuenevad ning tasu läheb sama juuksuriõpilase arvestusse. Koos teise teenusega kehtiv soodustus (0.24.0) arvestatakse automaatselt. Broneeringu aeg kalendris ei muutu. Lisatud teenuse saab samast kohast eemaldada.
+- **Päevaplaan**: broneeringu aknas (uus ja muutmine) on link **+ Lisa teenus samasse aega**. Hind ja kestus arvutatakse uuesti, aeg peab kalendris vaba olema.
+- Teenuste lisamisel või eemaldamisel muutub hind teenuste hinnavahe võrra, nii et käsitsi kokku lepitud hind jääb alles.
+- Ühel broneeringul on kuni 5 teenust. Andmebaasi versioon ei muutu (17).
+

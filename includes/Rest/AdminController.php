@@ -144,6 +144,7 @@ final class AdminController {
 			'id'           => (int) $b['id'],
 			'staff_id'     => (int) $b['staff_id'],
 			'service_id'   => (int) $b['service_id'],
+			'service_ids'  => ! empty( $b['service_ids'] ) ? Repo::parse_ids( $b['service_ids'] ) : array( (int) $b['service_id'] ),
 			'service'      => $b['service_name'],
 			'start'        => Repo::ts( $b['start_utc'] ),
 			'end'          => Repo::ts( $b['end_utc'] ),
@@ -311,7 +312,7 @@ final class AdminController {
 		}
 		$res = BookingService::create(
 			array(
-				'service_id' => (int) $req->get_param( 'service_id' ),
+				'service_id' => null !== $req->get_param( 'service_ids' ) ? Repo::parse_ids( $req->get_param( 'service_ids' ) ) : (int) $req->get_param( 'service_id' ),
 				'staff_id'   => (int) $req->get_param( 'staff_id' ),
 				'start'      => $start,
 				'client'     => $client,
@@ -343,6 +344,9 @@ final class AdminController {
 			if ( null !== $req->get_param( $k ) ) {
 				$ch[ $k ] = (int) $req->get_param( $k );
 			}
+		}
+		if ( null !== $req->get_param( 'service_ids' ) ) {
+			$ch['service_ids'] = Repo::parse_ids( $req->get_param( 'service_ids' ) );
 		}
 		if ( null !== $req->get_param( 'status' ) ) {
 			$ch['status'] = sanitize_key( (string) $req->get_param( 'status' ) );

@@ -518,6 +518,25 @@
 		var isNew = !b;
 		var form = h('form', { class: 'sb-p-form' });
 		form.appendChild(row('Teenus', serviceSelect(b ? b.service_id : null), 'sb-f-service'));
+		// Lisateenused samasse aega (nt hooldus lõikuse juurde): hind ja aeg arvutatakse serveris, koos
+		// broneerimise soodustus rakendub ise.
+		var extras = h('div', { class: 'sb-p-extras' });
+		var addExtra = h('button', { type: 'button', class: 'sb-link' }, '+ Lisa teenus samasse aega');
+		function extraRow(selected) {
+			if (extras.children.length >= 4) return;
+			var sel = serviceSelect(selected || null);
+			sel.name = 'extra_service'; sel.removeAttribute('id'); sel.required = false;
+			sel.setAttribute('aria-label', 'Lisateenus');
+			sel.insertBefore(h('option', { value: '', selected: !selected }, '— vali lisateenus —'), sel.firstChild);
+			if (!selected) sel.value = '';
+			var line = h('p', { class: 'sb-p-extra' }, sel, ' ', h('button', { type: 'button', class: 'sb-link', 'aria-label': 'Eemalda lisateenus', onclick: function () { extras.removeChild(line); addExtra.hidden = false; } }, 'Eemalda'));
+			extras.appendChild(line);
+			addExtra.hidden = extras.children.length >= 4;
+		}
+		addExtra.addEventListener('click', function () { extraRow(null); });
+		((b && b.service_ids) || []).slice(1).forEach(function (id) { extraRow(id); });
+		form.appendChild(extras);
+		form.appendChild(h('p', { class: 'sb-p-extra-add' }, addExtra));
 		form.appendChild(row('Juuksuriõpilane', staffSelect(b ? b.staff_id : pre.staff_id), 'sb-f-staff'));
 		form.appendChild(h('div', { class: 'sb-p-2col' },
 			row('Kuupäev', h('input', { type: 'date', name: 'date', id: 'sb-f-date', required: true, value: b ? b.date : (pre.date || state.date) }), 'sb-f-date'),
@@ -573,7 +592,9 @@
 			ev.preventDefault();
 			err.textContent = '';
 			var f = form.elements;
-			var data = { service_id: +f.service_id.value, staff_id: +f.staff_id.value, date: f.date.value, time: f.time.value, comment: f.comment.value, notify: notify.checked };
+			var ids = [+f.service_id.value];
+			[].slice.call(extras.querySelectorAll('select')).forEach(function (s) { var v = +s.value; if (v && ids.indexOf(v) === -1) ids.push(v); });
+			var data = { service_id: ids[0], service_ids: ids, staff_id: +f.staff_id.value, date: f.date.value, time: f.time.value, comment: f.comment.value, notify: notify.checked };
 			if (isNew) { data.first_name = f.first_name.value; data.last_name = f.last_name.value; data.phone = f.phone.value; data.email = f.email.value; }
 			var btn = form.querySelector('[type=submit]'); btn.disabled = true;
 			api(isNew ? 'admin/bookings' : 'admin/bookings/' + b.id, isNew ? 'POST' : 'PATCH', data)

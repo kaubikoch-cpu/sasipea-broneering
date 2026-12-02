@@ -16,7 +16,7 @@ final class Kassa {
 	);
 
 	public static function init(): void {
-		foreach ( array( 'new', 'add', 'remove', 'pay', 'reopen', 'delete', 'mail' ) as $a ) {
+		foreach ( array( 'new', 'add', 'remove', 'service', 'pay', 'reopen', 'delete', 'mail' ) as $a ) {
 			add_action( 'admin_post_sb_kassa_' . $a, array( self::class, 'handle_' . $a ) );
 		}
 	}
@@ -278,6 +278,7 @@ final class Kassa {
 			.sb-kassa .sb-k-meta{color:#50575e;margin:0 0 12px}
 			.sb-kassa .sb-k-paid{display:inline-block;padding:2px 10px;border-radius:999px;background:#e3f4ea;color:#0f5c30;font-weight:600;font-size:13px}
 			.sb-kassa form.sb-inline{display:inline}
+			.sb-kassa .sb-k-svcs form{margin-right:14px;white-space:nowrap}
 			@media (max-width:900px){.sb-kassa .sb-k-grid{grid-template-columns:1fr}}
 			@media print{.sb-kassa .sb-noprint{display:none!important}.sb-kassa .sb-k-grid{display:block}.sb-kassa .sb-k-card{border:0;padding:0}}
 		</style>';
@@ -426,6 +427,9 @@ final class Kassa {
 		echo '</tbody></table>';
 
 		if ( $open && $b ) {
+			self::services_box( $t, $b );
+		}
+		if ( $open && $b ) {
 			// Värvid ja vesinik: sama otsing ja segusuhe mis päevaplaani broneeringu aknas. Kulu läheb värvilaost maha ja arvele.
 			echo '<link rel="stylesheet" href="' . esc_url( SB_URL . 'assets/css/colors.css?ver=' . SB_VERSION ) . '">'; // phpcs:ignore WordPress.WP.EnqueuedResources -- leht töötab ka töölaual ilma wp_head-ita.
 			echo '<div id="sb-k-colors" class="sb-k-colors sb-noprint" data-rest="' . esc_url( rest_url( 'sasipea/v1/' ) ) . '" data-nonce="' . esc_attr( wp_create_nonce( 'wp_rest' ) ) . '" data-booking="' . (int) $b['id'] . '" data-colors-url="' . esc_url( Admin::url( 'sb-colors' ) ) . '"><em>' . esc_html__( 'Laen värve…', 'sasipea-broneering' ) . '</em></div>';
@@ -552,6 +556,87 @@ JS;
 	}
 
 	/* ================= Salvestamine ================= */
+
+	/**
+	 * Teenuste nimekiri pärast lisamist või eemaldamist. Puhas funktsioon (testitav).
+	 * Viimast teenust eemaldada ei saa ja korraga on kuni Repo::MAX_COMBO teenust.
+	 *
+	 * @param list<int> $ids praegused teenused
+	 * @return list<int>|null null, kui muudatus ei ole lubatud
+	 */
+	public static function services_after( array $ids, int $add, int $remove ): ?array {
+		$ids = array_values( array_map( 'intval', $ids ) );
+		if ( $remove > 0 ) {
+			if ( ! in_array( $remove, $ids, true ) || count( $ids ) < 2 ) {
+				return null;
+			}
+			return array_values( array_diff( $ids, array( $remove ) ) );
+		}
+		if ( $add <= 0 || in_array( $add, $ids, true ) || count( $ids ) >= Repo::MAX_COMBO ) {
+			return null;
+		}
+		$ids[] = $add;
+		return $ids;
+	}
+
+	/** Arve all: broneeringu teenused ja lisateenuse lisamine (nt klient võttis kohapeal hoolduse juurde). */
+	private static function services_box( array $t, array $b ): void {
+		$service = Repo::booking_service( $b );
+		$ids     = $service ? Repo::ids_of( $service ) : array( (int) $b['service_id'] );
+		echo '<h3>' . esc_html__( 'Lisa teenus', 'sasipea-broneering' ) . '</h3>';
+		if ( count( $ids ) > 1 ) {
+			echo '<p class="sb-k-svcs">';
+			foreach ( $ids as $sid ) {
+				$s = Repo::service( $sid );
+				self::form_open( 'service', 'sb-inline' );
+				echo '<input type="hidden" name="arve" value="' . (int) $t['id'] . '"><input type="hidden" name="remove" value="' . (int) $sid . '">';
+				echo '<span>' . esc_html( $s['name'] ?? '' ) . '</span> <button class="button button-small button-link-delete" type="submit" aria-label="' . esc_attr( sprintf( /* translators: %s: service name */ __( 'Eemalda teenus %s', 'sasipea-broneering' ), $s['name'] ?? '' ) ) . '">' . esc_html__( 'Eemalda', 'sasipea-broneering' ) . '</button></form> ';
+			}
+			echo '</p>';
+		}
+		if ( count( $ids ) >= Repo::MAX_COMBO ) {
+			echo '<p class="description">' . esc_html( sprintf( /* translators: %d: max services */ __( 'Ühel arvel saab olla kuni %d teenust.', 'sasipea-broneering' ), Repo::MAX_COMBO ) ) . '</p>';
+			return;
+		}
+		self::form_open( 'service', 'sb-k-add' );
+		echo '<input type="hidden" name="arve" value="' . (int) $t['id'] . '">';
+		echo '<label>' . esc_html__( 'Teenus', 'sasipea-broneering' ) . '<select name="add" required><option value="">' . esc_html__( '— vali —', 'sasipea-broneering' ) . '</option>';
+		foreach ( Repo::catalog( true ) as $cat ) {
+			echo '<optgroup label="' . esc_attr( $cat['name'] ) . '">';
+			foreach ( $cat['services'] as $s ) {
+				if ( in_array( (int) $s['id'], $ids, true ) ) {
+					continue;
+				}
+				$hint = $s['combo_pct'] ? sprintf( ' (%s, %s −%d %%)', $s['price_label'], __( 'koos teise teenusega', 'sasipea-broneering' ), $s['combo_pct'] ) : sprintf( ' (%s)', $s['price_label'] );
+				printf( '<option value="%d">%s%s</option>', (int) $s['id'], esc_html( $s['name'] ), esc_html( $hint ) );
+			}
+			echo '</optgroup>';
+		}
+		echo '</select></label><button class="button" type="submit">' . esc_html__( 'Lisa teenus arvele', 'sasipea-broneering' ) . '</button></form>';
+		echo '<p class="description">' . esc_html__( 'Teenus lisatakse sama juuksuriõpilase broneeringule ja läheb tema tasu arvestusse. Koos teise teenusega kehtiv soodustus arvestatakse hinnas automaatselt. Broneeringu aeg kalendris ei muutu.', 'sasipea-broneering' ) . '</p>';
+	}
+
+	/** Lisab broneeringule teenuse või eemaldab selle; arve teenuse rida ja summa võetakse uuesti broneeringult. */
+	public static function handle_service(): void {
+		global $wpdb;
+		Admin::guard( 'sb_manage_bookings', 'sb_kassa_service' );
+		$t    = self::open_ticket_from_post();
+		$args = array( 'sb_saved' => null, 'arve' => (int) $t['id'] );
+		$b    = $t['booking_id'] ? Repo::booking( (int) $t['booking_id'] ) : null;
+		if ( ! $b ) {
+			Admin::back( 'sb-kassa', $args + array( 'sb_error' => __( 'Sellel arvel ei ole broneeringut, teenust lisada ei saa.', 'sasipea-broneering' ) ) );
+		}
+		$service = Repo::booking_service( $b );
+		$ids     = self::services_after( $service ? Repo::ids_of( $service ) : array( (int) $b['service_id'] ), (int) Admin::post( 'add' ), (int) Admin::post( 'remove' ) );
+		$res     = null === $ids
+			? new \WP_Error( 'sb_invalid', __( 'Vali teenus, mida arvel veel ei ole.', 'sasipea-broneering' ) )
+			: BookingService::update( (int) $b['id'], array( 'service_ids' => $ids, 'keep_time' => true, 'notify' => false ), true );
+		if ( is_wp_error( $res ) ) {
+			Admin::back( 'sb-kassa', $args + array( 'sb_error' => $res->get_error_message() ) );
+		}
+		$wpdb->update( self::t( 'payments' ), array( 'service_label' => (string) $res['service_name'], 'service_cents' => (int) $res['price_cents'] ), array( 'id' => (int) $t['id'] ) );
+		Admin::back( 'sb-kassa', $args );
+	}
 
 	private static function open_ticket_from_post(): array {
 		$t = self::ticket( (int) Admin::post( 'arve' ) );
