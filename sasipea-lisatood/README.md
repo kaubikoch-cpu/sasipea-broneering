@@ -71,3 +71,7 @@ Kuu kinnitatud lisatasu on nähtav ka broneerimisplugina töötaja kaardil (Palg
 ## 0.4.1
 
 Turvaülevaatus (koos Broneering 0.38.0-ga): /tood/ leht saadab turvapäised (ei lase lehte võõrasse raami, otsimootorid ei indekseeri) ja CSV eksport keeldub selgelt, kui kasutaja pole seotud ühegi töötajaga.
+
+## 0.4.2
+
+Broneerimisplugina tervisekontrollis (0.39.0) on rida "Muude tööde kalender": hoiatab, kui kandeid ei õnnestu Google'i kalendrisse saata (filter `sasipea_health_checks`).

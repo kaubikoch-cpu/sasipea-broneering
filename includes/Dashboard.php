@@ -600,6 +600,8 @@ final class Dashboard {
 		}
 		echo '</nav>';
 
+		Health::render();
+
 		if ( $manager && ModellidModule::$legacy ) {
 			echo '<div class="notice notice-info"><p>' . esc_html__( 'Modellide andmebaas on nüüd broneerimissüsteemi osa, kuid vana plugin "Sasipea Modellid" on veel sisse lülitatud.', 'sasipea-broneering' ) . ' <a href="' . esc_url( self::url( 'modellid' ) ) . '">' . esc_html__( 'Ava Modellid ja lülita üle', 'sasipea-broneering' ) . '</a></p></div>';
 		}

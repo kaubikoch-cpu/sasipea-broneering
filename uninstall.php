@@ -22,6 +22,9 @@ if ( defined( 'SB_REMOVE_DATA_ON_UNINSTALL' ) && SB_REMOVE_DATA_ON_UNINSTALL ) {
 	delete_option( 'sb_woo_index' );
 	delete_option( 'sb_kiosk' );
 	delete_option( 'sb_kiosk_devices' );
+	delete_option( 'sb_health' );
+	delete_option( 'sb_health_beat' );
+	delete_option( 'sb_health_mail' );
 	delete_option( 'sb_pending_moves' );
 	remove_role( 'sb_salong' );
 	remove_role( 'sb_praktikant' );

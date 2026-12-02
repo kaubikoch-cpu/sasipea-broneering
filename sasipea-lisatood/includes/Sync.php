@@ -14,6 +14,7 @@ final class Sync {
 	public static function init(): void {
 		add_filter( 'cron_schedules', array( self::class, 'intervals' ) ); // phpcs:ignore WordPress.WP.CronInterval
 		add_action( self::HOOK, array( self::class, 'run' ) );
+		add_filter( 'sasipea_health_checks', array( self::class, 'health_check' ) );
 		if ( ! wp_next_scheduled( self::HOOK ) ) {
 			self::schedule();
 		}
@@ -177,6 +178,30 @@ final class Sync {
 			'waiting' => (int) $wpdb->get_var( "SELECT COUNT(*) FROM $t WHERE gcal_state = 'pending'" ),
 			'last'    => (string) $wpdb->get_var( "SELECT gcal_error FROM $t WHERE gcal_state = 'error' ORDER BY id DESC LIMIT 1" ),
 		);
+	}
+
+	/**
+	 * Broneerimisplugina tervisekontrolli rida kalendri kohta. Puhas funktsioon (testitav).
+	 *
+	 * @param array{errors:int,waiting:int,last:string} $h
+	 * @return array{key:string,label:string,status:string,msg:string}
+	 */
+	public static function health_row( array $h ): array {
+		$row = array( 'key' => 'calendar', 'label' => 'Muude tööde kalender', 'status' => 'ok', 'msg' => 'Kanded jõuavad Google\'i kalendrisse.' );
+		if ( (int) $h['errors'] > 0 ) {
+			$row['status'] = 'warn';
+			$row['msg']    = trim( 'Kalendrisse saatmata kandeid: ' . (int) $h['errors'] . '. ' . (string) $h['last'] );
+		}
+		return $row;
+	}
+
+	/** Nõrk sidumine: vastab filtrile ainult siis, kui kalender on seadistatud. */
+	public static function health_check( $rows ) {
+		$rows = is_array( $rows ) ? $rows : array();
+		if ( Google::configured() ) {
+			$rows[] = self::health_row( self::health() );
+		}
+		return $rows;
 	}
 
 	/** Kalendri vahetamisel: unusta vanad sündmuse ID-d ja saada kõik uuesti. */

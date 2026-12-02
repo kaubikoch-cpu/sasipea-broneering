@@ -1,6 +1,6 @@
 # Sasipea Broneering
 
-Sasipea Akadeemia online-broneerimine ja päevaplaan WordPressi pluginana. Versioon 0.38.0 (1. etapp + kuu töögraafik, tasemed, tasude arvestus, veebipoe ladu, käibemaksu aruanne, oma töölaud /salong/ sidumine modellide andmebaasiga ja kassa).
+Sasipea Akadeemia online-broneerimine ja päevaplaan WordPressi pluginana. Versioon 0.39.0 (1. etapp + kuu töögraafik, tasemed, tasude arvestus, veebipoe ladu, käibemaksu aruanne, oma töölaud /salong/ sidumine modellide andmebaasiga ja kassa).
 
 **NB! Paigalda esmalt staging-keskkonda, mitte päris lehele.**
 
@@ -393,3 +393,12 @@ Mõlemad pluginad vaadati enne avalikuks minekut turva poolest üle. Parandatud:
 Üldise turvakatte (kõik peale sisselogimise piirangu) saab vajadusel välja lülitada: `add_filter( 'sb_harden_site', '__return_false' );`
 
 Koristus: eemaldatud kasutamata kood (vanad "päevade erandite" käsitlejad, `Repo::exceptions`, `sam_deactivate`), plugina eemaldamine kustutab ka salongi arvuti seaded ja rolli, kaustast `dist/` on vanad zip-failid eemaldatud.
+
+## 0.39.0: tervisekontroll
+
+Plugin kontrollib igal ööl ise, kas kõik töötab (`Health`), ja saadab kirja teavituste aadressile ainult siis, kui midagi on valesti. Sama vea kohta tuleb kiri kõige rohkem kord ööpäevas; kui viga kaob, tuleb üks kiri "jälle korras".
+
+- Kontrollitakse: taustatöö (kas cron on viimase 2 tunni jooksul käinud), saatmata meeldetuletused, kirjade saatmise vead viimase ööpäeva jooksul, veebipoe ühendus ja tootenimekirja värskus, andmebaasi versioon, teavituste aadress.
+- Töölaua avalehel näeb omanik ja administraator märki "Süsteem töötab" (roheline) või "Vajab tähelepanu" (punane) koos nimekirja ja nupuga "Kontrolli kohe".
+- Kui taustatöö ise seisab, tehakse kontroll omaniku töölaua avamisel ja kiri läheb sealt.
+- Teised pluginad lisavad oma rea filtriga `sasipea_health_checks` (Lisatööd 0.4.2 lisab muude tööde kalendri).
