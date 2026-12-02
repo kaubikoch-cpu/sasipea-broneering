@@ -35,7 +35,7 @@ final class Admin {
 		add_action( 'admin_menu', array( self::class, 'menu' ) );
 		Kassa::init();
 		Colors::init();
-		foreach ( array( 'save_service', 'save_category', 'delete_service', 'save_staff', 'add_exception', 'delete_exception', 'save_settings', 'save_client', 'save_month', 'save_product', 'add_sale', 'delete_sale', 'pay_csv', 'vat_csv', 'shop_sync' ) as $a ) {
+		foreach ( array( 'save_service', 'save_category', 'delete_service', 'save_staff', 'add_exception', 'delete_exception', 'save_settings', 'save_client', 'save_month', 'save_product', 'add_sale', 'delete_sale', 'pay_csv', 'vat_csv', 'shop_sync', 'test_mail' ) as $a ) {
 			add_action( 'admin_post_sb_' . $a, array( self::class, 'handle_' . $a ) );
 		}
 	}
@@ -118,6 +118,9 @@ final class Admin {
 		}
 		if ( isset( $_GET['sb_sent'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
 			echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'Kviitung saadetud.', 'sasipea-broneering' ) . '</p></div>';
+		}
+		if ( isset( $_GET['sb_mail'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
+			echo '<div class="notice notice-success is-dismissible"><p>' . esc_html( sprintf( /* translators: %s: e-posti aadressid */ __( 'Proovikiri saadetud: %s. Vaata, kas see jõudis kohale (ka rämpsposti kausta).', 'sasipea-broneering' ), sanitize_text_field( wp_unslash( $_GET['sb_mail'] ) ) ) ) . '</p></div>'; // phpcs:ignore
 		}
 		if ( isset( $_GET['sb_error'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
 			echo '<div class="notice notice-error"><p>' . esc_html( sanitize_text_field( wp_unslash( $_GET['sb_error'] ) ) ) . '</p></div>'; // phpcs:ignore
@@ -1408,7 +1411,39 @@ final class Admin {
 		}
 		echo '</table>';
 		submit_button();
+		echo '</form>';
+
+		echo '<h2>' . esc_html__( 'Proovikiri', 'sasipea-broneering' ) . '</h2><p class="description">' . esc_html__( 'Saadab proovikirja teavituste aadressile ja sinu enda konto aadressile, sama saatjaga nagu päris kirjad. Klientidele midagi ei lähe. Salvesta enne muudatused.', 'sasipea-broneering' ) . '</p>';
+		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
+		wp_nonce_field( 'sb_test_mail' );
+		echo '<input type="hidden" name="action" value="sb_test_mail">';
+		submit_button( __( 'Saada proovikiri', 'sasipea-broneering' ), 'secondary' );
 		echo '</form></div>';
+	}
+
+	public static function handle_test_mail(): void {
+		self::guard( 'sb_manage_settings', 'sb_test_mail' );
+		$set = Settings::get();
+		$to  = array_values( array_unique( array_filter( array( $set['notify_email'], wp_get_current_user()->user_email ), 'is_email' ) ) );
+		if ( ! $to ) {
+			self::back( 'sb-settings', array( 'sb_saved' => null, 'sb_error' => __( 'Teavituste aadress puudub või on vigane.', 'sasipea-broneering' ) ) );
+		}
+		$err  = '';
+		$hook = static function ( $e ) use ( &$err ) {
+			$err = $e->get_error_message();
+		};
+		add_action( 'wp_mail_failed', $hook );
+		$ok = wp_mail(
+			$to,
+			__( 'Proovikiri broneerimissüsteemist', 'sasipea-broneering' ),
+			'<p>' . esc_html( sprintf( /* translators: 1: aeg, 2: lehe aadress */ __( 'See on proovikiri, saadetud %1$s lehelt %2$s. Kui sa seda loed, siis kirjade saatmine töötab.', 'sasipea-broneering' ), wp_date( 'd.m.Y H:i' ), home_url() ) ) . '</p>',
+			array( 'Content-Type: text/html; charset=UTF-8', sprintf( 'From: %s <%s>', $set['from_name'], $set['from_email'] ) )
+		);
+		remove_action( 'wp_mail_failed', $hook );
+		if ( ! $ok ) {
+			self::back( 'sb-settings', array( 'sb_saved' => null, 'sb_error' => trim( __( 'Proovikirja saatmine ebaõnnestus.', 'sasipea-broneering' ) . ' ' . $err ) ) );
+		}
+		self::back( 'sb-settings', array( 'sb_saved' => null, 'sb_mail' => rawurlencode( implode( ', ', $to ) ) ) );
 	}
 
 	public static function handle_shop_sync(): void {

@@ -465,7 +465,8 @@ final class Repo {
 		$staff = array();
 		foreach ( $rows as $row ) {
 			$staff[ $row['id'] ] = array(
-				'work'     => self::work_ranges( $row['id'], $date ),
+				// Töötaja (admin) saab aega lisada ja nihutada ka salvestatud, aga veel avalikustamata kuus.
+				'work'     => $admin ? self::staff_view_ranges( $row['id'], $date ) : self::work_ranges( $row['id'], $date ),
 				'bookings' => array(),
 				'blocks'   => array(),
 				// Kestus sõltub juuksuriõpilasest (teenus + tema lisaaeg). $duration hoiab olemasoleva broneeringu pikkust.
