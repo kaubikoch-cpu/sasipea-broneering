@@ -1188,7 +1188,7 @@ final class Admin {
 			}
 			foreach ( $d['sales'] as $s ) {
 				// Veebipoe laost müüdud toode on poe (teise ettevõtte) tellimus ja käive, mitte salongi oma.
-				if ( $s['woo_order_id'] ) {
+				if ( $s['woo_order_id'] || ! empty( $s['woo_pending'] ) ) {
 					$shop['count']++;
 					$shop['gross'] += (int) $s['total_cents'];
 					continue;

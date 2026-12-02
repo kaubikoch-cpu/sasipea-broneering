@@ -74,6 +74,13 @@ final class KassaTest extends TestCase {
 		$this->assertSame( '−3,90 €', Kassa::diff_label( -390 ) );
 	}
 
+	public function test_poe_toode_ootab_maksmist_kuni_tellimust_pole(): void {
+		$base = array( 'id' => 1, 'booking_id' => null, 'staff_id' => 1, 'kind' => 'product', 'label' => 'Juuksekumm', 'qty' => '1.00', 'total_cents' => 950, 'sold_at' => '2026-12-02 10:00:00' );
+		$this->assertSame( true, \SB\Repo::sale_out( $base + array( 'woo_order_id' => null, 'woo_product_id' => 55 ) )['woo_pending'] );
+		$this->assertSame( false, \SB\Repo::sale_out( $base + array( 'woo_order_id' => 87692, 'woo_product_id' => 55 ) )['woo_pending'] );
+		$this->assertSame( false, \SB\Repo::sale_out( $base + array( 'woo_order_id' => null, 'woo_product_id' => 0 ) )['woo_pending'] );
+	}
+
 	public function test_kviitungi_kiri_sisaldab_ridu_ja_kogusummat(): void {
 		$html = Kassa::receipt_html( array( 'Klient: Mari <Tamm>' ), array( array( 'label' => 'Juukselõikus', 'qty' => '1', 'total' => '20 €' ), array( 'label' => 'Värv', 'qty' => '45 g', 'total' => '13,50 €' ) ), '33,50 €' );
 		$this->assertSame( true, str_contains( $html, 'Juukselõikus' ) );

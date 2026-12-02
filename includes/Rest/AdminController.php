@@ -405,7 +405,7 @@ final class AdminController {
 			return new \WP_Error( 'sb_404', __( 'Broneeringut ei leitud.', 'sasipea-broneering' ), array( 'status' => 404 ) );
 		}
 		$qty = (float) str_replace( ',', '.', (string) $req->get_param( 'qty' ) );
-		$id  = Repo::add_sale( (int) $b['staff_id'], (int) $b['id'], sanitize_text_field( (string) $req->get_param( 'item' ) ), $qty, Repo::ts( $b['start_utc'] ) );
+		$id  = Repo::add_sale( (int) $b['staff_id'], (int) $b['id'], sanitize_text_field( (string) $req->get_param( 'item' ) ), $qty, Repo::ts( $b['start_utc'] ), true );
 		if ( is_wp_error( $id ) ) {
 			return $id;
 		}

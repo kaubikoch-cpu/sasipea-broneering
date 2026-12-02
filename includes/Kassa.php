@@ -824,7 +824,7 @@ JS;
 		}
 		foreach ( $sales as $s ) {
 			$tone = $s['tone'] ?? '';
-			echo '<tr' . ( $tone ? ' class="sb-k-' . esc_attr( $tone ) . '"' : '' ) . '><td><span class="sb-k-name">' . esc_html( $s['label'] ) . '</span><br><span class="description">' . esc_html( 'ox' === $tone ? __( 'vesinik', 'sasipea-broneering' ) : ( 'color' === $tone ? __( 'värv', 'sasipea-broneering' ) : '' ) ) . esc_html( $tone ? '' : ( 'material' === $s['kind'] ? __( 'materjal', 'sasipea-broneering' ) : ( $s['woo_order_id'] ? __( 'toode poe laost', 'sasipea-broneering' ) : __( 'toode', 'sasipea-broneering' ) ) ) ) . '</span></td><td class="num">' . esc_html( $s['qty_label'] ) . '</td><td class="num">' . esc_html( $s['total_label'] ) . '</td>';
+			echo '<tr' . ( $tone ? ' class="sb-k-' . esc_attr( $tone ) . '"' : '' ) . '><td><span class="sb-k-name">' . esc_html( $s['label'] ) . '</span><br><span class="description">' . esc_html( 'ox' === $tone ? __( 'vesinik', 'sasipea-broneering' ) : ( 'color' === $tone ? __( 'värv', 'sasipea-broneering' ) : '' ) ) . esc_html( $tone ? '' : ( 'material' === $s['kind'] ? __( 'materjal', 'sasipea-broneering' ) : ( $s['woo_order_id'] ? __( 'toode poe laost', 'sasipea-broneering' ) : ( ! empty( $s['woo_pending'] ) ? __( 'toode poe laost, ladu väheneb maksmisel', 'sasipea-broneering' ) : __( 'toode', 'sasipea-broneering' ) ) ) ) ) . '</span></td><td class="num">' . esc_html( $s['qty_label'] ) . '</td><td class="num">' . esc_html( $s['total_label'] ) . '</td>';
 			if ( $open ) {
 				echo '<td class="num">';
 				self::form_open( 'remove', 'sb-inline' );
@@ -864,7 +864,7 @@ JS;
 			}
 			echo '<label>' . esc_html__( 'Kogus (tk)', 'sasipea-broneering' ) . '<input name="qty" inputmode="decimal" value="1" style="width:90px" required></label><button class="button" type="submit">' . esc_html__( 'Lisa arvele', 'sasipea-broneering' ) . '</button></form>';
 			if ( Integrations\Woo::enabled() ) {
-				echo '<p class="description">' . esc_html__( 'Poe laost müües tehakse veebipoodi kohe tellimus ja ladu väheneb. Rea eemaldamine või arve kustutamine tühistab tellimuse ja toode tuleb lattu tagasi.', 'sasipea-broneering' ) . '</p>';
+				echo '<p class="description">' . esc_html__( 'Poe toote lisamine arvele ladu veel ei muuda. Veebipoodi tehakse tellimus ja ladu väheneb alles siis, kui vajutad "Lõpeta makse". Makstud arve kustutamine tühistab tellimuse ja toode tuleb lattu tagasi.', 'sasipea-broneering' ) . '</p>';
 				$i18n = array(
 					'searching' => __( 'Otsin…', 'sasipea-broneering' ),
 					'none'      => __( 'Sellist toodet poest ei leitud.', 'sasipea-broneering' ),
@@ -1118,7 +1118,7 @@ JS;
 				$item = $pick;
 			}
 		}
-		$res = $res ?? Repo::add_sale( (int) $t['staff_id'], $t['booking_id'] ? (int) $t['booking_id'] : null, $item, (float) str_replace( ',', '.', Admin::post( 'qty' ) ), time() );
+		$res = $res ?? Repo::add_sale( (int) $t['staff_id'], $t['booking_id'] ? (int) $t['booking_id'] : null, $item, (float) str_replace( ',', '.', Admin::post( 'qty' ) ), time(), true );
 		if ( is_wp_error( $res ) ) {
 			Admin::back( 'sb-kassa', array( 'sb_saved' => null, 'arve' => (int) $t['id'], 'sb_error' => $res->get_error_message() ) );
 		}
@@ -1172,6 +1172,11 @@ JS;
 		}
 		if ( $err ) {
 			Admin::back( 'sb-kassa', array( 'sb_saved' => null, 'arve' => (int) $t['id'], 'sb_error' => $err ) );
+		}
+		// Poe tooted: tellimus tehakse ja ladu väheneb alles nüüd, arve maksmisel.
+		$shop = Repo::complete_shop_sales( (int) $t['id'], $t['booking_id'] ? (int) $t['booking_id'] : null );
+		if ( is_wp_error( $shop ) ) {
+			Admin::back( 'sb-kassa', array( 'sb_saved' => null, 'arve' => (int) $t['id'], 'sb_error' => __( 'Makset ei salvestatud, sest poe tellimuse tegemine ebaõnnestus: ', 'sasipea-broneering' ) . $shop->get_error_message() ) );
 		}
 		$method = $split['method'];
 		$now    = Repo::utc( time() );

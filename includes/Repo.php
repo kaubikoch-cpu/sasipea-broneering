@@ -579,7 +579,7 @@ final class Repo {
 	 * @param string $item "material:<id>" või "product:<id>"
 	 * @return int|\WP_Error rea id
 	 */
-	public static function add_sale( int $staff_id, ?int $booking_id, string $item, float $qty, int $sold_at ) {
+	public static function add_sale( int $staff_id, ?int $booking_id, string $item, float $qty, int $sold_at, bool $defer_shop = false ) {
 		global $wpdb;
 		[ $kind, $ref ] = explode( ':', $item, 2 ) + array( '', '' );
 		$bad            = new \WP_Error( 'sb_invalid', __( 'Vali materjal või toode ja sisesta kogus.', 'sasipea-broneering' ), array( 'status' => 400 ) );
@@ -601,19 +601,38 @@ final class Repo {
 				/* translators: %d: booking id */
 				? sprintf( __( 'Müüdud salongis (broneering nr %d)', 'sasipea-broneering' ), $booking_id )
 				: __( 'Müüdud salongis', 'sasipea-broneering' );
-			$sold          = $pid ? Integrations\Woo::sell( $pid, $vid, (int) $qty, $note ) : $bad;
-			if ( is_wp_error( $sold ) ) {
-				return $sold;
+			if ( $defer_shop ) {
+				// Arvele lisamine: poe tellimust veel ei tehta ja ladu ei muutu. Tellimus tehakse arve maksmisel.
+				$q = $pid ? Integrations\Woo::quote( $pid, $vid, (int) $qty ) : $bad;
+				if ( is_wp_error( $q ) ) {
+					return $q;
+				}
+				$kind = 'product';
+				$row  = array(
+					'product_id'       => null,
+					'label'            => $q['name'],
+					'unit_cents'       => $q['price_cents'],
+					'sku'              => $q['sku'],
+					'woo_product_id'   => $pid,
+					'woo_variation_id' => $vid,
+				);
+			} else {
+				$sold = $pid ? Integrations\Woo::sell( $pid, $vid, (int) $qty, $note ) : $bad;
+				if ( is_wp_error( $sold ) ) {
+					return $sold;
+				}
+				$kind = 'product';
+				$row  = array(
+					'product_id'       => null,
+					'label'            => $sold['name'],
+					'unit_cents'       => (int) round( $sold['total_cents'] / $qty ),
+					'sku'              => $sold['sku'],
+					'woo_order_id'     => $sold['order_id'],
+					'woo_product_id'   => $pid,
+					'woo_variation_id' => $vid,
+					'total_cents'      => $sold['total_cents'],
+				);
 			}
-			$kind = 'product';
-			$row  = array(
-				'product_id'   => null,
-				'label'        => $sold['name'],
-				'unit_cents'   => (int) round( $sold['total_cents'] / $qty ),
-				'sku'          => $sold['sku'],
-				'woo_order_id' => $sold['order_id'],
-				'total_cents'  => $sold['total_cents'],
-			);
 		} elseif ( 'product' === $kind ) {
 			foreach ( self::products() as $p ) {
 				if ( $p['id'] === (int) $ref ) {
@@ -638,6 +657,29 @@ final class Repo {
 			)
 		);
 		return (int) $wpdb->insert_id;
+	}
+
+	/**
+	 * Arve maksmisel: poe toodete ridadele, millel tellimust veel ei ole, tehakse poodi tellimus
+	 * (ladu väheneb). Esimese vea korral jäävad ülejäänud read ootele ja tagastatakse viga.
+	 *
+	 * @return true|\WP_Error
+	 */
+	public static function complete_shop_sales( int $payment_id, ?int $booking_id ) {
+		global $wpdb;
+		$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . self::t( 'sales' ) . ' WHERE payment_id = %d AND woo_order_id IS NULL AND woo_product_id > 0 ORDER BY id', $payment_id ), ARRAY_A );
+		foreach ( (array) $rows as $r ) {
+			$note = $booking_id
+				/* translators: %d: booking id */
+				? sprintf( __( 'Müüdud salongis (broneering nr %d)', 'sasipea-broneering' ), $booking_id )
+				: __( 'Müüdud salongis', 'sasipea-broneering' );
+			$sold = Integrations\Woo::sell( (int) $r['woo_product_id'], (int) $r['woo_variation_id'], (int) $r['qty'], $note );
+			if ( is_wp_error( $sold ) ) {
+				return $sold;
+			}
+			$wpdb->update( self::t( 'sales' ), array( 'woo_order_id' => (int) $sold['order_id'] ), array( 'id' => (int) $r['id'] ) );
+		}
+		return true;
 	}
 
 	/**
@@ -671,6 +713,8 @@ final class Repo {
 			'label'       => $r['label'],
 			'sku'         => (string) ( $r['sku'] ?? '' ),
 			'woo_order_id' => ! empty( $r['woo_order_id'] ) ? (int) $r['woo_order_id'] : null,
+			// Poe toode, mille tellimus tehakse alles arve maksmisel (ladu pole veel vähenenud).
+			'woo_pending'  => empty( $r['woo_order_id'] ) && ! empty( $r['woo_product_id'] ),
 			'qty'         => $qty,
 			'qty_label'   => rtrim( rtrim( number_format( $qty, 2, ',', '' ), '0' ), ',' ) . ( 'material' === $r['kind'] ? ' g' : ' tk' ),
 			'total_cents' => (int) $r['total_cents'],

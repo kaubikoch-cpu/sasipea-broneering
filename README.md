@@ -1,6 +1,6 @@
 # Sasipea Broneering
 
-Sasipea Akadeemia online-broneerimine ja päevaplaan WordPressi pluginana. Versioon 0.31.1 (1. etapp + kuu töögraafik, tasemed, tasude arvestus, veebipoe ladu, käibemaksu aruanne, oma töölaud /salong/ sidumine modellide andmebaasiga ja kassa).
+Sasipea Akadeemia online-broneerimine ja päevaplaan WordPressi pluginana. Versioon 0.32.0 (1. etapp + kuu töögraafik, tasemed, tasude arvestus, veebipoe ladu, käibemaksu aruanne, oma töölaud /salong/ sidumine modellide andmebaasiga ja kassa).
 
 **NB! Paigalda esmalt staging-keskkonda, mitte päris lehele.**
 
@@ -308,6 +308,16 @@ Senised kolm lehte (Töötajad, Juuksuriõpilased, Kasutajad) on üks leht **Mee
 - Vanad aadressid (`vaade=praktikandid`, `vaade=kasutajad`, `vaade=tootajad`, WP admini `sb-staff`, `sb-users`) suunatakse Meeskonda, `edit=N` õige kaardi õigele vahelehele.
 - Nõrk sidumine teiste Sasipea pluginatega (filtrid, ühtegi teise plugina funktsiooni otse ei kutsuta): `sasipea_people` (read nimekirja), `sasipea_person_roles` (rollid lisamise vormi), `sasipea_person_add` (uue inimese lisamine), `sasipea_person_sections` (jaotised kaardil; vormid tulevad tagasi parameetritega `sasipea_ok` / `sasipea_viga`), `sasipea_people_url` (Meeskonna aadress).
 - Andmebaasi versioon ei muutu. Kood: `includes/Profile.php`, `includes/Users.php` (lehte enam ei ole, ainult salvestamine), `includes/Admin.php` (`staff_form`, `create_staff`, `old_page_target`). Testid `tests/ProfileTest.php`.
+
+## 0.32.0: poe tellimus tehakse alles arve maksmisel
+
+Kaubi otsus 02.12.2026: "kui arve ei ole kinnitatud, siis ei oleks pidanud müük toimima".
+
+- Poe toote lisamine arvele (kassas) või broneeringu juurde (päevaplaanis) ei tee enam kohe poodi tellimust. Rida saab nime ja hinna poest (`Woo::quote()`), laoseis ei muutu.
+- "Lõpeta makse" teeb poodi tellimused kõigile arve poe toodetele (`Repo::complete_shop_sales()`). Kui pood keeldub (toode otsas, ühendus maas), makset ei salvestata ja kassa näitab põhjust.
+- Maksmata rea eemaldamine ei puuduta poodi. Makstud arve kustutamine tühistab tellimuse nagu enne.
+- Tasude lehe eraldi müük (ilma arveta) teeb tellimuse endiselt kohe. Värvituubi automaatne võtmine poe laost värvi segamisel ei muutunud.
+- Tabelis `sb_sales` uued veerud `woo_product_id` ja `woo_variation_id` (andmebaasi versioon 18, sama mis 0.31.0).
 
 ## 0.31.1: arve kustutamine viib ka värvid lattu tagasi
 

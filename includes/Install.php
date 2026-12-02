@@ -239,6 +239,8 @@ final class Install {
   total_cents int(11) NOT NULL DEFAULT 0,
   sku varchar(100) NULL,
   woo_order_id bigint(20) unsigned NULL,
+  woo_product_id bigint(20) unsigned NOT NULL DEFAULT 0,
+  woo_variation_id bigint(20) unsigned NOT NULL DEFAULT 0,
   payment_id bigint(20) unsigned NULL,
   sold_at datetime NOT NULL,
   created_by bigint(20) unsigned NULL,

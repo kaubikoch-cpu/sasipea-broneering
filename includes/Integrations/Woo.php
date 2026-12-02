@@ -344,6 +344,33 @@ final class Woo {
 	}
 
 	/**
+	 * Toote nimi, kood ja hind poest ilma tellimust tegemata: arvele lisamisel ladu veel ei muutu,
+	 * tellimus tehakse alles arve maksmisel (vt Kassa::handle_pay).
+	 *
+	 * @return array{name:string,sku:string,price_cents:int}|\WP_Error
+	 */
+	public static function quote( int $product_id, int $variation_id, int $qty ) {
+		$path = $variation_id ? 'products/' . $product_id . '/variations/' . $variation_id : 'products/' . $product_id;
+		$p    = self::request( 'GET', $path );
+		if ( is_wp_error( $p ) ) {
+			return $p;
+		}
+		$parent = null;
+		if ( $variation_id ) {
+			$parent = self::request( 'GET', 'products/' . $product_id );
+			if ( is_wp_error( $parent ) ) {
+				return $parent;
+			}
+		}
+		$item = self::item( $p, $parent );
+		if ( null !== $item['stock'] && $item['stock'] < $qty ) {
+			/* translators: 1: product name, 2: pieces in stock */
+			return new \WP_Error( 'sb_woo_stock', sprintf( __( '%1$s: laos on ainult %2$d tk.', 'sasipea-broneering' ), $item['name'], $item['stock'] ), array( 'status' => 409 ) );
+		}
+		return array( 'name' => $item['name'], 'sku' => $item['sku'], 'price_cents' => (int) $item['price_cents'] );
+	}
+
+	/**
 	 * Loob poodi lõpetatud tellimuse ühe tootega. WooCommerce arvab koguse laost maha.
 	 *
 	 * $internal = true: salongi enda tarbeks võetud kaup, tellimuse summa on 0 € ja märge "Akadeemia sisekasutus".
