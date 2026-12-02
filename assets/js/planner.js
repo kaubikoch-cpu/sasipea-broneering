@@ -274,7 +274,8 @@
 		h('span', { class: 'sb-p-b-time' }, b.time, h('span', { class: 'sb-p-b-status' }, statusText(b))),
 		h('strong', null, b.client),
 		h('span', null, b.service),
-		b.phone ? h('span', null, b.phone) : null);
+		b.phone ? h('span', null, b.phone) : null,
+		b.mail_fail && !cancelled ? h('span', { class: 'sb-p-b-mailfail', title: 'Kliendi kirja saatmine ebaõnnestus' }, '! kiri saatmata') : null);
 		el.addEventListener('click', function (ev) { ev.stopPropagation(); if (!el._dragged) openBooking(b.id); el._dragged = false; });
 		if (C.canManage && !cancelled) { enableDrag(el, b, lo); enableResize(el, b); }
 		if (C.canDelete && cancelled) el.appendChild(trashButton(b, 'span'));
@@ -728,6 +729,7 @@
 				content.appendChild(statusRow);
 				if (b.email && b.status.indexOf('cancelled') !== 0) content.appendChild(h('p', { class: 'sb-p-notify' }, h('label', null, cancelNote, ' Tühistamisel teavita klienti e-kirjaga')));
 				content.appendChild(h('p', null, h('button', { type: 'button', class: 'button', onclick: function () { dlg.close(); bookingDialog(b, {}); } }, 'Muuda aega, juuksuriõpilast või teenust')));
+				if (b.mails) content.appendChild(mailBox(b));
 				if (C.canDelete && b.status.indexOf('cancelled') === 0) content.appendChild(h('p', null, trashButton(b, 'button', function () { dlg.close(); }, 'Kustuta broneering päriselt')));
 				var sales = salesBox(b);
 				content.appendChild(window.SBColors.box(b, { api: api, colorsUrl: C.colorsUrl, onChange: sales.sbDraw }));
@@ -739,6 +741,34 @@
 			}
 			dlg = dialog(b.client || 'Broneering', content);
 		}).catch(function (e) { toast(e.message, true); });
+	}
+
+	/* Kliendile saadetud kirjad: kinnitus, meeldetuletus, aja muutus, tühistus. */
+	function mailBox(b) {
+		var marks = { ok: '✓', fail: '!', off: '–', wait: '…', unknown: '?' };
+		var box = h('div', { class: 'sb-p-mails' });
+		function draw(mails) {
+			box.textContent = '';
+			box.appendChild(h('h3', null, 'Kirjad kliendile'));
+			box.appendChild(h('ul', { class: 'sb-p-mail-list' }, mails.map(function (m) {
+				return h('li', { class: 'sb-p-mail sb-p-mail-' + m.state }, h('span', { class: 'sb-p-mail-mark', 'aria-hidden': 'true' }, marks[m.state] || ''), h('span', null, h('strong', null, m.label + ': '), m.text));
+			})));
+			if (!b.can_mail) return;
+			var row = h('p', { class: 'sb-p-mail-actions' });
+			[['confirm', 'Saada kinnitus uuesti'], ['reminder', 'Saada meeldetuletus kohe']].forEach(function (k) {
+				var btn = h('button', { type: 'button', class: 'button', onclick: function () {
+					btn.disabled = true;
+					api('admin/bookings/' + b.id + '/mail', 'POST', { kind: k[0] }).then(function (r) {
+						draw(r.mails);
+						toast(r.ok ? 'Kiri saadetud' : r.error, !r.ok);
+					}).catch(function (e) { btn.disabled = false; toast(e.message, true); });
+				} }, k[1]);
+				row.appendChild(btn);
+			});
+			box.appendChild(row);
+		}
+		draw(b.mails);
+		return box;
 	}
 
 	/* Materjal ja tooted broneeringu juures (lähevad juuksuriõpilase tasu arvestusse). */
