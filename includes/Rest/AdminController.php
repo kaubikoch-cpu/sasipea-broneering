@@ -76,7 +76,14 @@ final class AdminController {
 		);
 		// Värvikulu broneeringule: värvikood ja grammid, arvatakse värvilaost maha.
 		register_rest_route( $ns, '/admin/color-uses', array( 'methods' => 'POST', 'callback' => array( self::class, 'color_use_create' ), 'permission_callback' => array( self::class, 'can_manage' ) ) );
-		register_rest_route( $ns, '/admin/color-uses/(?P<id>\d+)', array( 'methods' => 'DELETE', 'callback' => array( self::class, 'color_use_delete' ), 'permission_callback' => array( self::class, 'can_manage' ) ) );
+		register_rest_route(
+			$ns,
+			'/admin/color-uses/(?P<id>\d+)',
+			array(
+				array( 'methods' => 'DELETE', 'callback' => array( self::class, 'color_use_delete' ), 'permission_callback' => array( self::class, 'can_manage' ) ),
+				array( 'methods' => 'PATCH', 'callback' => array( self::class, 'color_use_update' ), 'permission_callback' => array( self::class, 'can_manage' ) ),
+			)
+		);
 		register_rest_route( $ns, '/admin/blocks', array( 'methods' => 'POST', 'callback' => array( self::class, 'block_create' ), 'permission_callback' => array( self::class, 'can_manage' ) ) );
 		register_rest_route( $ns, '/admin/blocks/(?P<id>\d+)', array( 'methods' => 'DELETE', 'callback' => array( self::class, 'block_delete' ), 'permission_callback' => array( self::class, 'can_manage' ) ) );
 		register_rest_route( $ns, '/admin/models', array( 'methods' => 'GET', 'callback' => array( self::class, 'models' ), 'permission_callback' => array( self::class, 'can_manage' ) ) );
@@ -446,6 +453,18 @@ final class AdminController {
 			\SB\Colors::add_use( $b, $ox_id, (float) $ox_g );
 		}
 		return self::color_state( $b );
+	}
+
+	public static function color_use_update( \WP_REST_Request $req ) {
+		$g = \SB\Colors::parse_grams( (string) $req->get_param( 'grams' ) );
+		if ( null === $g ) {
+			return new \WP_Error( 'sb_invalid', __( 'Sisesta grammid numbrina, nt 30 või 25,5.', 'sasipea-broneering' ), array( 'status' => 400 ) );
+		}
+		$bid = \SB\Colors::update_use( (int) $req['id'], $g );
+		if ( is_wp_error( $bid ) ) {
+			return $bid;
+		}
+		return self::color_state( Repo::booking( $bid ) );
 	}
 
 	public static function color_use_delete( \WP_REST_Request $req ) {

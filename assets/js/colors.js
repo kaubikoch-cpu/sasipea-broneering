@@ -116,7 +116,19 @@
 			var sum = 0;
 			uses.forEach(function (u) {
 				sum += u.grams;
-				list.appendChild(h('li', null, h('strong', null, u.code || u.name), u.code ? ' ' + u.name : '', ' · ' + String(u.grams).replace('.', ',') + ' g ',
+				// Grammid on muudetavad otse real: Enter või kastist lahkumine salvestab, ladu ja arve korrigeeritakse.
+				var shown = String(u.grams).replace('.', ',');
+				var gIn = h('input', { type: 'text', inputmode: 'decimal', class: 'sb-p-use-g', value: shown, size: '5', 'aria-label': 'Grammid: ' + (u.code ? u.code + ' ' : '') + u.name });
+				var saveG = function () {
+					var v = gIn.value.trim();
+					if (v === shown) return;
+					err.textContent = '';
+					gIn.disabled = true;
+					api('admin/color-uses/' + u.id, 'PATCH', { grams: v }).then(apply).catch(function (e) { gIn.disabled = false; gIn.value = shown; err.textContent = e.message; });
+				};
+				gIn.addEventListener('change', saveG);
+				gIn.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); gIn.blur(); } else if (ev.key === 'Escape') { gIn.value = shown; } });
+				list.appendChild(h('li', null, h('strong', null, u.code || u.name), u.code ? ' ' + u.name : '', ' · ', gIn, ' g ',
 					h('button', { type: 'button', class: 'sb-link', 'aria-label': 'Eemalda ' + u.label, onclick: function () {
 						api('admin/color-uses/' + u.id, 'DELETE').then(apply).catch(function (e) { err.textContent = e.message; });
 					} }, 'eemalda')));

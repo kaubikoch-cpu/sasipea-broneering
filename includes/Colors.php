@@ -405,6 +405,51 @@ final class Colors {
 		return (int) $m['booking_id'];
 	}
 
+	/**
+	 * Muudab kulurea gramme: ladu ja (maksmata) arve rida korrigeeritakse uue koguse järgi.
+	 *
+	 * @return int|\WP_Error broneeringu id
+	 */
+	public static function update_use( int $move_id, float $grams ) {
+		global $wpdb;
+		$m = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . self::t( 'color_moves' ) . " WHERE id = %d AND kind = 'use'", $move_id ), ARRAY_A );
+		$c = $m ? self::get( (int) $m['color_id'] ) : null;
+		$b = $m ? Repo::booking( (int) $m['booking_id'] ) : null;
+		if ( ! $m || ! $c || ! $b ) {
+			return new \WP_Error( 'sb_404', __( 'Kulurida ei leitud.', 'sasipea-broneering' ), array( 'status' => 404 ) );
+		}
+		if ( $grams <= 0 ) {
+			return new \WP_Error( 'sb_invalid', __( 'Sisesta grammid numbrina, nt 30 või 25,5. Rea kustutamiseks vajuta "eemalda".', 'sasipea-broneering' ), array( 'status' => 400 ) );
+		}
+		$old = abs( (float) $m['grams'] );
+		if ( abs( $grams - $old ) < 0.005 ) {
+			return (int) $m['booking_id'];
+		}
+		$sale_id = $m['sale_id'] ? (int) $m['sale_id'] : null;
+		if ( $sale_id ) {
+			$paid = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . self::t( 'sales' ) . ' s JOIN ' . self::t( 'payments' ) . " p ON p.id = s.payment_id WHERE s.id = %d AND p.status = 'paid'", $sale_id ) );
+			if ( $paid ) {
+				return new \WP_Error( 'sb_paid', __( 'Arve on juba makstud, selle rea gramme enam muuta ei saa.', 'sasipea-broneering' ), array( 'status' => 409 ) );
+			}
+			// Arve rida tehakse uue kogusega uuesti, et hind arvutataks samamoodi nagu lisamisel.
+			$mat = self::bill_material( $c['bill'] );
+			$new = $mat ? Repo::add_sale( (int) $b['staff_id'], (int) $b['id'], 'material:' . $mat['id'], $grams, Repo::ts( $b['start_utc'] ) ) : null;
+			if ( is_wp_error( $new ) ) {
+				return $new;
+			}
+			$wpdb->delete( self::t( 'sales' ), array( 'id' => $sale_id ) );
+			$sale_id = $new ? (int) $new : null;
+			if ( $sale_id ) {
+				$wpdb->update( self::t( 'sales' ), array( 'label' => mb_substr( trim( $mat['name'] . ' ' . ( '' !== $c['code'] ? $c['code'] : $c['name'] ) ), 0, 190 ) ), array( 'id' => $sale_id ) );
+			}
+		}
+		if ( $grams > $old ) {
+			self::restock_from_shop( $c, $grams - $old );
+		}
+		$wpdb->update( self::t( 'color_moves' ), array( 'grams' => -$grams, 'sale_id' => $sale_id ), array( 'id' => $move_id ) );
+		return (int) $m['booking_id'];
+	}
+
 	private static function use_out( array $r ): array {
 		$g = abs( (float) $r['grams'] );
 		return array(
