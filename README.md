@@ -1,6 +1,6 @@
 # Sasipea Broneering
 
-Sasipea Akadeemia online-broneerimine ja päevaplaan WordPressi pluginana. Versioon 0.36.1 (1. etapp + kuu töögraafik, tasemed, tasude arvestus, veebipoe ladu, käibemaksu aruanne, oma töölaud /salong/ sidumine modellide andmebaasiga ja kassa).
+Sasipea Akadeemia online-broneerimine ja päevaplaan WordPressi pluginana. Versioon 0.37.0 (1. etapp + kuu töögraafik, tasemed, tasude arvestus, veebipoe ladu, käibemaksu aruanne, oma töölaud /salong/ sidumine modellide andmebaasiga ja kassa).
 
 **NB! Paigalda esmalt staging-keskkonda, mitte päris lehele.**
 
@@ -371,3 +371,7 @@ Kaubi soov 02.12.2026: "enne ei saa kassat teha kui loetud". Kui tänane kassa o
 - Kustutada saab ainult administraator ja salongi omanik (juhendaja, salongi arvuti ja juuksuriõpilane prügikasti ei näe).
 - Koos broneeringuga kaovad selle ajalugu, lahtine arve ja juurde märgitud read; märgitud värvid tulevad värvilattu tagasi. Kliendikaart jääb alles.
 - Makstud arvega broneeringut ei kustutata: enne tuleb arve Kassas kustutada, et päeva kassa ja tasud paigast ei läheks.
+
+## 0.37.0: kirjade saatja
+
+WordPressi enda kirjad (kutse, parooli taastamine jm) ei lähe enam välja nimelt "WordPress <wordpress@...>", vaid seadetes määratud saatja nime ja aadressiga (`Mailer`, filtrid `wp_mail_from` ja `wp_mail_from_name`). Sisaldab 0.36.1 (kassa avamise aken ei sulgu Esc-iga).
