@@ -67,7 +67,7 @@
 .sbs-cta { margin: 2.1rem 0 0; }
 .sbs-hint { margin: 1.1rem auto 0; max-width: 30em; font-size: .9rem; color: var(--sbs-muted); }
 
-.sbs-facts { border-bottom: 1px solid var(--sbs-line); }
+.sbs-facts { border-bottom: 0; }
 .sbs-facts dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0; margin: 0; }
 .sbs-facts dl > div { padding: 30px 24px; text-align: center; }
 .sbs-facts dl > div + div { border-left: 1px solid var(--sbs-line); }
@@ -95,6 +95,9 @@
 .sbs-modal-body { padding: 8px 32px 28px; }
 .sbs-modal-body > p { margin: 0; }
 .sbs-modal .sbs-cards { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); margin: 1.4rem 0 1.2rem; }
+
+.sbs-modal-links { display: flex; flex-wrap: wrap; gap: 6px 22px; }
+.sbs-modal-links a { padding: 6px 0; }
 
 /* Sisulehed */
 .sbs-page { padding: 48px 0 80px; }
@@ -143,3 +146,13 @@
 	.sbs-brand small { font-size: .6rem; }
 	.sbs-top nav { gap: 10px; }
 }
+
+/* Salongi arvuti ühiskonto pop-up aknas (ainult lubatud arvutis). */
+.sbs-kiosk { margin: 0 0 1.4rem; padding: 20px 22px; border: 1px solid var(--sbs-line); border-top: 2px solid var(--sbs-accent); border-radius: var(--sbs-radius); background: #fff; }
+.sbs-kiosk h2 { margin: 0 0 .2rem; font-size: 1.5rem; }
+.sbs-kiosk p { margin: 0 0 .7rem; color: var(--sbs-muted); font-size: .98rem; }
+.sbs-kiosk label { display: block; margin: 0 0 .35rem; font-size: .9rem; font-weight: 600; }
+.sbs-kiosk .sbd-kiosk-row { display: flex; gap: 10px; max-width: 340px; }
+.sbs-kiosk input { flex: 1; min-width: 0; min-height: 46px; padding: 0 12px; border: 1px solid var(--sbs-line); border-radius: 10px; font-size: 1.25rem; letter-spacing: .3em; text-align: center; }
+.sbs-kiosk button { min-height: 46px; padding: 0 24px; border: 0; border-radius: 999px; background: var(--sbs-accent); color: var(--sbs-accent-ink); font: inherit; font-weight: 600; cursor: pointer; }
+.sbs-kiosk .sbd-kiosk-lock { color: #8a1f1f; }

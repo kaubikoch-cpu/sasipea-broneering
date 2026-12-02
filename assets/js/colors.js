@@ -141,7 +141,7 @@
 				};
 				gIn.addEventListener('change', saveG);
 				gIn.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); gIn.blur(); } else if (ev.key === 'Escape') { gIn.value = shown; } });
-				list.appendChild(h('li', null, h('strong', null, u.code || u.name), u.code ? ' ' + u.name : '', ' · ', gIn, ' g ',
+				list.appendChild(h('li', { class: u.is_ox ? 'sb-p-use-ox' : 'sb-p-use-color' }, h('strong', null, u.short || u.code || u.name), u.code ? h('small', null, ' ' + u.name) : '', ' · ', gIn, ' g ',
 					h('button', { type: 'button', class: 'sb-link', 'aria-label': 'Eemalda ' + u.label, onclick: function () {
 						api('admin/color-uses/' + u.id, 'DELETE').then(apply).catch(function (e) { err.textContent = e.message; });
 					} }, 'eemalda')));

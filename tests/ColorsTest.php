@@ -127,4 +127,15 @@ final class ColorsTest extends TestCase {
 		// Kaubamärk võib olla ainult kategoorias.
 		$this->assertSame( array( 9 ), array_column( Colors::filter_index( array( array( 'p' => 9, 'v' => 0, 'n' => 'Cream Color 3.6 100 ml', 's' => '7536', 'g' => '', 'c' => 'Fuente PRO' ), array( 'p' => 8, 'v' => 0, 'n' => 'Kamm', 's' => '', 'g' => '' ) ), 'fuente' ), 'p' ) );
 	}
+
+	public function test_liin_ja_luhinimi(): void {
+		$this->assertSame( 'Cream', Colors::line_from_name( 'Cream Color 11.0 100 ml', '11.0' ) );
+		$this->assertSame( 'Shine', Colors::line_from_name( 'Shine Color 10.11 60 ml', '10.11' ) );
+		$this->assertSame( 'Clean', Colors::line_from_name( 'Fuente Clean Color 7.1 100 ml', '7.1' ) );
+		$this->assertSame( '', Colors::line_from_name( 'Fuente 5 helepruun 100 ml', '5' ) );
+		$this->assertSame( 'Cream 11.0', Colors::short_label( '11.0', 'Cream Color 11.0 100 ml', false ) );
+		$this->assertSame( 'vesinik 6%', Colors::short_label( '6%', 'Activator 2 - 6% 1000 ml', true ) );
+		$this->assertSame( 'Shine Color CLEAR 400 ml', Colors::short_label( '', 'Shine Color CLEAR 400 ml', false ) );
+		$this->assertSame( 'Cream 11.0 30 g + vesinik 6% 45 g', Colors::formula_text( array( array( 'code' => '11.0', 'short' => 'Cream 11.0', 'grams' => 30 ), array( 'code' => '6%', 'short' => 'vesinik 6%', 'grams' => 45 ) ) ) );
+	}
 }

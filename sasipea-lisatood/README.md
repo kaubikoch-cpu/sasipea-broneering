@@ -8,7 +8,7 @@ Töötajate muude tööde (e-pood, sotsiaalmeedia, ladu, koolitused jms) ja lisa
 
 ## Paigaldamine
 
-1. WordPressi adminis: Pluginad → Lisa uus → Laadi plugin üles → `sasipea-lisatood-0.3.2.zip` → Aktiveeri.
+1. WordPressi adminis: Pluginad → Lisa uus → Laadi plugin üles → `sasipea-lisatood-0.3.3.zip` → Aktiveeri.
 2. Ava `<lehe aadress>/tood/` ja logi sisse admini kontoga.
 3. Töötajad: kontrolli nimed ja e-postid, lisa tunnihinnad, vajuta „Loo konto ja saada kutse“.
 4. Seaded: Google'i kalender (vt allpool).
@@ -56,3 +56,14 @@ Töötajatele ja endale jaga kalendreid Google'is tavalisel viisil, et need olek
 ## 0.3.2
 
 Broneerimisplugina avalehel (0.21.0, seade "Lehe kujundus") on sisselogimise kaart "Töötaja", mis viib aadressile `/tood/`.
+
+## 0.3.3
+
+Kuu kinnitatud lisatasu on nähtav ka broneerimisplugina töötaja kaardil (Palgalehed, Broneering 0.22.0). Sidumine on nõrk: see plugin vastab filtrile `sasipea_pay_extra` ja broneerimisplugina koodi ei kutsu.
+
+## 0.4.0
+
+- Ühine Meeskonna vaade broneerimispluginaga (0.27.0), nõrga sidumisega: see plugin annab filtritesse oma töötajad (`sasipea_people`), rolli "Muude tööde töötaja" lisamise vormi (`sasipea_person_roles`, `sasipea_person_add`) ja jaotise "Muud tööd" inimese kaardile (`sasipea_person_sections`: lisa töötajaks, tunnihind, kutse, eemalda).
+- Kaardilt tulnud vormid (`sl_return`) viivad pärast salvestamist kaardile tagasi; teade läheb kaasa.
+- Vaade Töötajad töötab endiselt ka üksi; kui broneerimisplugin on sees, on seal viide Meeskonnale.
+- Ilma kutseta loodud konto saab kutse kirjas parooli seadmise lingi.

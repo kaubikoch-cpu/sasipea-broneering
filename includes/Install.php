@@ -28,6 +28,13 @@ final class Install {
 					update_option( 'sb_settings', $s );
 				}
 			}
+			// 0.24.0: hooldus koos teise teenusega on 30% soodsam ja 15 min lühem (Kaubi otsus 02.12.2026).
+			if ( false !== $old && (int) $old < 17 ) {
+				global $wpdb;
+				$wpdb->query(
+					'UPDATE ' . self::table( 'services' ) . ' SET combo_discount_pct = 30, combo_minus_min = CASE WHEN duration_min > 15 THEN 15 ELSE 0 END WHERE combo_discount_pct = 0 AND combo_minus_min = 0 AND category_id IN ( SELECT id FROM ' . self::table( 'categories' ) . " WHERE name LIKE '%hooldus%' )"
+				);
+			}
 			// 0.11.0: tekstides on "praktikant" asemel "juuksuriõpilane" (ka salvestatud kirjamallides).
 			if ( false !== $old && (int) $old < 12 ) {
 				$s = get_option( 'sb_settings' );
@@ -82,6 +89,8 @@ final class Install {
   name varchar(190) NOT NULL,
   duration_min int(11) NOT NULL,
   price_cents int(11) NOT NULL DEFAULT 0,
+  combo_discount_pct int(11) NOT NULL DEFAULT 0,
+  combo_minus_min int(11) NOT NULL DEFAULT 0,
   material_extra tinyint(1) NOT NULL DEFAULT 0,
   note text NULL,
   sort_order int(11) NOT NULL DEFAULT 0,
@@ -230,6 +239,8 @@ final class Install {
   total_cents int(11) NOT NULL DEFAULT 0,
   sku varchar(100) NULL,
   woo_order_id bigint(20) unsigned NULL,
+  woo_product_id bigint(20) unsigned NOT NULL DEFAULT 0,
+  woo_variation_id bigint(20) unsigned NOT NULL DEFAULT 0,
   payment_id bigint(20) unsigned NULL,
   sold_at datetime NOT NULL,
   created_by bigint(20) unsigned NULL,
@@ -263,6 +274,40 @@ final class Install {
   PRIMARY KEY  (id),
   KEY booking (booking_id),
   KEY status_paid (status,paid_at)
+) ENGINE=InnoDB $c;";
+
+		// Kassapäev: avamine (kes, millal, vahetusraha) ja sulgemine (kes, millal, loetud sularaha, terminali summa).
+		$sql[] = "CREATE TABLE {$t('cash_days')} (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  day date NOT NULL,
+  float_cents int(11) NOT NULL DEFAULT 0,
+  opened_at datetime NULL,
+  opened_name varchar(100) NULL,
+  opened_by bigint(20) unsigned NULL,
+  closed_at datetime NULL,
+  closed_name varchar(100) NULL,
+  closed_by bigint(20) unsigned NULL,
+  counted_cents int(11) NULL,
+  expected_cents int(11) NULL,
+  terminal_cents int(11) NULL,
+  card_cents int(11) NULL,
+  note varchar(500) NOT NULL DEFAULT '',
+  PRIMARY KEY  (id),
+  UNIQUE KEY day (day)
+) ENGINE=InnoDB $c;";
+
+		// Kassa liikumised: sularaha sissemaksed (in) ja väljamaksed (out).
+		$sql[] = "CREATE TABLE {$t('cash_moves')} (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  day date NOT NULL,
+  kind varchar(5) NOT NULL,
+  amount_cents int(11) NOT NULL DEFAULT 0,
+  reason varchar(190) NOT NULL DEFAULT '',
+  name varchar(100) NOT NULL DEFAULT '',
+  created_at datetime NOT NULL,
+  created_by bigint(20) unsigned NULL,
+  PRIMARY KEY  (id),
+  KEY day (day)
 ) ENGINE=InnoDB $c;";
 
 		// Värviladu: toonid ja nende liikumised grammides. Laoseis = liikumiste summa.
@@ -301,6 +346,32 @@ final class Install {
   KEY color (color_id),
   KEY booking (booking_id),
   KEY client (client_id)
+) ENGINE=InnoDB $c;";
+
+		// Töötaja profiilikaart. Rida kuulub juuksuriõpilasele (staff_id) või ainult kasutajale (user_id; juhendaja, omanik).
+		// id_code ja iban on tundlikud: loetakse ainult klassis Profile, kaardi omanikule ja salongi omanikule.
+		$sql[] = "CREATE TABLE {$t('profiles')} (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  staff_id bigint(20) unsigned NULL,
+  user_id bigint(20) unsigned NULL,
+  first_name varchar(100) NOT NULL DEFAULT '',
+  last_name varchar(100) NOT NULL DEFAULT '',
+  phone varchar(40) NOT NULL DEFAULT '',
+  email varchar(190) NOT NULL DEFAULT '',
+  birthday date NULL,
+  address varchar(255) NOT NULL DEFAULT '',
+  id_code varchar(20) NOT NULL DEFAULT '',
+  job_title varchar(100) NOT NULL DEFAULT '',
+  iban varchar(42) NOT NULL DEFAULT '',
+  contract_from date NULL,
+  contract_to date NULL,
+  notes text NULL,
+  photo_id bigint(20) unsigned NULL,
+  updated_at datetime NULL,
+  updated_by bigint(20) unsigned NULL,
+  PRIMARY KEY  (id),
+  KEY staff_id (staff_id),
+  KEY user_id (user_id)
 ) ENGINE=InnoDB $c;";
 
 		foreach ( $sql as $q ) {

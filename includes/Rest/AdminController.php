@@ -144,6 +144,7 @@ final class AdminController {
 			'id'           => (int) $b['id'],
 			'staff_id'     => (int) $b['staff_id'],
 			'service_id'   => (int) $b['service_id'],
+			'service_ids'  => ! empty( $b['service_ids'] ) ? Repo::parse_ids( $b['service_ids'] ) : array( (int) $b['service_id'] ),
 			'service'      => $b['service_name'],
 			'start'        => Repo::ts( $b['start_utc'] ),
 			'end'          => Repo::ts( $b['end_utc'] ),
@@ -311,7 +312,7 @@ final class AdminController {
 		}
 		$res = BookingService::create(
 			array(
-				'service_id' => (int) $req->get_param( 'service_id' ),
+				'service_id' => null !== $req->get_param( 'service_ids' ) ? Repo::parse_ids( $req->get_param( 'service_ids' ) ) : (int) $req->get_param( 'service_id' ),
 				'staff_id'   => (int) $req->get_param( 'staff_id' ),
 				'start'      => $start,
 				'client'     => $client,
@@ -319,6 +320,8 @@ final class AdminController {
 				'consents'   => array(),
 				'source'     => 'admin',
 				'notify'     => self::wants_notify( $req ),
+				'allow_overtime' => rest_sanitize_boolean( $req->get_param( 'allow_overtime' ) ),
+				'shorten'        => rest_sanitize_boolean( $req->get_param( 'shorten' ) ),
 			)
 		);
 		if ( is_wp_error( $res ) ) {
@@ -344,13 +347,21 @@ final class AdminController {
 				$ch[ $k ] = (int) $req->get_param( $k );
 			}
 		}
+		if ( null !== $req->get_param( 'duration' ) ) {
+			$ch['duration'] = (int) $req->get_param( 'duration' );
+		}
+		if ( null !== $req->get_param( 'service_ids' ) ) {
+			$ch['service_ids'] = Repo::parse_ids( $req->get_param( 'service_ids' ) );
+		}
 		if ( null !== $req->get_param( 'status' ) ) {
 			$ch['status'] = sanitize_key( (string) $req->get_param( 'status' ) );
 		}
 		if ( null !== $req->get_param( 'comment' ) ) {
 			$ch['comment'] = sanitize_textarea_field( (string) $req->get_param( 'comment' ) );
 		}
-		$ch['notify'] = self::wants_notify( $req );
+		$ch['notify']         = self::wants_notify( $req );
+		$ch['allow_overtime'] = rest_sanitize_boolean( $req->get_param( 'allow_overtime' ) );
+		$ch['shorten']        = rest_sanitize_boolean( $req->get_param( 'shorten' ) );
 		$res = BookingService::update( (int) $req['id'], $ch, true );
 		if ( is_wp_error( $res ) ) {
 			return $res;
@@ -394,7 +405,7 @@ final class AdminController {
 			return new \WP_Error( 'sb_404', __( 'Broneeringut ei leitud.', 'sasipea-broneering' ), array( 'status' => 404 ) );
 		}
 		$qty = (float) str_replace( ',', '.', (string) $req->get_param( 'qty' ) );
-		$id  = Repo::add_sale( (int) $b['staff_id'], (int) $b['id'], sanitize_text_field( (string) $req->get_param( 'item' ) ), $qty, Repo::ts( $b['start_utc'] ) );
+		$id  = Repo::add_sale( (int) $b['staff_id'], (int) $b['id'], sanitize_text_field( (string) $req->get_param( 'item' ) ), $qty, Repo::ts( $b['start_utc'] ), true );
 		if ( is_wp_error( $id ) ) {
 			return $id;
 		}

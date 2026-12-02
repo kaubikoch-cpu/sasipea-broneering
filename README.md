@@ -1,6 +1,6 @@
 # Sasipea Broneering
 
-Sasipea Akadeemia online-broneerimine ja päevaplaan WordPressi pluginana. Versioon 0.21.9 (1. etapp + kuu töögraafik, tasemed, tasude arvestus, veebipoe ladu, käibemaksu aruanne, oma töölaud /salong/ sidumine modellide andmebaasiga ja kassa).
+Sasipea Akadeemia online-broneerimine ja päevaplaan WordPressi pluginana. Versioon 0.34.0 (1. etapp + kuu töögraafik, tasemed, tasude arvestus, veebipoe ladu, käibemaksu aruanne, oma töölaud /salong/ sidumine modellide andmebaasiga ja kassa).
 
 **NB! Paigalda esmalt staging-keskkonda, mitte päris lehele.**
 
@@ -262,3 +262,101 @@ Päise ja jaluse link "Sisselogimine" avab igal lehel pop-up akna, kus saab vali
 - Kellaaja valikust (töögraafik, nädalapõhi, lahtiolekuajad) on eemaldatud pausiga päeva sisestus (kaks ajavahemikku). Varem salvestatud kahe vahemikuga päevad jäävad alles ja on tekstina muudetavad.
 - Lõuna või muu paus märgitakse päevaplaanis kinnise ajana: lohista tühjal alal soovitud vahemik ja vali avanenud aknas "Pane see aeg hoopis kinni (lõuna, paus)", või kasuta nuppu "Blokeeri aeg". Põhjuseks on kiirvalikud Lõuna, Koolitus, Puhkus.
 - Töögraafikus on iga juuksuriõpilase nime all kuu tööaeg tundides. Kinnine aeg, mille põhjuses on "lõuna" või "paus" (selle õpilase oma või kogu salongi oma), arvatakse tööajast maha selles osas, mis jääb graafiku tundide sisse.
+
+## 0.22.0: töötaja profiilikaart ja palgalehed
+
+- **Minu profiil** (menüü Konto): iga töölaua kasutaja muudab ise oma eesnime, perekonnanime, telefoni, sünnipäeva, aadressi, isikukoodi, pangakonto (IBAN) ja pildi. Nimi ja pilt lähevad kaasa juuksuriõpilase reale ja kasutajakontole.
+- **Töötajad** (menüü Seadistus, ainult omanik): kõigi juuksuriõpilaste, juhendajate ja omanike nimekiri ning iga inimese kaart jaotistega Põhiandmed, Kasutajakonto, Aktiivsed broneeringud, Palga andmed, Palgalehed. Ainult omanik muudab ametit, töölepingu algust ja lõppu ning lisainfot (lisainfot näeb ainult omanik).
+- **Kasutajakonto**: kontota inimese kaardilt viib nupp lehe Kasutajad vormile, kus nimi, e-post ja seotud juuksuriõpilane on eeltäidetud. Konto ja kutse tekivad alles seal nupuvajutusega.
+- **Palgalehed**: viimase 12 kuu kokkuvõte (tasu teenustelt, materjalilt, toodetelt; brutosumma, makse ei arvutata). Juuksuriõpilane näeb oma tasu ainult siis, kui seade "näeb oma tasu" on sees.
+- Teised pluginad lisavad palgalehele rea filtriga `sasipea_pay_extra( array $read, int $user_id, string $kuu )` (rida: `label`, `cents`, `note`). Sasipea Lisatööd 0.3.3 lisab sinna kuu kinnitatud lisatasu. Kumbki plugin töötab ka üksi.
+- Õigused: igaüks avab ainult enda kaardi, omanik kõiki. Isikukood ja pangakonto on tabelis `sb_profiles` ja neid loeb ainult klass `Profile`; REST-i, e-kirjadesse ega avalikule vormile need ei jõua. Andmebaasi versioon 16 (uus tabel, olemasolevaid ei muudeta).
+
+## 0.24.0: soodustus, kui teenus broneeritakse koos teise teenusega
+
+- Teenuse juures (Teenused, Muuda) on uus rida **Koos teise teenusega**: mitu protsenti on hind soodsam ja mitu minutit aeg lühem, kui klient broneerib selle teenuse samasse aega koos mõne teise teenusega. 0 tähendab, et soodustust ei ole.
+- Uuendamisel saavad teenused, mille teenuse liigi nimes on "hooldus", automaatselt −30 % ja −15 min.
+- Kui kõigil valitud teenustel on see seade (näiteks kaks hooldust), jääb kõige kallim täishinnaga ja teised on soodsamad.
+- Juuksuriõpilase taseme soodustus ja lisaaeg arvestatakse pärast seda, iga teenuse kohta eraldi.
+- Klient näeb broneerimisvormis teenuse juures märget "Koos teise teenusega −30 %", valitud teenuste kastis soodsamat hinda koos läbikriipsutatud tavahinnaga ja rida "Koos broneerides säästad ...". Sama hind on kinnituskirjas, päevaplaanis ja kassas.
+- Andmebaasi versioon 17 (teenuste tabelis väljad `combo_discount_pct` ja `combo_minus_min`).
+
+## 0.25.0: salongi arvuti ühiskonto
+
+- Uus roll **Salongi arvuti** (`sb_salong`) klientide teenindamiseks, et keegi ei peaks salongi arvutis isikliku kontoga sees olema. Näeb: Avaleht, Päevaplaan (broneeringute lisamine ja muutmine), Kassa, Kliendid, Värviladu ja Töögraafik (ainult vaatamiseks). Ei näe: tasud ja palgalehed, käibemaks, tooted, töötajate kaardid, juuksuriõpilaste ja teenuste seadistus, kasutajad, seaded, modellid ja avaldused, Minu profiil, Minu konto. WordPressi adminni ei pääse.
+- **Sisselogimine ilma paroolita**: omanik määrab lehel Kasutajad (jaotis "Salongi arvuti") PIN-koodi (4 kuni 6 numbrit) ja vajutab salongi arvutis "Tee sellest arvutist salongi arvuti". Edaspidi on selles arvutis sisselogimise lehel ja pop-up aknas valik "Salongi arvuti" koos PIN-i väljaga. Teistes seadmetes seda valikut ei ole ja selle kontoga sisse ei saa (ka mitte WordPressi sisselogimislehelt ega parooli lähtestamisega).
+- **Paus**: kui arvutis pole valitud aja jooksul (30 min kuni 8 h, vaikimisi 2 h) midagi tehtud, logitakse ühiskonto välja ja PIN-i küsitakse uuesti. Viis valet PIN-i lukustab selle arvuti kümneks minutiks.
+- Omanik saab arvuti igal ajal eemaldada (seanss lõpeb järgmise klõpsuga) ja PIN-i vahetada (kõik ühiskonto seansid lõpevad). Lubada saab kuni viis arvutit.
+- **Kes teenindas** ei sõltu sisse logitud kontost: tasu läheb broneeringu juuksuriõpilasele ja toote müügil küsib kassa müüjat nagu varem. Makstud arve taasavamine ja kustutamine jääb omanikule.
+- Ühiskontole ei saadeta ühtegi e-kirja ja andmebaasi versioon ei muutu. Kood: `includes/Kiosk.php`, testid `tests/KioskTest.php`.
+
+## 0.26.0: lisateenus kassas ja päevaplaanis
+
+- **Kassa**: broneeringu arvel on jaotis **Lisa teenus**. Valitud teenus lisatakse sama juuksuriõpilase broneeringule, arve teenuse rida ja summa uuenevad ning tasu läheb sama juuksuriõpilase arvestusse. Koos teise teenusega kehtiv soodustus (0.24.0) arvestatakse automaatselt. Broneeringu aeg kalendris ei muutu. Lisatud teenuse saab samast kohast eemaldada.
+- **Päevaplaan**: broneeringu aknas (uus ja muutmine) on link **+ Lisa teenus samasse aega**. Hind ja kestus arvutatakse uuesti, aeg peab kalendris vaba olema.
+- Teenuste lisamisel või eemaldamisel muutub hind teenuste hinnavahe võrra, nii et käsitsi kokku lepitud hind jääb alles.
+- Ühel broneeringul on kuni 5 teenust. Andmebaasi versioon ei muutu (17).
+
+
+## 0.27.0: Meeskond (kõik inimesed ühes kohas)
+
+Senised kolm lehte (Töötajad, Juuksuriõpilased, Kasutajad) on üks leht **Meeskond** (`/salong/?vaade=meeskond`, WP adminis `sb-people`).
+
+- Nimekirjas on kõik inimesed koos rollide märkidega (Juuksuriõpilane, Juhendaja, Omanik, Administraator, teiste pluginate rollid nagu Muud tööd) ja konto seisuga. Lehe lõpus on salongi arvuti (ühiskonto) seaded.
+- **Lisa meeskonnaliige**: üks vorm, rollid linnukestega. Juuksuriõpilane lisatakse mitteaktiivsena (kliendid näevad teda alles siis, kui omanik märgib ta aktiivseks). Kutse e-kiri läheb välja ainult linnukesega "Saada kutse e-kiri kohe"; muidu on konto seis "Kutse saatmata" ja kutse saab saata kaardilt.
+- Kaardi vahelehed: Põhiandmed, **Rollid ja konto** (juuksuriõpilaseks tegemine, töölaua konto loomine, roll, e-post, kutse, peatamine, teiste pluginate jaotised), **Broneerimine** (endine juuksuriõpilase muutmise vorm: värv, aktiivsus, tase, erisused, tasumäärad, nädalapõhi, teenused), Aktiivsed broneeringud, Palga andmed, Palgalehed. Nimi ja pilt on ainult Põhiandmetes.
+- Vanad aadressid (`vaade=praktikandid`, `vaade=kasutajad`, `vaade=tootajad`, WP admini `sb-staff`, `sb-users`) suunatakse Meeskonda, `edit=N` õige kaardi õigele vahelehele.
+- Nõrk sidumine teiste Sasipea pluginatega (filtrid, ühtegi teise plugina funktsiooni otse ei kutsuta): `sasipea_people` (read nimekirja), `sasipea_person_roles` (rollid lisamise vormi), `sasipea_person_add` (uue inimese lisamine), `sasipea_person_sections` (jaotised kaardil; vormid tulevad tagasi parameetritega `sasipea_ok` / `sasipea_viga`), `sasipea_people_url` (Meeskonna aadress).
+- Andmebaasi versioon ei muutu. Kood: `includes/Profile.php`, `includes/Users.php` (lehte enam ei ole, ainult salvestamine), `includes/Admin.php` (`staff_form`, `create_staff`, `old_page_target`). Testid `tests/ProfileTest.php`.
+
+## 0.32.0: poe tellimus tehakse alles arve maksmisel
+
+Kaubi otsus 02.12.2026: "kui arve ei ole kinnitatud, siis ei oleks pidanud müük toimima".
+
+- Poe toote lisamine arvele (kassas) või broneeringu juurde (päevaplaanis) ei tee enam kohe poodi tellimust. Rida saab nime ja hinna poest (`Woo::quote()`), laoseis ei muutu.
+- "Lõpeta makse" teeb poodi tellimused kõigile arve poe toodetele (`Repo::complete_shop_sales()`). Kui pood keeldub (toode otsas, ühendus maas), makset ei salvestata ja kassa näitab põhjust.
+- Maksmata rea eemaldamine ei puuduta poodi. Makstud arve kustutamine tühistab tellimuse nagu enne.
+- Tasude lehe eraldi müük (ilma arveta) teeb tellimuse endiselt kohe. Värvituubi automaatne võtmine poe laost värvi segamisel ei muutunud.
+- Tabelis `sb_sales` uued veerud `woo_product_id` ja `woo_variation_id` (andmebaasi versioon 18, sama mis 0.31.0).
+
+## 0.31.1: arve kustutamine viib ka värvid lattu tagasi
+
+Arve kustutamisel (ja värvirea eemaldamisel arvelt) kustutatakse nüüd ka värvilao kulu (`sb_color_moves`, kind `use`), nii et grammid tulevad värvilattu tagasi. Enne jäi kulu värvilattu alles, kuigi arve rida oli kadunud. Poe laost müüdud tooted läksid lattu tagasi juba varem (poe tellimus tühistatakse). Kood: `Repo::delete_sale()`.
+
+## 0.31.0: kassa avamine, sulgemine ja sularaha liikumised
+
+- **Kassa avamine**: Kassa lehel avab töötaja hommikul kassa oma nimega ja kirjutab vahetusraha summa (vaikimisi eelmisel sulgemisel loetud summa). Nimi valitakse nimekirjast või kirjutatakse ise, sest salongi arvuti on ühiskonto.
+- **Sissemaksed ja väljamaksed**: avatud kassasse saab lisada sularaha liikumisi (summa, selgitus, kes tegi). Kassa näitab, palju sularaha peab kassas olema: vahetusraha + sularahamüük + sissemaksed − väljamaksed.
+- **Päeva lõpp**: päevalõpu aruandel kirjutatakse loetud sularaha ja soovi korral terminali summa, kassa näitab vahe. "Kinnita ja sulge kassa" salvestab summad, vahe, sulgeja nime ja kellaaja. Suletud kassaga makseid teha ei saa; "Ava kassa uuesti" kustutab sulgemise andmed.
+- Kassa avamata jätmine makseid ei takista (ainult teade).
+- Andmebaasi versioon 18: tabelid `sb_cash_days` ja `sb_cash_moves`. Kood: `Kassa::cash_state()`, `Kassa::cash_box()`, `handle_open_day/move/close_day/reopen_day`.
+
+## 0.30.0: kassa päevalõpu aruanne
+
+Kassa päeva vaates on nupp **Päevalõpu aruanne** (`vaade=kassa&day=...&aruanne=1`). Aruandel on koond makseviiside kaupa (summa ja tehingute arv), võrdlus kaardimakseterminali päevaaruande ja loetud sularahaga (tegelik summa sisestatakse, vahe arvutatakse brauseris ja seda ei salvestata), käive liigiti (teenused, tooted, materjal) ja kõik päeva maksed ridahaaval. Aruanne näitab hoiatust, kui päeval on maksmata broneeringuid või pooleli müüke. Prinditav. Andmebaasi versioon ei muutu. Kood: `Kassa::day_report()` ja `Kassa::page_report()`.
+
+## 0.29.0: värvid arvel selgemalt
+
+Arvel, broneeringu värvikastis ja kliendikaardi retseptis on värvikoodi ees liin (nt "Cream 11.0", "Shine 10.11"), vesinik on kirjas kui "vesinik 6%". Värviread on tumedad ja rasvased, vesinikuread heledad. Nimetus arvutatakse kuvamisel, nii et ka varem lisatud read saavad liini juurde.
+
+## 0.28.1: päevaplaanis ei sega puhver
+
+- Seade "Puhver teenuste vahel" kehtib nüüd ainult kliendi online-broneerimisel. Päevaplaanis võib töötaja panna või pikendada aega kohe eelmise broneeringu lõpust; keelatud on ainult päris kattumine. Enne ei saanud kohe eelmise järel algavale ajale teenust lisada.
+
+## 0.28.0: päevaplaanis saab aja panna ka üle tööaja
+
+- Kui töötaja lisab või muudab päevaplaanis aega (näiteks lisab lõikusele hoolduse) ja see ei mahu ära, ütleb teade nüüd täpse põhjuse: "Läheb üle tööaja: aeg kestaks kuni 19:45, tööaeg lõpeb 19:00" või "Ei mahu ära: ... alates 14:00 on juuksuriõpilasel järgmine broneering või kinnine aeg".
+- Teate all on valikud: **Salvesta ikka (üle tööaja)** ja **Salvesta kuni HH:MM (aeg, mis on saadaval)**. Töögraafikut muutma ei pea.
+- Teise broneeringu või kinnise ajaga kattuda ei saa; siis pakutakse ainult lühemat aega kuni järgmise broneeringuni.
+- Kliendi online-broneerimine ja kliendi enda aja muutmine on sama range kui enne.
+- **Aja venitamine hiirega**: broneeringu alumisest servast tirides saab aega 15 minuti kaupa pikemaks või lühemaks teha. Algus ja hind jäävad samaks ning kliendile kirja ei saadeta. Sama kontroll: üle tööaja küsitakse kinnitust, teise broneeringu peale ei saa.
+- Ka broneeringu teise kohta lohistamisel küsib nüüd aken sama kinnitust, kui aeg läheb üle tööaja.
+
+
+## 0.33.0: avalehe sisselogimise plokk päisesse
+
+Avalehelt on sisselogimise plokk (rollikaardid) eemaldatud; sama valik avaneb päise lingist "Sisselogimine". Sisseloginud kasutajale on lingi nimi "Töölaud" ja aknas on tema töölauad (Broneerimine, Muud tööd; filter `sasipea_apps`), lehe adminile ka "WordPressi töölaud", ning "Logi välja".
+
+## 0.34.0
+
+- Tasude lehel on juuksuriõpilase alusandmete jaotise pealkiri nüüd "Nimi: teenused ja müük ükshaaval" (enne "Nimi: read", mis nägi välja nagu ingliskeelne sõna).

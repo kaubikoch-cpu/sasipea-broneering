@@ -41,7 +41,7 @@
 			body: body ? JSON.stringify(body) : undefined
 		}).then(function (r) {
 			return r.json().catch(function () { return {}; }).then(function (d) {
-				if (!r.ok) throw new Error((d && d.message) || 'Viga');
+				if (!r.ok) { var er = new Error((d && d.message) || 'Viga'); er.code = d && d.code; er.data = (d && d.data) || {}; throw er; }
 				return d;
 			});
 		});
@@ -276,7 +276,7 @@
 		h('span', null, b.service),
 		b.phone ? h('span', null, b.phone) : null);
 		el.addEventListener('click', function (ev) { ev.stopPropagation(); if (!el._dragged) openBooking(b.id); el._dragged = false; });
-		if (C.canManage && !cancelled) enableDrag(el, b, lo);
+		if (C.canManage && !cancelled) { enableDrag(el, b, lo); enableResize(el, b); }
 		return el;
 	}
 
@@ -287,7 +287,7 @@
 		return h('div', { class: 'sb-p-legend' }, items.map(function (i) {
 			return h('span', null, h('i', { class: 'sb-p-dot is-' + i[0] }), i[1]);
 		}), h('span', null, h('i', { class: 'sb-p-dot is-staff' }), 'vasak triip = juuksuriõpilase värv'),
-		C.canManage ? h('span', { class: 'sb-p-hint' }, 'Lohista broneeringut, et muuta aega või juuksuriõpilast. Uue broneeringu jaoks klõpsa tühjal alal või lohista hiirega soovitud ajavahemik.') : null);
+		C.canManage ? h('span', { class: 'sb-p-hint' }, 'Lohista broneeringut, et muuta aega või juuksuriõpilast. Tiri broneeringu alumisest servast, et teha aega pikemaks või lühemaks. Uue broneeringu jaoks klõpsa tühjal alal või lohista hiirega soovitud ajavahemik.') : null);
 	}
 
 	/* ---------- lohistamine ---------- */
@@ -327,11 +327,73 @@
 			el.classList.remove('is-dragging');
 			if (newStart === b.start_min && staff === b.staff_id) return;
 			el.classList.add('is-saving');
-			api('admin/bookings/' + b.id, 'PATCH', { date: b.date, time: hm(newStart), staff_id: staff })
-				.then(function () { toast('Broneering liigutatud: ' + hm(newStart)); load(); })
-				.catch(function (e) { toast(e.message, true); load(); });
+			patchBooking(b, { date: b.date, time: hm(newStart), staff_id: staff }, 'Broneering liigutatud: ' + hm(newStart));
 		});
 		el.addEventListener('pointercancel', function () { el.style.transform = ''; el.classList.remove('is-dragging'); });
+	}
+
+	/**
+	 * Salvestab lohistamise või venitamise. Kui aeg läheb üle tööaja või järgmise broneeringu peale, küsib
+	 * aken, kas salvestada ikka (ainult tööaja ületamisel) või ainult selle ajani, mis on saadaval.
+	 */
+	function patchBooking(b, body, done) {
+		function send(extra) {
+			var data = {}; Object.keys(body).forEach(function (k) { data[k] = body[k]; });
+			if (extra) data[extra] = true;
+			api('admin/bookings/' + b.id, 'PATCH', data)
+				.then(function () { toast(extra === 'shorten' ? 'Salvestatud saadaval oleva ajani' : done); load(); })
+				.catch(function (e) {
+					if (e.code !== 'sb_overtime' || (!e.data.can_override && !e.data.limit)) { toast(e.message, true); load(); return; }
+					var box = h('div', { class: 'sb-p-form' }, h('p', null, e.message));
+					var opts = h('p', { class: 'sb-p-overtime' });
+					var chosen = false;
+					var dlg = dialog('Aeg ei mahu ära', box, function () { if (!chosen) load(); });
+					function pick(flag) { chosen = true; dlg.close(); send(flag); }
+					if (e.data.can_override) opts.appendChild(h('button', { type: 'button', class: 'button', onclick: function () { pick('allow_overtime'); } }, 'Salvesta ikka, kuni ' + e.data.end + ' (üle tööaja)'));
+					if (e.data.limit) opts.appendChild(h('button', { type: 'button', class: 'button', onclick: function () { pick('shorten'); } }, 'Salvesta kuni ' + e.data.limit + ' (aeg, mis on saadaval)'));
+					opts.appendChild(h('button', { type: 'button', class: 'button', onclick: function () { dlg.close(); } }, 'Jäta muutmata'));
+					box.appendChild(opts);
+				});
+		}
+		send(null);
+	}
+
+	/** Broneeringu alumisest servast tirides saab aega pikemaks või lühemaks teha (15 min sammuga). */
+	function enableResize(el, b) {
+		var grip = h('span', { class: 'sb-p-b-resize', 'aria-hidden': 'true', title: 'Tiri, et aega pikemaks või lühemaks teha' });
+		var startY, origH, moving = false, len = b.end_min - b.start_min;
+		function steps(ev) { return Math.max(Math.round((ev.clientY - startY) / ROW), Math.ceil((SLOT - len) / SLOT)); }
+		grip.addEventListener('pointerdown', function (ev) {
+			if (ev.button !== 0) return;
+			ev.stopPropagation(); ev.preventDefault();
+			startY = ev.clientY; origH = el.offsetHeight; moving = false;
+			grip.setPointerCapture(ev.pointerId);
+		});
+		grip.addEventListener('pointermove', function (ev) {
+			if (!grip.hasPointerCapture(ev.pointerId)) return;
+			ev.stopPropagation();
+			if (!moving && Math.abs(ev.clientY - startY) < 4) return;
+			moving = true;
+			el.classList.add('is-resizing');
+			el.style.height = Math.max(ROW - 2, origH + steps(ev) * ROW) + 'px';
+			grip.setAttribute('data-end', hm(b.end_min + steps(ev) * SLOT));
+		});
+		grip.addEventListener('pointerup', function (ev) {
+			if (!grip.hasPointerCapture(ev.pointerId)) return;
+			ev.stopPropagation();
+			grip.releasePointerCapture(ev.pointerId);
+			el.classList.remove('is-resizing');
+			grip.removeAttribute('data-end');
+			if (!moving) return;
+			el._dragged = true;
+			var n = steps(ev);
+			if (!n) { el.style.height = origH + 'px'; return; }
+			el.classList.add('is-saving');
+			patchBooking(b, { date: b.date, time: hm(b.start_min), staff_id: b.staff_id, duration: len + n * SLOT, notify: false }, 'Aeg on nüüd kuni ' + hm(b.end_min + n * SLOT));
+		});
+		grip.addEventListener('pointercancel', function () { el.classList.remove('is-resizing'); el.style.height = origH + 'px'; });
+		grip.addEventListener('click', function (ev) { ev.stopPropagation(); el._dragged = false; });
+		el.appendChild(grip);
 	}
 
 	/**
@@ -518,6 +580,25 @@
 		var isNew = !b;
 		var form = h('form', { class: 'sb-p-form' });
 		form.appendChild(row('Teenus', serviceSelect(b ? b.service_id : null), 'sb-f-service'));
+		// Lisateenused samasse aega (nt hooldus lõikuse juurde): hind ja aeg arvutatakse serveris, koos
+		// broneerimise soodustus rakendub ise.
+		var extras = h('div', { class: 'sb-p-extras' });
+		var addExtra = h('button', { type: 'button', class: 'sb-link' }, '+ Lisa teenus samasse aega');
+		function extraRow(selected) {
+			if (extras.children.length >= 4) return;
+			var sel = serviceSelect(selected || null);
+			sel.name = 'extra_service'; sel.removeAttribute('id'); sel.required = false;
+			sel.setAttribute('aria-label', 'Lisateenus');
+			sel.insertBefore(h('option', { value: '', selected: !selected }, '— vali lisateenus —'), sel.firstChild);
+			if (!selected) sel.value = '';
+			var line = h('p', { class: 'sb-p-extra' }, sel, ' ', h('button', { type: 'button', class: 'sb-link', 'aria-label': 'Eemalda lisateenus', onclick: function () { extras.removeChild(line); addExtra.hidden = false; } }, 'Eemalda'));
+			extras.appendChild(line);
+			addExtra.hidden = extras.children.length >= 4;
+		}
+		addExtra.addEventListener('click', function () { extraRow(null); });
+		((b && b.service_ids) || []).slice(1).forEach(function (id) { extraRow(id); });
+		form.appendChild(extras);
+		form.appendChild(h('p', { class: 'sb-p-extra-add' }, addExtra));
 		form.appendChild(row('Juuksuriõpilane', staffSelect(b ? b.staff_id : pre.staff_id), 'sb-f-staff'));
 		form.appendChild(h('div', { class: 'sb-p-2col' },
 			row('Kuupäev', h('input', { type: 'date', name: 'date', id: 'sb-f-date', required: true, value: b ? b.date : (pre.date || state.date) }), 'sb-f-date'),
@@ -573,12 +654,29 @@
 			ev.preventDefault();
 			err.textContent = '';
 			var f = form.elements;
-			var data = { service_id: +f.service_id.value, staff_id: +f.staff_id.value, date: f.date.value, time: f.time.value, comment: f.comment.value, notify: notify.checked };
+			var ids = [+f.service_id.value];
+			[].slice.call(extras.querySelectorAll('select')).forEach(function (s) { var v = +s.value; if (v && ids.indexOf(v) === -1) ids.push(v); });
+			var data = { service_id: ids[0], service_ids: ids, staff_id: +f.staff_id.value, date: f.date.value, time: f.time.value, comment: f.comment.value, notify: notify.checked };
 			if (isNew) { data.first_name = f.first_name.value; data.last_name = f.last_name.value; data.phone = f.phone.value; data.email = f.email.value; }
-			var btn = form.querySelector('[type=submit]'); btn.disabled = true;
-			api(isNew ? 'admin/bookings' : 'admin/bookings/' + b.id, isNew ? 'POST' : 'PATCH', data)
-				.then(function () { dlg.close(); toast(isNew ? 'Broneering loodud' : 'Salvestatud'); state.date = data.date; load(); })
-				.catch(function (e) { btn.disabled = false; err.textContent = e.message; });
+			var btn = form.querySelector('[type=submit]');
+			// Kui aeg ei mahu ära, ütleb server põhjuse. Üle tööaja võib töötaja kinnitada või võtta ainult
+			// selle aja, mis on saadaval; teise broneeringuga kattuda ei saa.
+			function send(extra) {
+				btn.disabled = true; err.textContent = '';
+				var body = {}; Object.keys(data).forEach(function (k) { body[k] = data[k]; });
+				if (extra) body[extra] = true;
+				api(isNew ? 'admin/bookings' : 'admin/bookings/' + b.id, isNew ? 'POST' : 'PATCH', body)
+					.then(function () { dlg.close(); toast(isNew ? 'Broneering loodud' : 'Salvestatud'); state.date = data.date; load(); })
+					.catch(function (e) {
+						btn.disabled = false; err.textContent = e.message;
+						if (e.code !== 'sb_overtime') return;
+						var opts = h('p', { class: 'sb-p-overtime' });
+						if (e.data.can_override) opts.appendChild(h('button', { type: 'button', class: 'button', onclick: function () { send('allow_overtime'); } }, 'Salvesta ikka, kuni ' + e.data.end + ' (üle tööaja)'));
+						if (e.data.limit) opts.appendChild(h('button', { type: 'button', class: 'button', onclick: function () { send('shorten'); } }, 'Salvesta kuni ' + e.data.limit + ' (aeg, mis on saadaval)'));
+						if (opts.firstChild) err.appendChild(opts);
+					});
+			}
+			send(null);
 		});
 	}
 
@@ -634,7 +732,7 @@
 			var sum = 0;
 			sales.forEach(function (s) {
 				sum += s.total_cents;
-				list.appendChild(h('li', null, s.label + ' · ' + s.qty_label + ' · ' + s.total_label + ' ',
+				list.appendChild(h('li', { class: s.tone ? 'sb-p-sale-' + s.tone : null }, s.label + ' · ' + s.qty_label + ' · ' + s.total_label + ' ',
 					h('button', { type: 'button', class: 'sb-link', 'aria-label': 'Eemalda ' + s.label, onclick: function () {
 						api('admin/sales/' + s.id, 'DELETE').then(function () { draw(sales.filter(function (x) { return x.id !== s.id; })); }).catch(function (e) { err.textContent = e.message; });
 					} }, 'eemalda')));

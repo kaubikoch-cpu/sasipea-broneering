@@ -34,6 +34,69 @@ final class AvailabilityTest extends TestCase {
 		);
 	}
 
+	public function test_fit_mahub_ara(): void {
+		$f = Availability::fit( $this->base(), 1, $this->ts( '2026-12-01 17:00' ), 120 );
+		$this->assertSame( true, $f['ok'] );
+		$this->assertSame( '', $f['reason'] );
+	}
+
+	public function test_fit_laheb_ule_tooaja(): void {
+		// 17:30 + 2 h 15 min = 19:45, tööaeg lõpeb 19:00.
+		$f = Availability::fit( $this->base(), 1, $this->ts( '2026-12-01 17:30' ), 135 );
+		$this->assertSame( false, $f['ok'] );
+		$this->assertSame( 'work', $f['reason'] );
+		$this->assertSame( $this->ts( '2026-12-01 19:00' ), $f['limit'] );
+	}
+
+	public function test_fit_jargmine_broneering_on_ees(): void {
+		$p = $this->base();
+		$p['staff'][1]['bookings'] = array( array( $this->ts( '2026-12-01 14:00' ), $this->ts( '2026-12-01 15:30' ) ) );
+		$f = Availability::fit( $p, 1, $this->ts( '2026-12-01 12:30' ), 135 );
+		$this->assertSame( 'busy', $f['reason'] );
+		$this->assertSame( $this->ts( '2026-12-01 14:00' ), $f['limit'] );
+		// Täpselt järgmise broneeringuni mahub.
+		$this->assertSame( true, Availability::fit( $p, 1, $this->ts( '2026-12-01 12:30' ), 90 )['ok'] );
+		// Algus teise broneeringu sees: saadaval aega ei ole.
+		$in = Availability::fit( $p, 1, $this->ts( '2026-12-01 14:30' ), 30 );
+		$this->assertSame( 'busy', $in['reason'] );
+		$this->assertSame( null, $in['limit'] );
+	}
+
+	public function test_fit_nii_broneering_kui_tooaeg(): void {
+		// Kinnine aeg 18:30 on enne tööaja lõppu: loeb varasem piir ja põhjus on kattumine.
+		$p = $this->base();
+		$p['staff'][1]['blocks'] = array( array( $this->ts( '2026-12-01 18:30' ), $this->ts( '2026-12-01 19:00' ) ) );
+		$f = Availability::fit( $p, 1, $this->ts( '2026-12-01 17:30' ), 135 );
+		$this->assertSame( 'busy', $f['reason'] );
+		$this->assertSame( $this->ts( '2026-12-01 18:30' ), $f['limit'] );
+	}
+
+	public function test_fit_puhver_ei_keela_kohe_eelmise_jarel(): void {
+		// Kliendi vormis hoiab puhver vahe sees; päevaplaanis võib aeg alata kohe eelmise lõpust.
+		$p = $this->base( array( 'buffer' => 10 ) );
+		$p['staff'][1]['bookings'] = array( array( $this->ts( '2026-12-01 16:00' ), $this->ts( '2026-12-01 17:30' ) ) );
+		$f = Availability::fit( $p, 1, $this->ts( '2026-12-01 17:30' ), 135 );
+		$this->assertSame( 'work', $f['reason'] );
+		$this->assertSame( $this->ts( '2026-12-01 19:00' ), $f['limit'] );
+		$this->assertSame( true, Availability::fit( $p, 1, $this->ts( '2026-12-01 17:30' ), 90 )['ok'] );
+		$this->assertSame( 'busy', Availability::fit( $p, 1, $this->ts( '2026-12-01 17:15' ), 60 )['reason'] );
+	}
+
+	public function test_fit_valjaspool_tooaega(): void {
+		$f = Availability::fit( $this->base(), 1, $this->ts( '2026-12-01 10:00' ), 60 );
+		$this->assertSame( 'work', $f['reason'] );
+		$this->assertSame( null, $f['limit'] );
+	}
+
+	public function test_fit_on_sama_range_kui_free_staff(): void {
+		$p = $this->base( array( 'min_notice' => null, 'max_days' => null ) );
+		$p['staff'][1]['bookings'] = array( array( $this->ts( '2026-12-01 14:00' ), $this->ts( '2026-12-01 15:30' ) ) );
+		foreach ( array( '11:30', '12:00', '12:30', '13:00', '15:30', '17:30', '18:00' ) as $t ) {
+			$s = $this->ts( '2026-12-01 ' . $t );
+			$this->assertSame( (bool) Availability::free_staff( $p, $s ), Availability::fit( $p, 1, $s, 90 )['ok'], $t );
+		}
+	}
+
 	private function times( array $p ): array {
 		return array_column( Availability::slots( $p ), 'time' );
 	}

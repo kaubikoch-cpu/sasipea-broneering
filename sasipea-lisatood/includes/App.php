@@ -15,6 +15,201 @@ final class App {
 		add_filter( 'sasipea_apps', array( self::class, 'register_app' ) );
 		add_filter( 'sasipea_staff_roles', array( self::class, 'staff_roles' ) );
 		add_filter( 'sasipea_home_entries', array( self::class, 'home_entry' ) );
+		add_filter( 'sasipea_pay_extra', array( self::class, 'pay_extra' ), 10, 3 );
+		add_filter( 'sasipea_people', array( self::class, 'people' ) );
+		add_filter( 'sasipea_person_roles', array( self::class, 'person_roles' ) );
+		add_filter( 'sasipea_person_sections', array( self::class, 'person_sections' ), 10, 2 );
+		add_filter( 'sasipea_person_add', array( self::class, 'person_add' ), 10, 2 );
+	}
+
+	/* ---------- ühine meeskonna vaade teise Sasipea pluginaga ----------
+	 * Nõrk sidumine nagu vahetajal: see plugin annab filtritesse oma töötajad ja oma jaotise inimese kaardile.
+	 * Kes filtreid ei kutsu, see midagi ei saa; vaade Töötajad siin töötab edasi ka üksi.
+	 */
+
+	/** Muude tööde töötajad ühisesse nimekirja (ainult adminile). */
+	public static function people( $rows ) {
+		$rows = is_array( $rows ) ? $rows : array();
+		if ( ! Access::is_admin() ) {
+			return $rows;
+		}
+		foreach ( Repo::employees() as $e ) {
+			$rows[] = array(
+				'user_id' => (int) $e['user_id'],
+				'name'    => (string) $e['name'],
+				'email'   => (string) $e['email'],
+				'label'   => 'Muud tööd',
+				'active'  => (bool) $e['active'],
+				'url'     => self::url( 'tootajad', array( 'id' => (int) $e['id'] ) ),
+			);
+		}
+		return $rows;
+	}
+
+	/** Roll, mille saab uuele meeskonnaliikmele kohe anda. */
+	public static function person_roles( $roles ) {
+		$roles = is_array( $roles ) ? $roles : array();
+		if ( Access::is_admin() ) {
+			$roles['lisatood'] = 'Muude tööde töötaja (tunnid ja lisatasu)';
+		}
+		return $roles;
+	}
+
+	/** Töötaja rida selle kasutaja kohta (ka mitteaktiivne). */
+	public static function employee_of( int $user_id, string $email = '' ): ?array {
+		global $wpdb;
+		$t = Install::t( 'employees' );
+		$r = $user_id ? $wpdb->get_row( $wpdb->prepare( "SELECT * FROM $t WHERE user_id = %d ORDER BY active DESC, id ASC LIMIT 1", $user_id ), ARRAY_A ) : null; // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		if ( ! $r && is_email( $email ) ) {
+			$r = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM $t WHERE user_id IS NULL AND email = %s ORDER BY active DESC, id ASC LIMIT 1", $email ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		}
+		return $r ?: null;
+	}
+
+	/**
+	 * Jaotis "Muud tööd" inimese kaardil teises pluginas: lisa töötajaks, aktiivsus, tunnihind, kutse.
+	 * Vormid postitavad siia (/tood/) ja tulevad väljaga sl_return kaardile tagasi.
+	 *
+	 * @param mixed $sections
+	 * @param mixed $ctx user_id, name, email, return
+	 */
+	public static function person_sections( $sections, $ctx = array() ) {
+		$sections = is_array( $sections ) ? $sections : array();
+		$ctx      = is_array( $ctx ) ? $ctx : array();
+		$uid      = (int) ( $ctx['user_id'] ?? 0 );
+		$ret      = is_string( $ctx['return'] ?? null ) ? $ctx['return'] : '';
+		if ( ! Access::is_admin() || $uid < 1 || '' === $ret ) {
+			return $sections;
+		}
+		$user = get_userdata( $uid );
+		if ( ! $user ) {
+			return $sections;
+		}
+		$emp        = self::employee_of( $uid, (string) $user->user_email );
+		$sections[] = array(
+			'title' => 'Muud tööd',
+			'html'  => Views::person_section( $emp, $uid, $ret ),
+		);
+		return $sections;
+	}
+
+	/** Lisa kasutaja muude tööde töötajaks (või seo olemasolev rida kontoga). Kutset ei saadeta. */
+	private static function add_employee( int $user_id, string $name, string $email ): int {
+		global $wpdb;
+		$emp = self::employee_of( $user_id, $email );
+		if ( $emp ) {
+			$wpdb->update( Install::t( 'employees' ), array( 'user_id' => $user_id ?: null, 'active' => 1 ), array( 'id' => (int) $emp['id'] ) );
+			return (int) $emp['id'];
+		}
+		$wpdb->insert(
+			Install::t( 'employees' ),
+			array(
+				'name'       => $name,
+				'email'      => $email,
+				'user_id'    => $user_id ?: null,
+				'color'      => 7,
+				'active'     => 1,
+				'created_at' => Calc::now(),
+			)
+		);
+		return (int) $wpdb->insert_id;
+	}
+
+	/** Konto ilma kutseta: parooli seab inimene ise kutse lingilt, kui admin kutse saadab. */
+	private static function make_user( string $name, string $email ) {
+		$login = sanitize_user( strtok( $email, '@' ), true );
+		$base  = $login ?: 'tootaja';
+		$login = $base;
+		$i     = 1;
+		while ( username_exists( $login ) ) {
+			$login = $base . ( ++$i );
+		}
+		$id = wp_insert_user(
+			array(
+				'user_login'   => $login,
+				'user_email'   => $email,
+				'display_name' => $name,
+				'first_name'   => $name,
+				'user_pass'    => wp_generate_password( 32 ),
+				'role'         => Install::ROLE,
+			)
+		);
+		if ( ! is_wp_error( $id ) ) {
+			update_user_meta( (int) $id, 'sl_nopass', 1 ); // kutse kirjas peab olema parooli seadmise link
+		}
+		return $id;
+	}
+
+	/**
+	 * Uus meeskonnaliige teise plugina vormist, kui seal märgiti roll "lisatood".
+	 *
+	 * @param mixed $result [ user_id, error ]
+	 * @param mixed $args   name, email, user_id, roles
+	 */
+	public static function person_add( $result, $args = array() ) {
+		$result = is_array( $result ) ? $result : array( 'user_id' => 0, 'error' => '' );
+		$args   = is_array( $args ) ? $args : array();
+		if ( ! Access::is_admin() || ! in_array( 'lisatood', (array) ( $args['roles'] ?? array() ), true ) ) {
+			return $result;
+		}
+		$name  = sanitize_text_field( (string) ( $args['name'] ?? '' ) );
+		$email = sanitize_email( (string) ( $args['email'] ?? '' ) );
+		$uid   = (int) ( $args['user_id'] ?? 0 );
+		if ( '' === $name || ! is_email( $email ) ) {
+			$result['error'] = 'Muude tööde töötaja lisamiseks on vaja nime ja e-posti.';
+			return $result;
+		}
+		if ( ! $uid ) {
+			$u = get_user_by( 'email', $email );
+			if ( $u ) {
+				$uid = (int) $u->ID;
+			} else {
+				$new = self::make_user( $name, $email );
+				if ( is_wp_error( $new ) ) {
+					$result['error'] = 'Muude tööde kontot ei saanud luua: ' . $new->get_error_message();
+					return $result;
+				}
+				$uid = (int) $new;
+			}
+		}
+		if ( ! self::add_employee( $uid, $name, $email ) ) {
+			$result['error'] = 'Muude tööde töötaja lisamine ebaõnnestus.';
+			return $result;
+		}
+		$result['user_id'] = $uid;
+		return $result;
+	}
+
+	/**
+	 * Kuu kinnitatud lisatasu ühe kasutaja kohta teise Sasipea plugina palgalehele (nõrk sidumine:
+	 * kes filtrit ei kutsu, see midagi ei saa). Kes rida näha tohib, otsustab kutsuja.
+	 *
+	 * @param mixed $lines
+	 * @param mixed $user_id
+	 * @param mixed $month 'Y-m'
+	 */
+	public static function pay_extra( $lines, $user_id = 0, $month = '' ) {
+		global $wpdb;
+		$lines   = is_array( $lines ) ? $lines : array();
+		$user_id = (int) $user_id;
+		$month   = (string) $month;
+		if ( $user_id < 1 || ! Calc::valid_month( $month ) ) {
+			return $lines;
+		}
+		$id = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM ' . Install::t( 'employees' ) . ' WHERE user_id = %d ORDER BY active DESC, id ASC LIMIT 1', $user_id ) );
+		if ( ! $id ) {
+			return $lines;
+		}
+		$sum = Calc::summarize( Repo::entries( array( 'employee_id' => $id, 'month' => $month, 'status' => array( Calc::CONFIRMED ) ) ), Repo::rates() )[ $id ] ?? null;
+		if ( ! $sum || ! $sum['minutes'] ) {
+			return $lines;
+		}
+		$lines[] = array(
+			'label' => 'Lisatasu',
+			'cents' => (int) $sum['bonus_cents'],
+			'note'  => Calc::hours( (int) $sum['minutes'] ) . ' h' . ( $sum['no_rate_minutes'] ? ', osal tundidel puudub tunnihind' : '' ),
+		);
+		return $lines;
 	}
 
 	/** Sisselogimise kaart broneerimisplugina avalehel (avalik; ligipääsu kontrollib /tood/ ise). */
@@ -166,6 +361,22 @@ final class App {
 	}
 
 	private static function back( string $view = '', array $args = array() ): void {
+		// Vorm tuli teise Sasipea plugina inimese kaardilt: teade läheb sinna kaasa ja minnakse tagasi.
+		$ret = isset( $_POST['sl_return'] ) && is_string( $_POST['sl_return'] ) ? wp_validate_redirect( esc_url_raw( wp_unslash( $_POST['sl_return'] ) ), '' ) : ''; // phpcs:ignore WordPress.Security.NonceVerification -- ainult ümbersuunamise siht, kontrollitakse wp_validate_redirect'iga.
+		if ( '' !== $ret ) {
+			$ok  = array();
+			$err = array();
+			foreach ( self::take_flash() as $f ) {
+				if ( 'err' === $f[0] ) {
+					$err[] = (string) $f[1];
+				} else {
+					$ok[] = (string) $f[1];
+				}
+			}
+			$ret = remove_query_arg( array( 'sasipea_ok', 'sasipea_viga', 'sb_saved', 'sb_error', 'sb_invited' ), $ret );
+			wp_safe_redirect( add_query_arg( $err ? array( 'sasipea_viga' => rawurlencode( implode( ' ', $err ) ) ) : array( 'sasipea_ok' => rawurlencode( implode( ' ', $ok ) ?: 'Salvestatud.' ) ), $ret ) );
+			exit;
+		}
 		wp_safe_redirect( self::url( $view, $args ) );
 		exit;
 	}
@@ -356,6 +567,30 @@ final class App {
 				self::back( 'tootajad' );
 				break;
 
+			case 'emp_quick':
+				// Inimese kaardilt (teine plugin): lisa kasutaja töötajaks või muuda aktiivsust.
+				self::need_admin();
+				$user = get_userdata( (int) self::p( 'user_id' ) );
+				if ( ! $user ) {
+					self::flash( 'Kasutajat ei leitud.', 'err' );
+					self::back( 'tootajad' );
+				}
+				$emp = self::employee_of( (int) $user->ID, (string) $user->user_email );
+				if ( 'off' === self::p( 'mode' ) ) {
+					if ( $emp ) {
+						$wpdb->update( Install::t( 'employees' ), array( 'active' => 0 ), array( 'id' => (int) $emp['id'] ) );
+						self::flash( 'Muude tööde töötaja on nüüd mitteaktiivne. Varasemad kanded jäävad alles.' );
+					}
+				} else {
+					$id = self::add_employee( (int) $user->ID, (string) $user->display_name, (string) $user->user_email );
+					if ( $id && ! array_intersect( (array) $user->roles, array( 'administrator', Install::ROLE ) ) ) {
+						$user->add_role( Install::ROLE );
+					}
+					self::flash( $id ? 'Lisatud muude tööde töötajaks. Määra talle ka tunnihind.' : 'Lisamine ebaõnnestus.', $id ? 'ok' : 'err' );
+				}
+				self::back( 'tootajad' );
+				break;
+
 			case 'emp_invite':
 				self::need_admin();
 				$err = self::invite( (int) self::p( 'id' ) );
@@ -538,6 +773,9 @@ final class App {
 			$user = get_user_by( 'id', $uid );
 			$new  = true;
 		}
+		if ( get_user_meta( (int) $user->ID, 'sl_nopass', true ) ) {
+			$new = true; // konto loodi ilma kutseta, parooli tal veel ei ole
+		}
 		$wpdb->update( Install::t( 'employees' ), array( 'user_id' => (int) $user->ID, 'invited_at' => Calc::now() ), array( 'id' => $emp_id ) );
 
 		$lines = array( 'Tere, ' . $emp['name'] . '!', '', 'Sulle on loodud ligipääs Sasipea muude tööde arvestusele. Seal saad kirja panna tehtud tööd ja näha oma lisatasu.', '' );
@@ -556,6 +794,10 @@ final class App {
 		$lines[] = self::url();
 		$lines[] = '';
 		$lines[] = 'Telefonis saad lehe lisada avaekraanile, siis avaneb see nagu äpp.';
-		return wp_mail( $emp['email'], 'Sasipea: ligipääs muude tööde arvestusele', implode( "\n", $lines ) ) ? null : 'Konto on olemas, aga kirja saatmine ebaõnnestus. Proovi uuesti.';
+		if ( ! wp_mail( $emp['email'], 'Sasipea: ligipääs muude tööde arvestusele', implode( "\n", $lines ) ) ) {
+			return 'Konto on olemas, aga kirja saatmine ebaõnnestus. Proovi uuesti.';
+		}
+		delete_user_meta( (int) $user->ID, 'sl_nopass' );
+		return null;
 	}
 }

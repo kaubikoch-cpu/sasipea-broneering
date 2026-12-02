@@ -95,6 +95,8 @@ final class Repo {
 			'note'           => (string) $s['note'],
 			'hidden'         => (bool) $s['hidden'],
 			'sort_order'     => (int) $s['sort_order'],
+			'combo_pct'      => max( 0, min( 100, (int) ( $s['combo_discount_pct'] ?? 0 ) ) ),
+			'combo_min'      => max( 0, (int) ( $s['combo_minus_min'] ?? 0 ) ),
 		);
 	}
 
@@ -146,7 +148,8 @@ final class Repo {
 	}
 
 	/**
-	 * Mitu teenust ühe broneeringuna: kestused ja hinnad liidetakse. Puhas funktsioon (testitav).
+	 * Mitu teenust ühe broneeringuna: kestused ja hinnad liidetakse. Teenus, millel on koos broneerimise
+	 * soodustus, läheb arvesse soodsama hinna ja lühema ajaga (Pricing::combo_parts). Puhas funktsioon (testitav).
 	 * Tulemus on sama kujuga mis üks teenus; 'id' on esimese teenuse id ja 'ids' kõik id-d.
 	 *
 	 * @param list<array> $services service_out() kujul teenused
@@ -158,11 +161,13 @@ final class Repo {
 		$out        = $services[0];
 		$out['ids'] = array_map( static fn( $s ) => (int) $s['id'], $services );
 		// Osad eraldi: juuksuriõpilase lisaaeg ja soodustus arvestatakse iga teenuse kohta.
-		$out['parts'] = array_map( static fn( $s ) => array( 'duration' => (int) $s['duration'], 'price_cents' => (int) $s['price_cents'] ), $services );
+		$out['parts']       = Pricing::combo_parts( $services );
+		$out['saved_cents'] = array_sum( array_column( $out['parts'], 'saved_cents' ) );
+		$out['saved_min']   = array_sum( array_column( $out['parts'], 'saved_min' ) );
 		if ( count( $services ) > 1 ) {
 			$out['name']           = implode( ' + ', array_column( $services, 'name' ) );
-			$out['duration']       = array_sum( array_map( static fn( $s ) => (int) $s['duration'], $services ) );
-			$out['price_cents']    = array_sum( array_map( static fn( $s ) => (int) $s['price_cents'], $services ) );
+			$out['duration']       = array_sum( array_column( $out['parts'], 'duration' ) );
+			$out['price_cents']    = array_sum( array_column( $out['parts'], 'price_cents' ) );
 			$out['material_extra'] = (bool) array_filter( array_column( $services, 'material_extra' ) );
 			$out['hidden']         = (bool) array_filter( array_column( $services, 'hidden' ) );
 			$out['note']           = '';
@@ -574,7 +579,7 @@ final class Repo {
 	 * @param string $item "material:<id>" või "product:<id>"
 	 * @return int|\WP_Error rea id
 	 */
-	public static function add_sale( int $staff_id, ?int $booking_id, string $item, float $qty, int $sold_at ) {
+	public static function add_sale( int $staff_id, ?int $booking_id, string $item, float $qty, int $sold_at, bool $defer_shop = false ) {
 		global $wpdb;
 		[ $kind, $ref ] = explode( ':', $item, 2 ) + array( '', '' );
 		$bad            = new \WP_Error( 'sb_invalid', __( 'Vali materjal või toode ja sisesta kogus.', 'sasipea-broneering' ), array( 'status' => 400 ) );
@@ -596,19 +601,38 @@ final class Repo {
 				/* translators: %d: booking id */
 				? sprintf( __( 'Müüdud salongis (broneering nr %d)', 'sasipea-broneering' ), $booking_id )
 				: __( 'Müüdud salongis', 'sasipea-broneering' );
-			$sold          = $pid ? Integrations\Woo::sell( $pid, $vid, (int) $qty, $note ) : $bad;
-			if ( is_wp_error( $sold ) ) {
-				return $sold;
+			if ( $defer_shop ) {
+				// Arvele lisamine: poe tellimust veel ei tehta ja ladu ei muutu. Tellimus tehakse arve maksmisel.
+				$q = $pid ? Integrations\Woo::quote( $pid, $vid, (int) $qty ) : $bad;
+				if ( is_wp_error( $q ) ) {
+					return $q;
+				}
+				$kind = 'product';
+				$row  = array(
+					'product_id'       => null,
+					'label'            => $q['name'],
+					'unit_cents'       => $q['price_cents'],
+					'sku'              => $q['sku'],
+					'woo_product_id'   => $pid,
+					'woo_variation_id' => $vid,
+				);
+			} else {
+				$sold = $pid ? Integrations\Woo::sell( $pid, $vid, (int) $qty, $note ) : $bad;
+				if ( is_wp_error( $sold ) ) {
+					return $sold;
+				}
+				$kind = 'product';
+				$row  = array(
+					'product_id'       => null,
+					'label'            => $sold['name'],
+					'unit_cents'       => (int) round( $sold['total_cents'] / $qty ),
+					'sku'              => $sold['sku'],
+					'woo_order_id'     => $sold['order_id'],
+					'woo_product_id'   => $pid,
+					'woo_variation_id' => $vid,
+					'total_cents'      => $sold['total_cents'],
+				);
 			}
-			$kind = 'product';
-			$row  = array(
-				'product_id'   => null,
-				'label'        => $sold['name'],
-				'unit_cents'   => (int) round( $sold['total_cents'] / $qty ),
-				'sku'          => $sold['sku'],
-				'woo_order_id' => $sold['order_id'],
-				'total_cents'  => $sold['total_cents'],
-			);
 		} elseif ( 'product' === $kind ) {
 			foreach ( self::products() as $p ) {
 				if ( $p['id'] === (int) $ref ) {
@@ -636,6 +660,29 @@ final class Repo {
 	}
 
 	/**
+	 * Arve maksmisel: poe toodete ridadele, millel tellimust veel ei ole, tehakse poodi tellimus
+	 * (ladu väheneb). Esimese vea korral jäävad ülejäänud read ootele ja tagastatakse viga.
+	 *
+	 * @return true|\WP_Error
+	 */
+	public static function complete_shop_sales( int $payment_id, ?int $booking_id ) {
+		global $wpdb;
+		$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . self::t( 'sales' ) . ' WHERE payment_id = %d AND woo_order_id IS NULL AND woo_product_id > 0 ORDER BY id', $payment_id ), ARRAY_A );
+		foreach ( (array) $rows as $r ) {
+			$note = $booking_id
+				/* translators: %d: booking id */
+				? sprintf( __( 'Müüdud salongis (broneering nr %d)', 'sasipea-broneering' ), $booking_id )
+				: __( 'Müüdud salongis', 'sasipea-broneering' );
+			$sold = Integrations\Woo::sell( (int) $r['woo_product_id'], (int) $r['woo_variation_id'], (int) $r['qty'], $note );
+			if ( is_wp_error( $sold ) ) {
+				return $sold;
+			}
+			$wpdb->update( self::t( 'sales' ), array( 'woo_order_id' => (int) $sold['order_id'] ), array( 'id' => (int) $r['id'] ) );
+		}
+		return true;
+	}
+
+	/**
 	 * Eemaldab müügirea. Veebipoe tellimusega rida eemaldatakse alles siis, kui tellimuse
 	 * tühistamine poes õnnestus, et ladu ja meie arvestus lahku ei läheks.
 	 *
@@ -650,6 +697,8 @@ final class Repo {
 				return $res;
 			}
 		}
+		// Värvi või vesiniku rida: kulu eemaldatakse ka värvilaost, grammid tulevad lattu tagasi.
+		$wpdb->delete( self::t( 'color_moves' ), array( 'sale_id' => $id, 'kind' => 'use' ) );
 		$wpdb->delete( self::t( 'sales' ), array( 'id' => $id ) );
 		return true;
 	}
@@ -664,6 +713,8 @@ final class Repo {
 			'label'       => $r['label'],
 			'sku'         => (string) ( $r['sku'] ?? '' ),
 			'woo_order_id' => ! empty( $r['woo_order_id'] ) ? (int) $r['woo_order_id'] : null,
+			// Poe toode, mille tellimus tehakse alles arve maksmisel (ladu pole veel vähenenud).
+			'woo_pending'  => empty( $r['woo_order_id'] ) && ! empty( $r['woo_product_id'] ),
 			'qty'         => $qty,
 			'qty_label'   => rtrim( rtrim( number_format( $qty, 2, ',', '' ), '0' ), ',' ) . ( 'material' === $r['kind'] ? ' g' : ' tk' ),
 			'total_cents' => (int) $r['total_cents'],
@@ -674,7 +725,7 @@ final class Repo {
 
 	public static function sales_for_booking( int $booking_id ): array {
 		global $wpdb;
-		return array_map( array( self::class, 'sale_out' ), $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . self::t( 'sales' ) . ' WHERE booking_id = %d ORDER BY id', $booking_id ), ARRAY_A ) );
+		return Colors::decorate_sales( array_map( array( self::class, 'sale_out' ), $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . self::t( 'sales' ) . ' WHERE booking_id = %d ORDER BY id', $booking_id ), ARRAY_A ) ) );
 	}
 
 	/**

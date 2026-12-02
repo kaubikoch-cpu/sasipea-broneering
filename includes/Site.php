@@ -167,27 +167,38 @@ final class Site {
 			$h .= '</dl></div></section>';
 		}
 
-		// Sisselogimine.
-		$user = is_user_logged_in() ? wp_get_current_user() : null;
-		$h   .= '<section class="sbs-login" id="sisene"><div class="sbs-wrap">';
-		$h   .= '<p class="sbs-eyebrow">' . esc_html__( 'Õpilasele ja töötajale', 'sasipea-broneering' ) . '</p>';
-		$h   .= '<h2>' . esc_html__( 'Sisselogimine', 'sasipea-broneering' ) . '</h2>';
-		if ( $user ) {
-			/* translators: %s: user display name */
-			$h .= '<p class="sbs-muted">' . esc_html( sprintf( __( 'Oled sisse logitud: %s.', 'sasipea-broneering' ), $user->display_name ) ) . ' <a href="' . esc_url( wp_logout_url( home_url( '/' ) ) ) . '">' . esc_html__( 'Logi välja', 'sasipea-broneering' ) . '</a></p>';
-		} else {
-			$h .= '<p class="sbs-muted">' . esc_html__( 'Vali oma roll. Sisse saad kasutajanime või e-posti ja parooliga.', 'sasipea-broneering' ) . '</p>';
-		}
-		$h .= self::cards();
-		if ( ! $user ) {
-			$h .= '<p class="sbs-muted sbs-small">' . esc_html__( 'Konto saad juhendajalt e-kirjaga tulnud kutsega.', 'sasipea-broneering' )
-				. ' <a href="' . esc_url( wp_lostpassword_url( Dashboard::url() ) ) . '">' . esc_html__( 'Unustasid parooli?', 'sasipea-broneering' ) . '</a></p>';
-		}
-		$h .= '</div></section>';
 		return $h;
 	}
 
-	/** Sisselogimise kaardid nimekirjana (avalehel ja pop-up aknas). */
+	/** Töölauad, kuhu sisseloginud kasutaja pääseb (sama nimekiri mis töölaua vahetajas). */
+	private static function apps(): array {
+		if ( ! is_user_logged_in() ) {
+			return array();
+		}
+		try {
+			return Dashboard::clean_apps( apply_filters( 'sasipea_apps', array() ) );
+		} catch ( \Throwable $e ) {
+			return array();
+		}
+	}
+
+	/** Sisseloginud kasutaja töölaudade kaardid pop-up aknas. */
+	private static function app_cards( array $apps ): string {
+		$texts = array(
+			'broneering' => __( 'Päevaplaan, broneeringud, kassa ja töögraafik.', 'sasipea-broneering' ),
+			'lisatood'   => __( 'Muud tööd, tunnid ja lisatasu arvestus.', 'sasipea-broneering' ),
+		);
+		$h     = '<ul class="sbs-cards">';
+		foreach ( $apps as $key => $a ) {
+			$h .= '<li class="sbs-card sbs-card-' . esc_attr( sanitize_html_class( (string) $key ) ) . '"><h3>' . esc_html( $a['label'] ) . '</h3>'
+				. ( isset( $texts[ $key ] ) ? '<p>' . esc_html( $texts[ $key ] ) . '</p>' : '' )
+				. '<a class="sbs-btn sbs-btn-line" href="' . esc_url( $a['url'] ) . '">' . esc_html__( 'Ava', 'sasipea-broneering' )
+				. '<span class="sbs-visually-hidden">: ' . esc_html( $a['label'] ) . '</span></a></li>';
+		}
+		return $h . '</ul>';
+	}
+
+	/** Sisselogimise kaardid nimekirjana (pop-up aknas). */
 	private static function cards(): string {
 		$in = is_user_logged_in();
 		$h  = '<ul class="sbs-cards">';
@@ -200,16 +211,34 @@ final class Site {
 		return $h . '</ul>';
 	}
 
-	/** Pop-up aken "Sisselogimine": avaneb päise ja jaluse lingist igal lehel. Ilma JavaScriptita viib link avalehe jaotisse. */
+	/**
+	 * Pop-up aken, mis avaneb päise ja jaluse lingist igal lehel. Sisselogimata külastajale rolli valik,
+	 * sisseloginule tema töölauad. Ilma JavaScriptita viib link otse töölauale (või selle sisselogimise lehele).
+	 */
 	private static function login_dialog(): string {
-		$h  = '<dialog class="sbs-modal" id="sbs-login" aria-labelledby="sbs-login-title"><div class="sbs-modal-head"><div>';
-		$h .= '<p class="sbs-eyebrow">' . esc_html__( 'Õpilasele ja töötajale', 'sasipea-broneering' ) . '</p>';
-		$h .= '<h2 id="sbs-login-title">' . esc_html__( 'Sisselogimine', 'sasipea-broneering' ) . '</h2>';
+		$apps = self::apps();
+		$user = is_user_logged_in() ? wp_get_current_user() : null;
+		$h    = '<dialog class="sbs-modal" id="sbs-login" aria-labelledby="sbs-login-title"><div class="sbs-modal-head"><div>';
+		/* translators: %s: user display name */
+		$h .= '<p class="sbs-eyebrow">' . esc_html( $user ? sprintf( __( 'Sisse logitud: %s', 'sasipea-broneering' ), $user->display_name ) : __( 'Õpilasele ja töötajale', 'sasipea-broneering' ) ) . '</p>';
+		$h .= '<h2 id="sbs-login-title">' . esc_html( $apps ? __( 'Töölaud', 'sasipea-broneering' ) : __( 'Sisselogimine', 'sasipea-broneering' ) ) . '</h2>';
 		$h .= '</div><button type="button" class="sbs-modal-close" aria-label="' . esc_attr__( 'Sulge', 'sasipea-broneering' ) . '">&times;</button></div>';
-		$h .= '<div class="sbs-modal-body"><p class="sbs-muted">' . esc_html__( 'Vali, kes sa oled, ja logi sisse.', 'sasipea-broneering' ) . '</p>' . self::cards();
-		if ( ! is_user_logged_in() ) {
+		$h .= '<div class="sbs-modal-body">';
+		if ( $apps ) {
+			$h .= '<p class="sbs-muted">' . esc_html__( 'Vali, kuhu soovid minna.', 'sasipea-broneering' ) . '</p>' . self::app_cards( $apps );
+		} elseif ( $user ) {
+			$h .= '<p class="sbs-muted">' . esc_html__( 'Sellel kontol pole töölauale ligipääsu. Palu omanikul või juhendajal sulle õigused anda.', 'sasipea-broneering' ) . '</p>';
+		} else {
+			$h .= Kiosk::login_form( 'sbs-kiosk' ) . '<p class="sbs-muted">' . esc_html__( 'Vali, kes sa oled, ja logi sisse.', 'sasipea-broneering' ) . '</p>' . self::cards();
 			$h .= '<p class="sbs-muted sbs-small">' . esc_html__( 'Konto saad juhendajalt e-kirjaga tulnud kutsega.', 'sasipea-broneering' )
 				. ' <a href="' . esc_url( wp_lostpassword_url( Dashboard::url() ) ) . '">' . esc_html__( 'Unustasid parooli?', 'sasipea-broneering' ) . '</a></p>';
+		}
+		if ( $user ) {
+			$h .= '<p class="sbs-muted sbs-small sbs-modal-links">';
+			if ( current_user_can( 'manage_options' ) ) {
+				$h .= '<a href="' . esc_url( admin_url() ) . '">' . esc_html__( 'WordPressi töölaud', 'sasipea-broneering' ) . '</a>';
+			}
+			$h .= '<a href="' . esc_url( wp_logout_url( home_url( '/' ) ) ) . '">' . esc_html__( 'Logi välja', 'sasipea-broneering' ) . '</a></p>';
 		}
 		$h .= '</div></dialog>';
 		$h .= '<script>(function(){var d=document.getElementById("sbs-login");if(!d||!d.showModal)return;'
@@ -228,7 +257,9 @@ final class Site {
 		$tel   = preg_replace( '/[^\d+]/', '', (string) $set['salon_phone'] );
 		$priv  = str_starts_with( (string) $set['privacy_url'], 'http' ) ? (string) $set['privacy_url'] : home_url( (string) $set['privacy_url'] );
 		$web   = trim( (string) $set['salon_web'] );
-		$login = 'home' === $kind ? '#sisene' : $home . '#sisene';
+		$apps  = self::apps();
+		$login = $apps ? reset( $apps )['url'] : Dashboard::url();
+		$label = $apps ? __( 'Töölaud', 'sasipea-broneering' ) : __( 'Sisselogimine', 'sasipea-broneering' );
 
 		status_header( 200 );
 		header( 'Content-Type: text/html; charset=utf-8' );
@@ -251,6 +282,8 @@ final class Site {
 		}
 		echo '<link rel="stylesheet" href="' . esc_url( SB_URL . 'assets/css/site.css?ver=' . SB_VERSION ) . '">'; // phpcs:ignore WordPress.WP.EnqueuedResources -- oma leht ilma teemata.
 		remove_action( 'wp_print_styles', 'print_emoji_styles' );
+		wp_dequeue_style( 'admin-bar' ); // sisseloginud adminile lisatud haldusriba failid: riba ennast siin ei ole
+		wp_dequeue_script( 'admin-bar' );
 		wp_print_styles(); // lehe sisus kasutatud lühikoodide stiilid
 		echo '</head><body class="sbs sbs-' . esc_attr( $kind ) . '">';
 		echo '<a class="sbs-skip" href="#sisu">' . esc_html__( 'Liigu sisu juurde', 'sasipea-broneering' ) . '</a>';
@@ -258,7 +291,7 @@ final class Site {
 		echo '<header class="sbs-top"><div class="sbs-wrap">';
 		echo '<a class="sbs-brand" href="' . esc_url( $home ) . '">' . esc_html( $name ) . '<small>' . esc_html__( 'Õppesalong', 'sasipea-broneering' ) . '</small></a>';
 		echo '<nav aria-label="' . esc_attr__( 'Peamenüü', 'sasipea-broneering' ) . '">';
-		echo '<a class="sbs-nav-link" data-sbs-login href="' . esc_url( $login ) . '">' . esc_html__( 'Sisselogimine', 'sasipea-broneering' ) . '</a>';
+		echo '<a class="sbs-nav-link" data-sbs-login href="' . esc_url( $login ) . '">' . esc_html( $label ) . '</a>';
 		if ( 'book' !== $kind ) {
 			echo '<a class="sbs-btn sbs-btn-small" href="' . esc_url( $book ) . '">' . esc_html__( 'Broneeri aeg', 'sasipea-broneering' ) . '</a>';
 		}
@@ -278,7 +311,7 @@ final class Site {
 			echo '<a href="' . esc_url( str_starts_with( $web, 'http' ) ? $web : 'https://' . $web ) . '">' . esc_html( preg_replace( '#^https?://#', '', $web ) ) . '</a>';
 		}
 		echo '<a href="' . esc_url( $priv ) . '">' . esc_html__( 'Privaatsuspoliitika', 'sasipea-broneering' ) . '</a>';
-		echo '<a data-sbs-login href="' . esc_url( $login ) . '">' . esc_html__( 'Sisselogimine', 'sasipea-broneering' ) . '</a>';
+		echo '<a data-sbs-login href="' . esc_url( $login ) . '">' . esc_html( $label ) . '</a>';
 		echo '</p></div></footer>';
 		echo self::login_dialog(); // phpcs:ignore WordPress.Security.EscapeOutput -- kokku pandud escape'itud osadest.
 		wp_print_scripts(); // lühikoodide skriptid (nt broneerimisvorm)

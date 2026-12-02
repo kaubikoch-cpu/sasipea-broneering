@@ -4,6 +4,27 @@ use SB\Kassa;
 
 final class KassaTest extends TestCase {
 
+	public function test_hind_muutub_teenuste_vahe_vorra(): void {
+		// Lõikus 20 € + hooldus koos teise teenusega 14 €: 20 -> 34.
+		$this->assertSame( 3400, \SB\BookingService::price_after_change( 2000, 2000, 3400 ) );
+		// Käsitsi kokku lepitud 15 € jääb aluseks: 15 + 14.
+		$this->assertSame( 2900, \SB\BookingService::price_after_change( 1500, 2000, 3400 ) );
+		// Eemaldamine viib tagasi; alla nulli ei lähe.
+		$this->assertSame( 2000, \SB\BookingService::price_after_change( 3400, 3400, 2000 ) );
+		$this->assertSame( 0, \SB\BookingService::price_after_change( 500, 3400, 2000 ) );
+	}
+
+	public function test_lisateenuse_lisamine_ja_eemaldamine(): void {
+		$this->assertSame( array( 1, 13 ), \SB\Kassa::services_after( array( 1 ), 13, 0 ) );
+		$this->assertSame( null, \SB\Kassa::services_after( array( 1, 13 ), 13, 0 ) ); // juba arvel
+		$this->assertSame( null, \SB\Kassa::services_after( array( 1 ), 0, 0 ) );
+		$this->assertSame( array( 1 ), \SB\Kassa::services_after( array( 1, 13 ), 0, 13 ) );
+		$this->assertSame( array( 13 ), \SB\Kassa::services_after( array( 1, 13 ), 0, 1 ) );
+		$this->assertSame( null, \SB\Kassa::services_after( array( 1 ), 0, 1 ) ); // viimast ei saa eemaldada
+		$this->assertSame( null, \SB\Kassa::services_after( array( 1, 2, 3, 4, 5 ), 6, 0 ) ); // kuni 5 teenust
+	}
+
+
 	public function test_arve_summa_on_teenus_pluss_read(): void {
 		$this->assertSame( 2000 + 900 + 1800, Kassa::total( 2000, array( array( 'total_cents' => 900 ), array( 'total_cents' => '1800' ) ) ) );
 		$this->assertSame( 1800, Kassa::total( 0, array( array( 'total_cents' => 1800 ) ) ) );
@@ -22,6 +43,42 @@ final class KassaTest extends TestCase {
 		$this->assertSame( array( 'cash' => 2000, 'card' => 6000, 'transfer' => 3000 ), $s['methods'] );
 		$this->assertSame( 4, $s['count'] );
 		$this->assertSame( 11000, $s['total'] );
+	}
+
+	public function test_paevalopu_aruanne_tehingute_arv_ja_liigid(): void {
+		$r = Kassa::day_report(
+			array(
+				array( 'method' => 'card', 'total_cents' => 3350, 'card_cents' => 3350, 'service_cents' => 2000 ),
+				array( 'method' => 'mixed', 'total_cents' => 4500, 'cash_cents' => 1000, 'card_cents' => 1000, 'transfer_cents' => 2500, 'service_cents' => 0 ),
+				array( 'method' => 'cash', 'total_cents' => 2000, 'service_cents' => 2000 ), // vana makse ilma osadeta
+			),
+			array(
+				array( 'kind' => 'material', 'total_cents' => '1350' ),
+				array( 'kind' => 'product', 'total_cents' => 4500 ),
+			)
+		);
+		$this->assertSame( array( 'cash' => 3000, 'card' => 4350, 'transfer' => 2500 ), $r['methods'] );
+		$this->assertSame( array( 'cash' => 2, 'card' => 2, 'transfer' => 1 ), $r['counts'] );
+		$this->assertSame( array( 'service' => 4000, 'product' => 4500, 'material' => 1350 ), $r['kinds'] );
+		$this->assertSame( 9850, $r['total'] );
+		$this->assertSame( $r['total'], array_sum( $r['kinds'] ) );
+		$this->assertSame( 3, $r['count'] );
+	}
+
+	public function test_sularaha_seis_kassas(): void {
+		$st = Kassa::cash_state( 5000, 5390, array( array( 'kind' => 'in', 'amount_cents' => '2000' ), array( 'kind' => 'out', 'amount_cents' => 1250 ), array( 'kind' => 'out', 'amount_cents' => 300 ) ) );
+		$this->assertSame( array( 'float' => 5000, 'sales' => 5390, 'in' => 2000, 'out' => 1550, 'expected' => 10840 ), $st );
+		$this->assertSame( 0, Kassa::cash_state( 0, 0, array() )['expected'] );
+		$this->assertSame( 'klapib', Kassa::diff_label( 0 ) );
+		$this->assertSame( '+2,50 €', Kassa::diff_label( 250 ) );
+		$this->assertSame( '−3,90 €', Kassa::diff_label( -390 ) );
+	}
+
+	public function test_poe_toode_ootab_maksmist_kuni_tellimust_pole(): void {
+		$base = array( 'id' => 1, 'booking_id' => null, 'staff_id' => 1, 'kind' => 'product', 'label' => 'Juuksekumm', 'qty' => '1.00', 'total_cents' => 950, 'sold_at' => '2026-12-02 10:00:00' );
+		$this->assertSame( true, \SB\Repo::sale_out( $base + array( 'woo_order_id' => null, 'woo_product_id' => 55 ) )['woo_pending'] );
+		$this->assertSame( false, \SB\Repo::sale_out( $base + array( 'woo_order_id' => 87692, 'woo_product_id' => 55 ) )['woo_pending'] );
+		$this->assertSame( false, \SB\Repo::sale_out( $base + array( 'woo_order_id' => null, 'woo_product_id' => 0 ) )['woo_pending'] );
 	}
 
 	public function test_kviitungi_kiri_sisaldab_ridu_ja_kogusummat(): void {

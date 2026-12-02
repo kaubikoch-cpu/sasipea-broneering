@@ -16,7 +16,7 @@ final class Kassa {
 	);
 
 	public static function init(): void {
-		foreach ( array( 'new', 'add', 'remove', 'pay', 'reopen', 'delete', 'mail' ) as $a ) {
+		foreach ( array( 'new', 'add', 'remove', 'service', 'pay', 'reopen', 'delete', 'mail', 'open_day', 'close_day', 'reopen_day', 'move', 'move_delete' ) as $a ) {
 			add_action( 'admin_post_sb_kassa_' . $a, array( self::class, 'handle_' . $a ) );
 		}
 	}
@@ -48,6 +48,262 @@ final class Kassa {
 			++$out['count'];
 		}
 		return $out;
+	}
+
+	/**
+	 * Päevalõpu aruande arvud. Puhas funktsioon (testitav).
+	 * Iga makseviisi kohta summa ja tehingute arv (jagatud makse läheb igasse kasutatud makseviisi),
+	 * lisaks käive liigiti: teenused, tooted, materjal.
+	 *
+	 * @param list<array> $payments makstud arved
+	 * @param list<array{kind:string,total_cents:int|string}> $sales nende arvete müügiread
+	 * @return array{methods: array<string,int>, counts: array<string,int>, count:int, total:int, kinds: array<string,int>}
+	 */
+	public static function day_report( array $payments, array $sales ): array {
+		$out           = self::summarize( $payments );
+		$out['counts'] = array_fill_keys( array_keys( self::METHODS ), 0 );
+		$out['kinds']  = array( 'service' => 0, 'product' => 0, 'material' => 0 );
+		foreach ( $payments as $p ) {
+			foreach ( self::split( $p ) as $m => $cents ) {
+				++$out['counts'][ $m ];
+			}
+			$out['kinds']['service'] += (int) ( $p['service_cents'] ?? 0 );
+		}
+		foreach ( $sales as $s ) {
+			$out['kinds'][ 'material' === ( $s['kind'] ?? '' ) ? 'material' : 'product' ] += (int) $s['total_cents'];
+		}
+		return $out;
+	}
+
+	/**
+	 * Sularaha seis kassas. Puhas funktsioon (testitav).
+	 * Peab kassas olema = vahetusraha päeva algul + sularahamüük + sissemaksed − väljamaksed.
+	 *
+	 * @param list<array{kind:string,amount_cents:int|string}> $moves kassa liikumised (kind: in või out)
+	 * @return array{float:int, sales:int, in:int, out:int, expected:int}
+	 */
+	public static function cash_state( int $float, int $cash_sales, array $moves ): array {
+		$in  = 0;
+		$out = 0;
+		foreach ( $moves as $m ) {
+			if ( 'out' === ( $m['kind'] ?? '' ) ) {
+				$out += max( 0, (int) $m['amount_cents'] );
+			} else {
+				$in += max( 0, (int) $m['amount_cents'] );
+			}
+		}
+		return array( 'float' => $float, 'sales' => $cash_sales, 'in' => $in, 'out' => $out, 'expected' => $float + $cash_sales + $in - $out );
+	}
+
+	/** Vahe märgiga: "+2,50 €", "−3,90 €" või "klapib". */
+	public static function diff_label( int $cents ): string {
+		if ( 0 === $cents ) {
+			return __( 'klapib', 'sasipea-broneering' );
+		}
+		return ( $cents > 0 ? '+' : '−' ) . Settings::money( abs( $cents ) );
+	}
+
+	/* ================= Kassapäev: avamine, liikumised, sulgemine ================= */
+
+	private static function today(): string {
+		return ( new \DateTimeImmutable( 'now', Settings::tz() ) )->format( 'Y-m-d' );
+	}
+
+	/** Kassapäeva rida (avamine ja sulgemine) või null, kui kassat sel päeval avatud ega suletud ei ole. */
+	public static function cash_day( string $day ): ?array {
+		global $wpdb;
+		$r = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . self::t( 'cash_days' ) . ' WHERE day = %s', $day ), ARRAY_A );
+		return $r ?: null;
+	}
+
+	/** @return list<array> */
+	public static function cash_moves( string $day ): array {
+		global $wpdb;
+		return (array) $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . self::t( 'cash_moves' ) . ' WHERE day = %s ORDER BY id', $day ), ARRAY_A );
+	}
+
+	/** Viimati suletud kassas loetud sularaha: pakutakse järgmise päeva vahetusrahaks. */
+	private static function last_counted( string $day ): int {
+		global $wpdb;
+		return (int) $wpdb->get_var( $wpdb->prepare( 'SELECT counted_cents FROM ' . self::t( 'cash_days' ) . ' WHERE day < %s AND closed_at IS NOT NULL ORDER BY day DESC LIMIT 1', $day ) );
+	}
+
+	/** Päeva sularahamüük ja kaardimüük makstud arvetelt. */
+	private static function day_methods( string $day ): array {
+		global $wpdb;
+		[ $from, $to ] = Repo::day_bounds( $day );
+		$paid = $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . self::t( 'payments' ) . " WHERE status = 'paid' AND paid_at >= %s AND paid_at < %s", Repo::utc( $from ), Repo::utc( $to ) ), ARRAY_A );
+		return self::summarize( $paid )['methods'];
+	}
+
+	/** Nimed valikusse: juuksuriõpilased ja töölaua kasutajad. Nime võib ka ise kirjutada. */
+	private static function name_field( string $label, string $id ): string {
+		static $names = null;
+		if ( null === $names ) {
+			$names = array_column( Repo::staff_list( false ), 'name' );
+			foreach ( get_users( array( 'capability' => 'sb_manage_bookings' ) ) as $u ) {
+				if ( ! Kiosk::is_kiosk( $u ) ) {
+					$names[] = $u->display_name;
+				}
+			}
+			$names = array_values( array_unique( array_filter( array_map( 'trim', $names ) ) ) );
+		}
+		$me   = wp_get_current_user();
+		$mine = Kiosk::is_kiosk() ? '' : (string) $me->display_name;
+		$html = '<label>' . esc_html( $label ) . '<input name="who" list="' . esc_attr( $id ) . '" value="' . esc_attr( $mine ) . '" required maxlength="100" autocomplete="off" placeholder="' . esc_attr__( 'vali või kirjuta nimi', 'sasipea-broneering' ) . '"><datalist id="' . esc_attr( $id ) . '">';
+		foreach ( $names as $n ) {
+			$html .= '<option value="' . esc_attr( $n ) . '">';
+		}
+		return $html . '</datalist></label>';
+	}
+
+	/** Kassa päeva vaate kast: avamine, liikumised ja tee päeva lõppu. */
+	private static function cash_box( string $day ): void {
+		$cd    = self::cash_day( $day );
+		$today = self::today() === $day;
+		$m     = static fn( int $c ): string => esc_html( Settings::money( $c ) );
+		echo '<div class="sb-k-card sb-k-cash">';
+		if ( ! $cd ) {
+			if ( ! $today ) {
+				echo '<p style="margin:0">' . esc_html__( 'Sellel päeval kassat ei avatud.', 'sasipea-broneering' ) . '</p></div>';
+				return;
+			}
+			echo '<h2>' . esc_html__( 'Kassa on avamata', 'sasipea-broneering' ) . '</h2><p class="description">' . esc_html__( 'Loe hommikul kassas olev vahetusraha üle ja ava kassa oma nimega.', 'sasipea-broneering' ) . '</p>';
+			self::form_open( 'open_day', 'sb-k-add' );
+			echo '<input type="hidden" name="day" value="' . esc_attr( $day ) . '">' . self::name_field( __( 'Kassa avab', 'sasipea-broneering' ), 'sb-k-names' ); // phpcs:ignore WordPress.Security.EscapeOutput -- name_field() escape'ib ise.
+			echo '<label>' . esc_html__( 'Vahetusraha kassas (€)', 'sasipea-broneering' ) . '<input name="float" inputmode="decimal" style="width:120px" required value="' . esc_attr( number_format( self::last_counted( $day ) / 100, 2, ',', '' ) ) . '"></label><button class="button button-primary" type="submit">' . esc_html__( 'Ava kassa', 'sasipea-broneering' ) . '</button></form></div>';
+			return;
+		}
+		$moves = self::cash_moves( $day );
+		$st    = self::cash_state( (int) $cd['float_cents'], self::day_methods( $day )['cash'], $moves );
+		$opened = $cd['opened_at'] ? sprintf( /* translators: 1: name, 2: time, 3: amount */ __( 'Kassa avas %1$s kell %2$s, vahetusraha %3$s.', 'sasipea-broneering' ), $cd['opened_name'], Format::local( $cd['opened_at'] )->format( 'H:i' ), Settings::money( (int) $cd['float_cents'] ) ) : '';
+		if ( $cd['closed_at'] ) {
+			echo '<h2>' . esc_html__( 'Kassa on suletud', 'sasipea-broneering' ) . '</h2><p>' . esc_html( trim( $opened . ' ' . sprintf( /* translators: 1: name, 2: time, 3: amount, 4: difference */ __( 'Kassa sulges %1$s kell %2$s, loetud sularaha %3$s (vahe: %4$s).', 'sasipea-broneering' ), $cd['closed_name'], Format::local( $cd['closed_at'] )->format( 'H:i' ), Settings::money( (int) $cd['counted_cents'] ), self::diff_label( (int) $cd['counted_cents'] - (int) $cd['expected_cents'] ) ) ) ) . '</p>';
+			echo '<p class="sb-noprint"><a class="button" href="' . esc_url( Admin::url( 'sb-kassa&day=' . $day . '&aruanne=1' ) ) . '">' . esc_html__( 'Vaata päevalõpu aruannet', 'sasipea-broneering' ) . '</a></p>';
+			self::form_open( 'reopen_day', 'sb-noprint' );
+			echo '<input type="hidden" name="day" value="' . esc_attr( $day ) . '"><button class="button button-link-delete" type="submit" onclick="return window.confirm(this.getAttribute(\'data-confirm\'))" data-confirm="' . esc_attr__( 'Avan kassa uuesti? Sulgemise andmed (loetud sularaha ja sulgeja) kustutatakse ja päev tuleb uuesti sulgeda.', 'sasipea-broneering' ) . '">' . esc_html__( 'Ava kassa uuesti', 'sasipea-broneering' ) . '</button></form></div>';
+			return;
+		}
+		echo '<h2>' . esc_html__( 'Kassa on avatud', 'sasipea-broneering' ) . '</h2><p>' . esc_html( $opened ) . ' ' . esc_html__( 'Sularaha peab praegu kassas olema:', 'sasipea-broneering' ) . ' <strong>' . $m( $st['expected'] ) . '</strong></p>'; // phpcs:ignore WordPress.Security.EscapeOutput
+		echo '<h3>' . esc_html__( 'Sissemakse või väljamakse', 'sasipea-broneering' ) . '</h3>';
+		self::form_open( 'move', 'sb-k-add sb-noprint' );
+		echo '<input type="hidden" name="day" value="' . esc_attr( $day ) . '"><label>' . esc_html__( 'Liik', 'sasipea-broneering' ) . '<select name="kind"><option value="out">' . esc_html__( 'Väljamakse (raha kassast välja)', 'sasipea-broneering' ) . '</option><option value="in">' . esc_html__( 'Sissemakse (raha kassasse)', 'sasipea-broneering' ) . '</option></select></label>';
+		echo '<label>' . esc_html__( 'Summa (€)', 'sasipea-broneering' ) . '<input name="amount" inputmode="decimal" style="width:110px" required></label><label style="flex:1 1 200px">' . esc_html__( 'Selgitus', 'sasipea-broneering' ) . '<input name="reason" required maxlength="190" placeholder="' . esc_attr__( 'nt vahetusraha, kohv, raha panka', 'sasipea-broneering' ) . '"></label>' . self::name_field( __( 'Kes tegi', 'sasipea-broneering' ), 'sb-k-names2' ) . '<button class="button" type="submit">' . esc_html__( 'Lisa', 'sasipea-broneering' ) . '</button></form>'; // phpcs:ignore WordPress.Security.EscapeOutput
+		self::moves_table( $moves, true );
+		echo '<p class="sb-noprint" style="margin-bottom:0"><a class="button button-primary" href="' . esc_url( Admin::url( 'sb-kassa&day=' . $day . '&aruanne=1' ) ) . '#sb-k-close">' . esc_html__( 'Päeva lõpp: loe raha ja sulge kassa', 'sasipea-broneering' ) . '</a></p></div>';
+	}
+
+	/** Kassa liikumiste tabel. */
+	private static function moves_table( array $moves, bool $can_delete ): void {
+		if ( ! $moves ) {
+			return;
+		}
+		echo '<table class="widefat striped"><thead><tr><th>' . esc_html__( 'Kell', 'sasipea-broneering' ) . '</th><th>' . esc_html__( 'Liik', 'sasipea-broneering' ) . '</th><th>' . esc_html__( 'Selgitus', 'sasipea-broneering' ) . '</th><th>' . esc_html__( 'Kes tegi', 'sasipea-broneering' ) . '</th><th class="num">' . esc_html__( 'Summa', 'sasipea-broneering' ) . '</th>' . ( $can_delete ? '<th class="sb-noprint"></th>' : '' ) . '</tr></thead><tbody>';
+		foreach ( $moves as $mv ) {
+			$out = 'out' === $mv['kind'];
+			echo '<tr><td>' . esc_html( Format::local( $mv['created_at'] )->format( 'H:i' ) ) . '</td><td>' . esc_html( $out ? __( 'väljamakse', 'sasipea-broneering' ) : __( 'sissemakse', 'sasipea-broneering' ) ) . '</td><td>' . esc_html( $mv['reason'] ) . '</td><td>' . esc_html( $mv['name'] ) . '</td><td class="num">' . esc_html( ( $out ? '−' : '+' ) . Settings::money( (int) $mv['amount_cents'] ) ) . '</td>';
+			if ( $can_delete ) {
+				echo '<td class="num sb-noprint">';
+				self::form_open( 'move_delete', 'sb-inline' );
+				echo '<input type="hidden" name="id" value="' . (int) $mv['id'] . '"><button class="button button-small button-link-delete" type="submit">' . esc_html__( 'Eemalda', 'sasipea-broneering' ) . '</button></form></td>';
+			}
+			echo '</tr>';
+		}
+		echo '</tbody></table>';
+	}
+
+	private static function day_from_post(): string {
+		$d = Admin::post( 'day' );
+		return preg_match( '/^\d{4}-\d{2}-\d{2}$/', $d ) ? $d : self::today();
+	}
+
+	public static function handle_open_day(): void {
+		global $wpdb;
+		Admin::guard( 'sb_manage_bookings', 'sb_kassa_open_day' );
+		$day   = self::day_from_post();
+		$who   = mb_substr( Admin::post( 'who' ), 0, 100 );
+		$float = self::parse_money( Admin::post( 'float' ) );
+		$args  = array( 'sb_saved' => null, 'day' => $day );
+		if ( '' === $who || null === $float ) {
+			$args['sb_error'] = __( 'Kirjuta kassa avaja nimi ja vahetusraha summa.', 'sasipea-broneering' );
+		} elseif ( self::cash_day( $day ) ) {
+			$args['sb_error'] = __( 'Kassa on sellel päeval juba avatud.', 'sasipea-broneering' );
+		} else {
+			$wpdb->insert( self::t( 'cash_days' ), array( 'day' => $day, 'float_cents' => $float, 'opened_at' => Repo::utc( time() ), 'opened_name' => $who, 'opened_by' => get_current_user_id() ?: null ) );
+		}
+		Admin::back( 'sb-kassa', $args );
+	}
+
+	public static function handle_move(): void {
+		global $wpdb;
+		Admin::guard( 'sb_manage_bookings', 'sb_kassa_move' );
+		$day    = self::day_from_post();
+		$cd     = self::cash_day( $day );
+		$amount = self::parse_money( Admin::post( 'amount' ) );
+		$who    = mb_substr( Admin::post( 'who' ), 0, 100 );
+		$reason = mb_substr( Admin::post( 'reason' ), 0, 190 );
+		$args   = array( 'sb_saved' => null, 'day' => $day );
+		if ( ! $cd || $cd['closed_at'] ) {
+			$args['sb_error'] = __( 'Liikumisi saab lisada ainult avatud kassasse.', 'sasipea-broneering' );
+		} elseif ( ! $amount || '' === $who || '' === $reason ) {
+			$args['sb_error'] = __( 'Kirjuta summa, selgitus ja nimi.', 'sasipea-broneering' );
+		} else {
+			$wpdb->insert( self::t( 'cash_moves' ), array( 'day' => $day, 'kind' => 'in' === Admin::post( 'kind' ) ? 'in' : 'out', 'amount_cents' => $amount, 'reason' => $reason, 'name' => $who, 'created_at' => Repo::utc( time() ), 'created_by' => get_current_user_id() ?: null ) );
+		}
+		Admin::back( 'sb-kassa', $args );
+	}
+
+	public static function handle_move_delete(): void {
+		global $wpdb;
+		Admin::guard( 'sb_manage_bookings', 'sb_kassa_move_delete' );
+		$mv = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . self::t( 'cash_moves' ) . ' WHERE id = %d', (int) Admin::post( 'id' ) ), ARRAY_A );
+		if ( ! $mv ) {
+			Admin::back( 'sb-kassa', array( 'sb_saved' => null ) );
+		}
+		$cd   = self::cash_day( (string) $mv['day'] );
+		$args = array( 'sb_saved' => null, 'day' => (string) $mv['day'] );
+		if ( $cd && $cd['closed_at'] ) {
+			$args['sb_error'] = __( 'Kassa on suletud, liikumist eemaldada ei saa.', 'sasipea-broneering' );
+		} else {
+			$wpdb->delete( self::t( 'cash_moves' ), array( 'id' => (int) $mv['id'] ) );
+		}
+		Admin::back( 'sb-kassa', $args );
+	}
+
+	/** Päeva lõpp: loetud sularaha ja terminali summa kinnitatakse ning kassa suletakse. */
+	public static function handle_close_day(): void {
+		global $wpdb;
+		Admin::guard( 'sb_manage_bookings', 'sb_kassa_close_day' );
+		$day     = self::day_from_post();
+		$cd      = self::cash_day( $day );
+		$who     = mb_substr( Admin::post( 'who' ), 0, 100 );
+		$counted = self::parse_money( Admin::post( 'counted' ) );
+		$term    = '' === Admin::post( 'terminal' ) ? null : self::parse_money( Admin::post( 'terminal' ) );
+		$args    = array( 'sb_saved' => null, 'day' => $day, 'aruanne' => 1 );
+		if ( $cd && $cd['closed_at'] ) {
+			$args['sb_error'] = __( 'Kassa on sellel päeval juba suletud.', 'sasipea-broneering' );
+		} elseif ( '' === $who || null === $counted || ( '' !== Admin::post( 'terminal' ) && null === $term ) ) {
+			$args['sb_error'] = __( 'Kirjuta loetud sularaha summa ja kassa sulgeja nimi.', 'sasipea-broneering' );
+		} else {
+			$methods = self::day_methods( $day );
+			$st      = self::cash_state( (int) ( $cd['float_cents'] ?? 0 ), $methods['cash'], self::cash_moves( $day ) );
+			$data    = array( 'closed_at' => Repo::utc( time() ), 'closed_name' => $who, 'closed_by' => get_current_user_id() ?: null, 'counted_cents' => $counted, 'expected_cents' => $st['expected'], 'terminal_cents' => $term, 'card_cents' => $methods['card'], 'note' => mb_substr( Admin::post( 'note' ), 0, 500 ) );
+			if ( $cd ) {
+				$wpdb->update( self::t( 'cash_days' ), $data, array( 'id' => (int) $cd['id'] ) );
+			} else {
+				// Kassat ei avatud (nt varasem päev): suletakse ilma avamise andmeteta.
+				$wpdb->insert( self::t( 'cash_days' ), array( 'day' => $day, 'float_cents' => 0 ) + $data );
+			}
+		}
+		Admin::back( 'sb-kassa', $args );
+	}
+
+	public static function handle_reopen_day(): void {
+		global $wpdb;
+		Admin::guard( 'sb_manage_bookings', 'sb_kassa_reopen_day' );
+		$day = self::day_from_post();
+		$wpdb->query( $wpdb->prepare( 'UPDATE ' . self::t( 'cash_days' ) . ' SET closed_at = NULL, closed_name = NULL, closed_by = NULL, counted_cents = NULL, expected_cents = NULL, terminal_cents = NULL, card_cents = NULL WHERE day = %s', $day ) );
+		Admin::back( 'sb-kassa', array( 'sb_saved' => null, 'day' => $day ) );
 	}
 
 	/**
@@ -204,7 +460,7 @@ final class Kassa {
 		if ( $ticket['booking_id'] && 'open' === $ticket['status'] ) {
 			$wpdb->query( $wpdb->prepare( 'UPDATE ' . self::t( 'sales' ) . ' SET payment_id = %d WHERE booking_id = %d AND payment_id IS NULL', $ticket['id'], $ticket['booking_id'] ) );
 		}
-		return array_map( array( Repo::class, 'sale_out' ), $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . self::t( 'sales' ) . ' WHERE payment_id = %d ORDER BY id', $ticket['id'] ), ARRAY_A ) );
+		return Colors::decorate_sales( array_map( array( Repo::class, 'sale_out' ), $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . self::t( 'sales' ) . ' WHERE payment_id = %d ORDER BY id', $ticket['id'] ), ARRAY_A ) ) );
 	}
 
 	private static function day_param(): string {
@@ -228,6 +484,8 @@ final class Kassa {
 		self::styles();
 		if ( $ticket ) {
 			self::page_ticket( $ticket );
+		} elseif ( isset( $_GET['aruanne'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
+			self::page_report();
 		} else {
 			self::page_day();
 		}
@@ -265,6 +523,9 @@ final class Kassa {
 			.sb-kassa .sb-k-hits em{display:block;margin-top:4px;color:#50575e;font-style:normal}
 			.sb-kassa .sb-k-picked{border-color:#0f5c30!important;background:#e3f4ea!important}
 			.sb-kassa .sb-k-row{display:flex;align-items:center;gap:8px;margin:6px 0}
+			.sb-kassa tr.sb-k-color .sb-k-name{font-weight:700;color:#0f1114}
+			.sb-kassa tr.sb-k-ox td{color:#8c8f94}
+			.sb-kassa tr.sb-k-ox .sb-k-name{font-weight:400}
 			.sb-kassa .sb-k-row label{flex:1 1 auto;font-weight:600}
 			.sb-kassa .sb-k-row input{width:110px;text-align:right}
 			.sb-kassa .sb-k-left,.sb-kassa .sb-k-back{display:flex;justify-content:space-between;align-items:baseline;margin:10px 0;padding:10px 12px;border-radius:8px;background:#fcf3e6;color:#6b4300;font-weight:600}
@@ -278,8 +539,20 @@ final class Kassa {
 			.sb-kassa .sb-k-meta{color:#50575e;margin:0 0 12px}
 			.sb-kassa .sb-k-paid{display:inline-block;padding:2px 10px;border-radius:999px;background:#e3f4ea;color:#0f5c30;font-weight:600;font-size:13px}
 			.sb-kassa form.sb-inline{display:inline}
+			.sb-kassa .sb-k-svcs{margin:8px 0}
+			.sb-kassa .sb-k-svcs form{margin-right:14px;white-space:nowrap}
+			.sb-kassa .sb-k-rep{max-width:860px}
+			.sb-kassa .sb-k-rep table{margin:8px 0 22px}
+			.sb-kassa .sb-k-rep tfoot td{font-weight:700;border-top:2px solid #1d2327}
+			.sb-kassa .sb-k-rep input{width:120px;text-align:right}
+			.sb-kassa .sb-k-rep .is-ok{color:#0f5c30;font-weight:700}
+			.sb-kassa .sb-k-rep .is-bad{color:#8a1f1f;font-weight:700}
+			.sb-kassa .sb-k-cash{max-width:1200px;margin:12px 0 4px}
+			.sb-kassa .sb-k-cash h2{margin:0 0 6px}
+			.sb-kassa .sb-k-cash table{margin:8px 0 14px}
+			.sb-kassa .sb-k-warn{margin:10px 0;padding:10px 12px;border-radius:8px;background:#fcf3e6;color:#6b4300;font-weight:600}
 			@media (max-width:900px){.sb-kassa .sb-k-grid{grid-template-columns:1fr}}
-			@media print{.sb-kassa .sb-noprint{display:none!important}.sb-kassa .sb-k-grid{display:block}.sb-kassa .sb-k-card{border:0;padding:0}}
+			@media print{.sb-kassa .sb-noprint{display:none!important}.sb-kassa .sb-k-rep input{border:0;border-bottom:1px solid #777;border-radius:0}.sb-kassa .sb-k-grid{display:block}.sb-kassa .sb-k-card{border:0;padding:0}}
 		</style>';
 	}
 
@@ -301,7 +574,9 @@ final class Kassa {
 		echo '<h1>' . esc_html__( 'Kassa', 'sasipea-broneering' ) . '</h1>';
 		Admin::notice();
 		echo '<form method="get" class="sb-k-nav sb-noprint"><input type="hidden" name="' . ( Admin::$front ? 'vaade' : 'page' ) . '" value="' . ( Admin::$front ? 'kassa' : 'sb-kassa' ) . '">';
-		echo '<a class="button" href="' . $url( 'day=' . $d->modify( '-1 day' )->format( 'Y-m-d' ) ) . '">‹</a> <label class="screen-reader-text" for="sb-k-day">' . esc_html__( 'Kuupäev', 'sasipea-broneering' ) . '</label><input id="sb-k-day" type="date" name="day" value="' . esc_attr( $day ) . '" onchange="this.form.submit()"> <a class="button" href="' . $url( 'day=' . $d->modify( '+1 day' )->format( 'Y-m-d' ) ) . '">›</a> <strong>' . esc_html( Format::date_long( $d ) ) . '</strong></form>';
+		echo '<a class="button" href="' . $url( 'day=' . $d->modify( '-1 day' )->format( 'Y-m-d' ) ) . '">‹</a> <label class="screen-reader-text" for="sb-k-day">' . esc_html__( 'Kuupäev', 'sasipea-broneering' ) . '</label><input id="sb-k-day" type="date" name="day" value="' . esc_attr( $day ) . '" onchange="this.form.submit()"> <a class="button" href="' . $url( 'day=' . $d->modify( '+1 day' )->format( 'Y-m-d' ) ) . '">›</a> <strong>' . esc_html( Format::date_long( $d ) ) . '</strong> <a class="button button-primary" style="margin-left:auto" href="' . $url( 'day=' . $day . '&aruanne=1' ) . '">' . esc_html__( 'Päevalõpu aruanne', 'sasipea-broneering' ) . '</a></form>';
+
+		self::cash_box( $day );
 
 		$paid = $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . self::t( 'payments' ) . " WHERE status = 'paid' AND paid_at >= %s AND paid_at < %s ORDER BY paid_at", Repo::utc( $from ), Repo::utc( $to ) ), ARRAY_A );
 		$sum  = self::summarize( $paid );
@@ -375,6 +650,142 @@ final class Kassa {
 		}
 	}
 
+	/** Päevalõpu aruanne: koond makseviiside kaupa, võrdlus kaardimakseterminali ja loetud sularahaga, maksete nimekiri. */
+	private static function page_report(): void {
+		global $wpdb;
+		$day = self::day_param();
+		$d   = new \DateTimeImmutable( $day, Settings::tz() );
+		[ $from, $to ] = Repo::day_bounds( $day );
+		$set  = Settings::get();
+		$paid = $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . self::t( 'payments' ) . " WHERE status = 'paid' AND paid_at >= %s AND paid_at < %s ORDER BY paid_at", Repo::utc( $from ), Repo::utc( $to ) ), ARRAY_A );
+		$ids  = array_map( static fn( $p ) => (int) $p['id'], $paid );
+		$sales = $ids ? $wpdb->get_results( 'SELECT kind, total_cents FROM ' . self::t( 'sales' ) . ' WHERE payment_id IN (' . implode( ',', $ids ) . ')', ARRAY_A ) : array(); // phpcs:ignore WordPress.DB.PreparedSQL -- ainult täisarvud.
+		$r    = self::day_report( $paid, $sales );
+		$m    = static fn( int $c ): string => esc_html( Settings::money( $c ) );
+		$user = wp_get_current_user();
+
+		echo '<div class="sb-k-rep">';
+		echo '<p class="sb-noprint"><a href="' . esc_url( Admin::url( 'sb-kassa&day=' . $day ) ) . '">‹ ' . esc_html__( 'Tagasi kassasse', 'sasipea-broneering' ) . '</a></p>';
+		echo '<h1>' . esc_html__( 'Päevalõpu aruanne', 'sasipea-broneering' ) . '</h1>';
+		Admin::notice();
+		echo '<form method="get" class="sb-k-nav sb-noprint"><input type="hidden" name="' . ( Admin::$front ? 'vaade' : 'page' ) . '" value="' . ( Admin::$front ? 'kassa' : 'sb-kassa' ) . '"><input type="hidden" name="aruanne" value="1"><label class="screen-reader-text" for="sb-k-day">' . esc_html__( 'Kuupäev', 'sasipea-broneering' ) . '</label><input id="sb-k-day" type="date" name="day" value="' . esc_attr( $day ) . '" onchange="this.form.submit()"> <button class="button button-primary" type="button" onclick="window.print()">' . esc_html__( 'Prindi', 'sasipea-broneering' ) . '</button></form>';
+		echo '<p class="sb-k-meta"><strong>' . esc_html( Format::date_long( $d ) ) . '</strong><br>' . esc_html( $set['from_name'] . ' · ' . $set['salon_address'] ) . '<br>' . esc_html( sprintf( /* translators: 1: time, 2: user name */ __( 'Koostatud %1$s, %2$s', 'sasipea-broneering' ), ( new \DateTimeImmutable( 'now', Settings::tz() ) )->format( 'd.m.Y H:i' ), $user->display_name ) ) . '</p>';
+
+		// Hoiatus: aruanne ei ole lõplik, kuni päeval on maksmata broneeringuid või pooleli müüke.
+		$paid_bookings = array_map( 'intval', $wpdb->get_col( 'SELECT booking_id FROM ' . self::t( 'payments' ) . " WHERE status = 'paid' AND booking_id IS NOT NULL" ) );
+		$waiting       = count( array_filter( Repo::bookings_between( $from, $to ), static fn( $b ) => 'no_show' !== $b['status'] && ! in_array( (int) $b['id'], $paid_bookings, true ) ) );
+		$open          = (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . self::t( 'payments' ) . " WHERE status = 'open' AND booking_id IS NULL" );
+		if ( $waiting || $open ) {
+			$w = array();
+			if ( $waiting ) {
+				/* translators: %d: count */
+				$w[] = sprintf( _n( '%d broneering on sellel päeval veel maksmata', '%d broneeringut on sellel päeval veel maksmata', $waiting, 'sasipea-broneering' ), $waiting );
+			}
+			if ( $open ) {
+				/* translators: %d: count */
+				$w[] = sprintf( _n( '%d müük ilma broneeringuta on pooleli', '%d müüki ilma broneeringuta on pooleli', $open, 'sasipea-broneering' ), $open );
+			}
+			echo '<p class="sb-k-warn">' . esc_html( implode( '; ', $w ) . '. ' . __( 'Aruanne näitab ainult makstud arveid.', 'sasipea-broneering' ) ) . '</p>';
+		}
+
+		// 1. Koond makseviiside kaupa.
+		echo '<h2>' . esc_html__( 'Koond makseviiside kaupa', 'sasipea-broneering' ) . '</h2><table class="widefat"><thead><tr><th>' . esc_html__( 'Makseviis', 'sasipea-broneering' ) . '</th><th class="num">' . esc_html__( 'Tehinguid', 'sasipea-broneering' ) . '</th><th class="num">' . esc_html__( 'Summa', 'sasipea-broneering' ) . '</th></tr></thead><tbody>';
+		foreach ( self::METHODS as $k => $label ) {
+			echo '<tr><td>' . esc_html( $label ) . '</td><td class="num">' . (int) $r['counts'][ $k ] . '</td><td class="num">' . $m( $r['methods'][ $k ] ) . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput
+		}
+		echo '</tbody><tfoot><tr><td>' . esc_html__( 'Päeva käive kokku', 'sasipea-broneering' ) . '</td><td class="num">' . esc_html( sprintf( /* translators: %d: count */ _n( '%d arve', '%d arvet', $r['count'], 'sasipea-broneering' ), $r['count'] ) ) . '</td><td class="num">' . $m( $r['total'] ) . '</td></tr></tfoot></table>'; // phpcs:ignore WordPress.Security.EscapeOutput
+
+		// 2. Sularaha kassas: vahetusraha, müük ja liikumised.
+		$cd    = self::cash_day( $day );
+		$moves = self::cash_moves( $day );
+		$st    = self::cash_state( (int) ( $cd['float_cents'] ?? 0 ), $r['methods']['cash'], $moves );
+		echo '<h2>' . esc_html__( 'Sularaha kassas', 'sasipea-broneering' ) . '</h2><table class="widefat"><tbody>';
+		echo '<tr><td>' . esc_html__( 'Vahetusraha päeva algul', 'sasipea-broneering' ) . '</td><td class="num">' . $m( $st['float'] ) . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput
+		echo '<tr><td>' . esc_html__( 'Sularahamüük', 'sasipea-broneering' ) . '</td><td class="num">+' . $m( $st['sales'] ) . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput
+		echo '<tr><td>' . esc_html__( 'Sissemaksed', 'sasipea-broneering' ) . '</td><td class="num">+' . $m( $st['in'] ) . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput
+		echo '<tr><td>' . esc_html__( 'Väljamaksed', 'sasipea-broneering' ) . '</td><td class="num">−' . $m( $st['out'] ) . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput
+		echo '</tbody><tfoot><tr><td>' . esc_html__( 'Peab kassas olema', 'sasipea-broneering' ) . '</td><td class="num">' . $m( $st['expected'] ) . '</td></tr></tfoot></table>'; // phpcs:ignore WordPress.Security.EscapeOutput
+		if ( $moves ) {
+			echo '<h3>' . esc_html__( 'Kassa liikumised', 'sasipea-broneering' ) . '</h3>';
+			self::moves_table( $moves, false );
+		}
+
+		// 3. Päeva lõpp: loetud sularaha ja terminali summa. Suletud päeval näidatakse kinnitatud arve.
+		echo '<h2 id="sb-k-close">' . esc_html__( 'Päeva lõpp', 'sasipea-broneering' ) . '</h2>';
+		if ( $cd && $cd['opened_at'] ) {
+			echo '<p>' . esc_html( sprintf( /* translators: 1: name, 2: time */ __( 'Kassa avas %1$s kell %2$s.', 'sasipea-broneering' ), $cd['opened_name'], Format::local( $cd['opened_at'] )->format( 'H:i' ) ) ) . '</p>';
+		}
+		$closed = $cd && $cd['closed_at'];
+		$rows   = array(
+			'counted'  => array( __( 'Loetud sularaha', 'sasipea-broneering' ), $closed ? (int) $cd['expected_cents'] : $st['expected'], $closed ? (int) $cd['counted_cents'] : null ),
+			'terminal' => array( __( 'Kaardimakseterminali päevaaruanne', 'sasipea-broneering' ), $closed && null !== $cd['card_cents'] ? (int) $cd['card_cents'] : $r['methods']['card'], $closed && null !== $cd['terminal_cents'] ? (int) $cd['terminal_cents'] : null ),
+		);
+		if ( ! $closed ) {
+			self::form_open( 'close_day' );
+			echo '<input type="hidden" name="day" value="' . esc_attr( $day ) . '">';
+		}
+		echo '<table class="widefat" id="sb-k-cmp"><thead><tr><th></th><th class="num">' . esc_html__( 'Kassa järgi', 'sasipea-broneering' ) . '</th><th class="num">' . esc_html__( 'Tegelik', 'sasipea-broneering' ) . '</th><th class="num">' . esc_html__( 'Vahe', 'sasipea-broneering' ) . '</th></tr></thead><tbody>';
+		foreach ( $rows as $k => $row ) {
+			echo '<tr data-cents="' . (int) $row[1] . '"><td><label for="sb-k-cmp-' . esc_attr( $k ) . '">' . esc_html( $row[0] ) . '</label></td><td class="num">' . $m( $row[1] ) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput
+			if ( $closed ) {
+				$d = null === $row[2] ? null : $row[2] - $row[1];
+				echo '<td class="num">' . ( null === $row[2] ? '–' : $m( $row[2] ) ) . '</td><td class="num ' . ( null === $d ? '' : ( 0 === $d ? 'is-ok' : 'is-bad' ) ) . '">' . esc_html( null === $d ? '–' : self::diff_label( $d ) ) . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput
+			} else {
+				echo '<td class="num"><input id="sb-k-cmp-' . esc_attr( $k ) . '" name="' . esc_attr( $k ) . '" inputmode="decimal" autocomplete="off"' . ( 'counted' === $k ? ' required' : '' ) . '></td><td class="num sb-k-diff">–</td></tr>';
+			}
+		}
+		echo '</tbody></table>';
+		if ( $closed ) {
+			echo '<p><strong>' . esc_html( sprintf( /* translators: 1: name, 2: time */ __( 'Kassa sulges %1$s, %2$s.', 'sasipea-broneering' ), $cd['closed_name'], Format::local( $cd['closed_at'] )->format( 'd.m.Y H:i' ) ) ) . '</strong>' . ( '' !== (string) $cd['note'] ? '<br>' . esc_html__( 'Märkus', 'sasipea-broneering' ) . ': ' . esc_html( $cd['note'] ) : '' ) . '</p>';
+		} else {
+			echo '<div class="sb-k-add sb-noprint" style="margin-top:-10px">' . self::name_field( __( 'Kassa sulgeb', 'sasipea-broneering' ), 'sb-k-names3' ) . '<label style="flex:1 1 220px">' . esc_html__( 'Märkus (kui vaja)', 'sasipea-broneering' ) . '<input name="note" maxlength="500"></label><button class="button button-primary" type="submit">' . esc_html__( 'Kinnita ja sulge kassa', 'sasipea-broneering' ) . '</button></div></form>'; // phpcs:ignore WordPress.Security.EscapeOutput
+			echo '<p class="description sb-noprint">' . esc_html__( 'Loe kassas olev sularaha kokku (koos vahetusrahaga) ja kirjuta summa. Terminali summa võib jätta tühjaks. Pärast sulgemist uusi makseid teha ei saa, kuni kassa uuesti avatakse. Loetud summa pakutakse järgmisel hommikul vahetusrahaks; kui viid raha ära, tee enne sulgemist väljamakse.', 'sasipea-broneering' ) . '</p>';
+			echo '<script>(function(){var ok=' . wp_json_encode( __( 'klapib', 'sasipea-broneering' ) ) . ';' . <<<'JS'
+[].forEach.call(document.querySelectorAll('#sb-k-cmp tbody tr'),function(tr){var i=tr.querySelector('input'),d=tr.querySelector('.sb-k-diff'),want=parseInt(tr.getAttribute('data-cents'),10);
+function eur(c){var a=Math.abs(c);return (c<0?'−':'+')+(a%100?(a/100).toFixed(2).replace('.',','):String(a/100))+' €';}
+i.addEventListener('input',function(){var v=i.value.replace(/\s|€/g,'').replace(',','.');var n=parseFloat(v);if(v===''||isNaN(n)){d.textContent='–';d.className='num sb-k-diff';return;}var c=Math.round(n*100)-want;d.textContent=c===0?'✓ '+ok:eur(c);d.className='num sb-k-diff '+(c===0?'is-ok':'is-bad');});});
+})();</script>
+JS;
+		}
+
+		// 4. Käive liigiti.
+		echo '<h2>' . esc_html__( 'Käive liigiti', 'sasipea-broneering' ) . '</h2><table class="widefat"><tbody>';
+		$kinds = array(
+			'service'  => __( 'Teenused', 'sasipea-broneering' ),
+			'product'  => __( 'Tooted', 'sasipea-broneering' ),
+			'material' => __( 'Materjal (värvid, vesinik)', 'sasipea-broneering' ),
+		);
+		foreach ( $kinds as $k => $label ) {
+			echo '<tr><td>' . esc_html( $label ) . '</td><td class="num">' . $m( $r['kinds'][ $k ] ) . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput
+		}
+		echo '</tbody><tfoot><tr><td>' . esc_html__( 'Kokku', 'sasipea-broneering' ) . '</td><td class="num">' . $m( array_sum( $r['kinds'] ) ) . '</td></tr></tfoot></table>'; // phpcs:ignore WordPress.Security.EscapeOutput
+
+		// 5. Kõik maksed ridahaaval: kaardi veergu saab võrrelda terminali tehingute nimekirjaga.
+		echo '<h2>' . esc_html__( 'Maksed', 'sasipea-broneering' ) . '</h2>';
+		if ( ! $paid ) {
+			echo '<p>' . esc_html__( 'Sellel päeval makseid ei ole.', 'sasipea-broneering' ) . '</p></div>';
+			return;
+		}
+		echo '<table class="widefat striped"><thead><tr><th>' . esc_html__( 'Kell', 'sasipea-broneering' ) . '</th><th>' . esc_html__( 'Arve', 'sasipea-broneering' ) . '</th><th>' . esc_html__( 'Klient', 'sasipea-broneering' ) . '</th>';
+		foreach ( self::METHODS as $label ) {
+			echo '<th class="num">' . esc_html( $label ) . '</th>';
+		}
+		echo '<th class="num">' . esc_html__( 'Kokku', 'sasipea-broneering' ) . '</th></tr></thead><tbody>';
+		foreach ( $paid as $p ) {
+			$parts = self::split( $p );
+			echo '<tr><td>' . esc_html( Format::local( $p['paid_at'] )->format( 'H:i' ) ) . '</td><td><a href="' . esc_url( Admin::url( 'sb-kassa&arve=' . (int) $p['id'] ) ) . '">#' . (int) $p['id'] . '</a></td><td>' . esc_html( $p['client_name'] ?: __( 'müük ilma broneeringuta', 'sasipea-broneering' ) ) . '</td>';
+			foreach ( array_keys( self::METHODS ) as $k ) {
+				echo '<td class="num">' . ( isset( $parts[ $k ] ) ? $m( $parts[ $k ] ) : '' ) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput
+			}
+			echo '<td class="num">' . $m( (int) $p['total_cents'] ) . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput
+		}
+		echo '</tbody><tfoot><tr><td colspan="3">' . esc_html__( 'Kokku', 'sasipea-broneering' ) . '</td>';
+		foreach ( array_keys( self::METHODS ) as $k ) {
+			echo '<td class="num">' . $m( $r['methods'][ $k ] ) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput
+		}
+		echo '<td class="num">' . $m( $r['total'] ) . '</td></tr></tfoot></table></div>'; // phpcs:ignore WordPress.Security.EscapeOutput
+	}
+
 	/** Ühe arve vaade: avatud arve koostamine või makstud arve kviitung. */
 	private static function page_ticket( array $t ): void {
 		$set   = Settings::get();
@@ -412,7 +823,8 @@ final class Kassa {
 			echo '<tr><td><strong>' . esc_html( (string) $t['service_label'] ) . '</strong><br><span class="description">' . esc_html__( 'teenus', 'sasipea-broneering' ) . '</span></td><td class="num">1</td><td class="num">' . esc_html( Settings::money( (int) $t['service_cents'] ) ) . '</td>' . ( $open ? '<td></td>' : '' ) . '</tr>';
 		}
 		foreach ( $sales as $s ) {
-			echo '<tr><td>' . esc_html( $s['label'] ) . '<br><span class="description">' . esc_html( 'material' === $s['kind'] ? __( 'materjal', 'sasipea-broneering' ) : ( $s['woo_order_id'] ? __( 'toode poe laost', 'sasipea-broneering' ) : __( 'toode', 'sasipea-broneering' ) ) ) . '</span></td><td class="num">' . esc_html( $s['qty_label'] ) . '</td><td class="num">' . esc_html( $s['total_label'] ) . '</td>';
+			$tone = $s['tone'] ?? '';
+			echo '<tr' . ( $tone ? ' class="sb-k-' . esc_attr( $tone ) . '"' : '' ) . '><td><span class="sb-k-name">' . esc_html( $s['label'] ) . '</span><br><span class="description">' . esc_html( 'ox' === $tone ? __( 'vesinik', 'sasipea-broneering' ) : ( 'color' === $tone ? __( 'värv', 'sasipea-broneering' ) : '' ) ) . esc_html( $tone ? '' : ( 'material' === $s['kind'] ? __( 'materjal', 'sasipea-broneering' ) : ( $s['woo_order_id'] ? __( 'toode poe laost', 'sasipea-broneering' ) : ( ! empty( $s['woo_pending'] ) ? __( 'toode poe laost, ladu väheneb maksmisel', 'sasipea-broneering' ) : __( 'toode', 'sasipea-broneering' ) ) ) ) ) . '</span></td><td class="num">' . esc_html( $s['qty_label'] ) . '</td><td class="num">' . esc_html( $s['total_label'] ) . '</td>';
 			if ( $open ) {
 				echo '<td class="num">';
 				self::form_open( 'remove', 'sb-inline' );
@@ -425,6 +837,9 @@ final class Kassa {
 		}
 		echo '</tbody></table>';
 
+		if ( $open && $b ) {
+			self::services_box( $t, $b );
+		}
 		if ( $open && $b ) {
 			// Värvid ja vesinik: sama otsing ja segusuhe mis päevaplaani broneeringu aknas. Kulu läheb värvilaost maha ja arvele.
 			echo '<link rel="stylesheet" href="' . esc_url( SB_URL . 'assets/css/colors.css?ver=' . SB_VERSION ) . '">'; // phpcs:ignore WordPress.WP.EnqueuedResources -- leht töötab ka töölaual ilma wp_head-ita.
@@ -449,7 +864,7 @@ final class Kassa {
 			}
 			echo '<label>' . esc_html__( 'Kogus (tk)', 'sasipea-broneering' ) . '<input name="qty" inputmode="decimal" value="1" style="width:90px" required></label><button class="button" type="submit">' . esc_html__( 'Lisa arvele', 'sasipea-broneering' ) . '</button></form>';
 			if ( Integrations\Woo::enabled() ) {
-				echo '<p class="description">' . esc_html__( 'Poe laost müües tehakse veebipoodi kohe tellimus ja ladu väheneb. Rea eemaldamine või arve kustutamine tühistab tellimuse ja toode tuleb lattu tagasi.', 'sasipea-broneering' ) . '</p>';
+				echo '<p class="description">' . esc_html__( 'Poe toote lisamine arvele ladu veel ei muuda. Veebipoodi tehakse tellimus ja ladu väheneb alles siis, kui vajutad "Lõpeta makse". Makstud arve kustutamine tühistab tellimuse ja toode tuleb lattu tagasi.', 'sasipea-broneering' ) . '</p>';
 				$i18n = array(
 					'searching' => __( 'Otsin…', 'sasipea-broneering' ),
 					'none'      => __( 'Sellist toodet poest ei leitud.', 'sasipea-broneering' ),
@@ -541,17 +956,101 @@ JS;
 	private static function delete_form( array $t, array $sales ): void {
 		$shop = (bool) array_filter( $sales, static fn( $s ) => ! empty( $s['woo_order_id'] ) );
 		$msg  = $shop
-			? __( 'Kustutan arve? Arve read eemaldatakse ja poe laost müüdud tooted lähevad lattu tagasi.', 'sasipea-broneering' )
-			: __( 'Kustutan arve? Arvele lisatud read eemaldatakse.', 'sasipea-broneering' );
+			? __( 'Kustutan arve? Arve read eemaldatakse, poe laost müüdud tooted lähevad poe lattu ja värvid värvilattu tagasi.', 'sasipea-broneering' )
+			: __( 'Kustutan arve? Arvele lisatud read eemaldatakse ja värvid lähevad värvilattu tagasi.', 'sasipea-broneering' );
 		self::form_open( 'delete', 'sb-noprint' );
 		echo '<input type="hidden" name="arve" value="' . (int) $t['id'] . '"><p style="margin-top:14px"><button class="button button-link-delete" type="submit" onclick="return window.confirm(this.getAttribute(\'data-confirm\'))" data-confirm="' . esc_attr( $msg ) . '">' . esc_html__( 'Kustuta arve', 'sasipea-broneering' ) . '</button></p>';
 		if ( $shop ) {
 			echo '<p class="description">' . esc_html__( 'Kustutamisel tühistatakse poe tellimused ja tooted lähevad lattu tagasi.', 'sasipea-broneering' ) . '</p>';
 		}
+		if ( array_filter( $sales, static fn( $s ) => ! empty( $s['tone'] ) ) ) {
+			echo '<p class="description">' . esc_html__( 'Arvel olevad värvid ja vesinik lähevad kustutamisel värvilattu tagasi ja kaovad ka broneeringu värvide alt.', 'sasipea-broneering' ) . '</p>';
+		}
 		echo '</form>';
 	}
 
 	/* ================= Salvestamine ================= */
+
+	/**
+	 * Teenuste nimekiri pärast lisamist või eemaldamist. Puhas funktsioon (testitav).
+	 * Viimast teenust eemaldada ei saa ja korraga on kuni Repo::MAX_COMBO teenust.
+	 *
+	 * @param list<int> $ids praegused teenused
+	 * @return list<int>|null null, kui muudatus ei ole lubatud
+	 */
+	public static function services_after( array $ids, int $add, int $remove ): ?array {
+		$ids = array_values( array_map( 'intval', $ids ) );
+		if ( $remove > 0 ) {
+			if ( ! in_array( $remove, $ids, true ) || count( $ids ) < 2 ) {
+				return null;
+			}
+			return array_values( array_diff( $ids, array( $remove ) ) );
+		}
+		if ( $add <= 0 || in_array( $add, $ids, true ) || count( $ids ) >= Repo::MAX_COMBO ) {
+			return null;
+		}
+		$ids[] = $add;
+		return $ids;
+	}
+
+	/** Arve all: broneeringu teenused ja lisateenuse lisamine (nt klient võttis kohapeal hoolduse juurde). */
+	private static function services_box( array $t, array $b ): void {
+		$service = Repo::booking_service( $b );
+		$ids     = $service ? Repo::ids_of( $service ) : array( (int) $b['service_id'] );
+		echo '<h3>' . esc_html__( 'Lisa teenus', 'sasipea-broneering' ) . '</h3>';
+		if ( count( $ids ) > 1 ) {
+			echo '<div class="sb-k-svcs">';
+			foreach ( $ids as $sid ) {
+				$s = Repo::service( $sid );
+				self::form_open( 'service', 'sb-inline' );
+				echo '<input type="hidden" name="arve" value="' . (int) $t['id'] . '"><input type="hidden" name="remove" value="' . (int) $sid . '">';
+				echo '<span>' . esc_html( $s['name'] ?? '' ) . '</span> <button class="button button-small button-link-delete" type="submit" aria-label="' . esc_attr( sprintf( /* translators: %s: service name */ __( 'Eemalda teenus %s', 'sasipea-broneering' ), $s['name'] ?? '' ) ) . '">' . esc_html__( 'Eemalda', 'sasipea-broneering' ) . '</button></form> ';
+			}
+			echo '</div>';
+		}
+		if ( count( $ids ) >= Repo::MAX_COMBO ) {
+			echo '<p class="description">' . esc_html( sprintf( /* translators: %d: max services */ __( 'Ühel arvel saab olla kuni %d teenust.', 'sasipea-broneering' ), Repo::MAX_COMBO ) ) . '</p>';
+			return;
+		}
+		self::form_open( 'service', 'sb-k-add' );
+		echo '<input type="hidden" name="arve" value="' . (int) $t['id'] . '">';
+		echo '<label>' . esc_html__( 'Teenus', 'sasipea-broneering' ) . '<select name="add" required><option value="">' . esc_html__( '— vali —', 'sasipea-broneering' ) . '</option>';
+		foreach ( Repo::catalog( true ) as $cat ) {
+			echo '<optgroup label="' . esc_attr( $cat['name'] ) . '">';
+			foreach ( $cat['services'] as $s ) {
+				if ( in_array( (int) $s['id'], $ids, true ) ) {
+					continue;
+				}
+				$hint = $s['combo_pct'] ? sprintf( ' (%s, %s −%d %%)', $s['price_label'], __( 'koos teise teenusega', 'sasipea-broneering' ), $s['combo_pct'] ) : sprintf( ' (%s)', $s['price_label'] );
+				printf( '<option value="%d">%s%s</option>', (int) $s['id'], esc_html( $s['name'] ), esc_html( $hint ) );
+			}
+			echo '</optgroup>';
+		}
+		echo '</select></label><button class="button" type="submit">' . esc_html__( 'Lisa teenus arvele', 'sasipea-broneering' ) . '</button></form>';
+		echo '<p class="description">' . esc_html__( 'Teenus lisatakse sama juuksuriõpilase broneeringule ja läheb tema tasu arvestusse. Koos teise teenusega kehtiv soodustus arvestatakse hinnas automaatselt. Broneeringu aeg kalendris ei muutu.', 'sasipea-broneering' ) . '</p>';
+	}
+
+	/** Lisab broneeringule teenuse või eemaldab selle; arve teenuse rida ja summa võetakse uuesti broneeringult. */
+	public static function handle_service(): void {
+		global $wpdb;
+		Admin::guard( 'sb_manage_bookings', 'sb_kassa_service' );
+		$t    = self::open_ticket_from_post();
+		$args = array( 'sb_saved' => null, 'arve' => (int) $t['id'] );
+		$b    = $t['booking_id'] ? Repo::booking( (int) $t['booking_id'] ) : null;
+		if ( ! $b ) {
+			Admin::back( 'sb-kassa', $args + array( 'sb_error' => __( 'Sellel arvel ei ole broneeringut, teenust lisada ei saa.', 'sasipea-broneering' ) ) );
+		}
+		$service = Repo::booking_service( $b );
+		$ids     = self::services_after( $service ? Repo::ids_of( $service ) : array( (int) $b['service_id'] ), (int) Admin::post( 'add' ), (int) Admin::post( 'remove' ) );
+		$res     = null === $ids
+			? new \WP_Error( 'sb_invalid', __( 'Vali teenus, mida arvel veel ei ole.', 'sasipea-broneering' ) )
+			: BookingService::update( (int) $b['id'], array( 'service_ids' => $ids, 'keep_time' => true, 'notify' => false ), true );
+		if ( is_wp_error( $res ) ) {
+			Admin::back( 'sb-kassa', $args + array( 'sb_error' => $res->get_error_message() ) );
+		}
+		$wpdb->update( self::t( 'payments' ), array( 'service_label' => (string) $res['service_name'], 'service_cents' => (int) $res['price_cents'] ), array( 'id' => (int) $t['id'] ) );
+		Admin::back( 'sb-kassa', $args );
+	}
 
 	private static function open_ticket_from_post(): array {
 		$t = self::ticket( (int) Admin::post( 'arve' ) );
@@ -619,7 +1118,7 @@ JS;
 				$item = $pick;
 			}
 		}
-		$res = $res ?? Repo::add_sale( (int) $t['staff_id'], $t['booking_id'] ? (int) $t['booking_id'] : null, $item, (float) str_replace( ',', '.', Admin::post( 'qty' ) ), time() );
+		$res = $res ?? Repo::add_sale( (int) $t['staff_id'], $t['booking_id'] ? (int) $t['booking_id'] : null, $item, (float) str_replace( ',', '.', Admin::post( 'qty' ) ), time(), true );
 		if ( is_wp_error( $res ) ) {
 			Admin::back( 'sb-kassa', array( 'sb_saved' => null, 'arve' => (int) $t['id'], 'sb_error' => $res->get_error_message() ) );
 		}
@@ -645,6 +1144,10 @@ JS;
 		Admin::guard( 'sb_manage_bookings', 'sb_kassa_pay' );
 		$t      = self::open_ticket_from_post();
 		$err    = null;
+		$today  = self::cash_day( self::today() );
+		if ( $today && $today['closed_at'] ) {
+			Admin::back( 'sb-kassa', array( 'sb_saved' => null, 'arve' => (int) $t['id'], 'sb_error' => __( 'Kassa on tänaseks suletud. Makse tegemiseks ava kassa uuesti (Kassa lehel nupp "Ava kassa uuesti").', 'sasipea-broneering' ) ) );
+		}
 		$service = (int) $t['service_cents'];
 		if ( $t['booking_id'] ) {
 			$parsed = self::parse_money( Admin::post( 'service_price' ) );
@@ -669,6 +1172,11 @@ JS;
 		}
 		if ( $err ) {
 			Admin::back( 'sb-kassa', array( 'sb_saved' => null, 'arve' => (int) $t['id'], 'sb_error' => $err ) );
+		}
+		// Poe tooted: tellimus tehakse ja ladu väheneb alles nüüd, arve maksmisel.
+		$shop = Repo::complete_shop_sales( (int) $t['id'], $t['booking_id'] ? (int) $t['booking_id'] : null );
+		if ( is_wp_error( $shop ) ) {
+			Admin::back( 'sb-kassa', array( 'sb_saved' => null, 'arve' => (int) $t['id'], 'sb_error' => __( 'Makset ei salvestatud, sest poe tellimuse tegemine ebaõnnestus: ', 'sasipea-broneering' ) . $shop->get_error_message() ) );
 		}
 		$method = $split['method'];
 		$now    = Repo::utc( time() );

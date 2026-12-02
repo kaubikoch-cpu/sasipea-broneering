@@ -98,6 +98,53 @@ final class Availability {
 		return $free;
 	}
 
+	/**
+	 * Töötaja lisatud või muudetud aeg: kas see mahub ära ja kui ei, siis miks ja kui kaua saaks.
+	 * 'busy' = kattub teise broneeringu või kinnise ajaga (seda üle kirjutada ei saa),
+	 * 'work' = läheb üle tööaja või lahtiolekuaja (töötaja võib kinnitada).
+	 * 'limit' on hiliseim lõpp (ajatempel), kuhu aeg veel mahub; null, kui juba algus ei sobi.
+	 *
+	 * @return array{ok:bool,reason:string,limit:int|null}
+	 */
+	public static function fit( array $p, int $sid, int $s, int $minutes ): array {
+		$st = $p['staff'][ $sid ] ?? null;
+		if ( ! $st ) {
+			return array( 'ok' => false, 'reason' => 'busy', 'limit' => null );
+		}
+		$e     = $s + $minutes * 60;
+		$hard  = PHP_INT_MAX;
+		// Puhver teenuste vahel kehtib kliendi vormis. Päevaplaanis näeb töötaja ise, mis kõrval on,
+		// seega võib aeg alata kohe eelmise lõpust; keelatud on ainult päris kattumine.
+		$taken = array_merge( $st['blocks'] ?? array(), $p['salon_blocks'] ?? array(), $st['bookings'] ?? array() );
+		foreach ( $taken as $r ) {
+			if ( $r[1] > $s ) {
+				$hard = min( $hard, max( $s, (int) $r[0] ) );
+			}
+		}
+		$cap = (int) ( $p['capacity'] ?? 0 );
+		if ( $cap > 0 && self::max_overlap( $s, $e, $p['salon_bookings'] ?? array() ) >= $cap ) {
+			$hard = $s;
+		}
+		$soft = $s;
+		foreach ( $st['work'] as $w ) {
+			$w0 = self::ts( $p, (int) $w[0] );
+			$w1 = self::ts( $p, (int) $w[1] );
+			foreach ( $p['opening'] as $o ) {
+				$lo = max( $w0, self::ts( $p, (int) $o[0] ) );
+				$hi = min( $w1, self::ts( $p, (int) $o[1] ) );
+				if ( $s >= $lo && $s < $hi ) {
+					$soft = max( $soft, $hi );
+				}
+			}
+		}
+		$limit = min( $hard, $soft );
+		return array(
+			'ok'     => $e <= $hard && $e <= $soft,
+			'reason' => $e > $hard ? 'busy' : ( $e > $soft ? 'work' : '' ),
+			'limit'  => $limit > $s ? $limit : null,
+		);
+	}
+
 	private static function day_allowed( array $p ): bool {
 		$tz    = $p['tz'];
 		$day   = new \DateTimeImmutable( $p['date'] . ' 00:00:00', $tz );

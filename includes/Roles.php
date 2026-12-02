@@ -8,6 +8,7 @@ defined( 'ABSPATH' ) || exit;
  *  - sb_manage_settings: teenused, juuksuriõpilased, tasud, seaded (admin, salongi omanik)
  *  - sb_manage_bookings: kõik broneeringud ja päevaplaan (admin, omanik, juhendaja)
  *  - sb_view_own: ainult enda graafik ja broneeringud (juuksuriõpilane)
+ *  Roll sb_salong (salongi arvuti ühiskonto) saab sb_manage_bookings, kuid Kiosk::is_kiosk() piirab vaateid.
  */
 final class Roles {
 
@@ -45,6 +46,19 @@ final class Roles {
 				$role->add_cap( 'sb_manage_bookings' );
 				$role->add_cap( 'sb_view_own' );
 			}
+		}
+
+		// Salongi arvuti ühiskonto: teenindab kliente (broneeringud, kassa), aga ei näe tasusid ega seadeid.
+		if ( ! get_role( Kiosk::ROLE ) ) {
+			add_role(
+				Kiosk::ROLE,
+				__( 'Salongi arvuti', 'sasipea-broneering' ),
+				array(
+					'read'               => true,
+					'sb_manage_bookings' => true,
+					'sb_view_own'        => true,
+				)
+			);
 		}
 
 		if ( ! get_role( self::PRAKTIKANT ) ) {

@@ -18,6 +18,7 @@ require dirname( __DIR__ ) . '/includes/Settings.php';
 require dirname( __DIR__ ) . '/includes/Kassa.php';
 require dirname( __DIR__ ) . '/includes/Repo.php';
 require dirname( __DIR__ ) . '/includes/Roles.php';
+require dirname( __DIR__ ) . '/includes/Kiosk.php';
 require dirname( __DIR__ ) . '/includes/Mailer.php';
 require dirname( __DIR__ ) . '/includes/Users.php';
 require dirname( __DIR__ ) . '/includes/Dashboard.php';
@@ -26,6 +27,8 @@ require dirname( __DIR__ ) . '/includes/Security.php';
 require dirname( __DIR__ ) . '/includes/Site.php';
 require dirname( __DIR__ ) . '/includes/Format.php';
 require dirname( __DIR__ ) . '/includes/Admin.php';
+require dirname( __DIR__ ) . '/includes/Profile.php';
+require dirname( __DIR__ ) . '/includes/BookingService.php';
 $autoload = dirname( __DIR__ ) . '/vendor/autoload.php';
 if ( is_readable( $autoload ) ) {
 	require $autoload;
