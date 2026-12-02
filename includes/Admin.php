@@ -1259,6 +1259,13 @@ final class Admin {
 			esc_html__( 'Aegu pakutakse ainult nendes kuudes, mille töögraafik on koostatud (Broneeringud → Töögraafik). Muidu kehtib koostamata kuus iga juuksuriõpilase nädalapõhi.', 'sasipea-broneering' )
 		);
 
+		echo '<h2>' . esc_html__( 'Lehe kujundus', 'sasipea-broneering' ) . '</h2>';
+		printf(
+			'<p><label><input type="checkbox" name="site_frame" value="1"%s> %s</label></p>',
+			checked( ! empty( $s['site_frame'] ), true, false ),
+			esc_html__( 'Kasuta plugina oma avalehte (broneerimisnupp ja sisselogimise kohad) ning sama päist ja jalust kõigil lehtedel. Teema kujundust siis ei kasutata. Sobib lehele, mis ongi ainult broneerimise jaoks.', 'sasipea-broneering' )
+		);
+
 		echo '<h2>' . esc_html__( 'Juuksuriõpilase vaade', 'sasipea-broneering' ) . '</h2><p class="description">' . esc_html__( 'Sisseloginud juuksuriõpilane näeb päevaplaanis oma veergu ja oma broneeringuid ega saa midagi muuta. Siin määrad, mida ta veel näeb.', 'sasipea-broneering' ) . '</p>';
 		$tv = array(
 			'phone'   => __( 'Kliendi telefoninumber', 'sasipea-broneering' ),
@@ -1440,6 +1447,7 @@ final class Admin {
 		}
 		$vals['slot_step']     = max( 5, $vals['slot_step'] );
 		$vals['require_month'] = ! empty( $p['require_month'] );
+		$vals['site_frame']    = ! empty( $p['site_frame'] );
 		$vals['trainee_view']  = array();
 		foreach ( array( 'phone', 'price', 'details', 'others', 'pay' ) as $k ) {
 			$vals['trainee_view'][ $k ] = ! empty( $p['trainee_view'][ $k ] );

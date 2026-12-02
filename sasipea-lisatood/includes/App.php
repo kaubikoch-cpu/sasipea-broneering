@@ -14,6 +14,20 @@ final class App {
 		add_action( 'admin_init', array( self::class, 'keep_out_of_admin' ) );
 		add_filter( 'sasipea_apps', array( self::class, 'register_app' ) );
 		add_filter( 'sasipea_staff_roles', array( self::class, 'staff_roles' ) );
+		add_filter( 'sasipea_home_entries', array( self::class, 'home_entry' ) );
+	}
+
+	/** Sisselogimise kaart broneerimisplugina avalehel (avalik; ligipääsu kontrollib /tood/ ise). */
+	public static function home_entry( $entries ) {
+		$entries             = is_array( $entries ) ? $entries : array();
+		$entries['lisatood'] = array(
+			'title'  => 'Töötaja',
+			'text'   => 'Muud tööd, tunnid ja lisatasu arvestus.',
+			'url'    => self::base(),
+			'button' => 'Logi sisse',
+			'order'  => 30,
+		);
+		return $entries;
 	}
 
 	/* ---------- ühine vahetaja teiste Sasipea pluginatega ----------

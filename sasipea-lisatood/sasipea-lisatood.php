@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Sasipea Lisatööd
  * Description:       Töötajate muude tööde ja lisatasu arvestus, Google'i kalendri sünk ja aastaplaani kalendrid. Töötab broneerimispluginast sõltumatult.
- * Version:           0.3.1
+ * Version:           0.3.2
  * Requires at least: 6.2
  * Requires PHP:      8.1
  * Author:            Sasipea
@@ -12,7 +12,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'SL_VERSION', '0.3.1' );
+define( 'SL_VERSION', '0.3.2' );
 define( 'SL_DB_VERSION', '1' );
 define( 'SL_FILE', __FILE__ );
 define( 'SL_DIR', plugin_dir_path( __FILE__ ) );

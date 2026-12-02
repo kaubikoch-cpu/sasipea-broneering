@@ -1,0 +1,127 @@
+/* Sasipea – lehe oma raam ja avaleht (seade "Lehe kujundus"). Samad toonid ja kirjad mis broneerimisvormil. */
+@font-face {
+	font-family: "SB Cormorant"; font-style: normal; font-weight: 600; font-display: swap;
+	src: url(../fonts/cormorant-garamond-latin-ext-600-normal.woff2) format("woff2");
+	unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+	font-family: "SB Cormorant"; font-style: normal; font-weight: 600; font-display: swap;
+	src: url(../fonts/cormorant-garamond-latin-600-normal.woff2) format("woff2");
+	unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+.sbs {
+	--sbs-accent: #e6cc94;
+	--sbs-accent-hover: #dcbe7c;
+	--sbs-accent-ink: #2b2212;
+	--sbs-accent-soft: #faf5e8;
+	--sbs-accent-line: #d9c086;
+	--sbs-accent-text: #76571a;
+	--sbs-ink: #23262b;
+	--sbs-muted: #5f646b;
+	--sbs-line: #e3e1dc;
+	--sbs-radius: 8px;
+	--sbs-serif: "SB Cormorant", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+	margin: 0; background: #fff; color: var(--sbs-ink);
+	font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+	font-size: 17px; line-height: 1.6; -webkit-text-size-adjust: 100%;
+	min-height: 100vh; display: flex; flex-direction: column;
+}
+.sbs *, .sbs *::before, .sbs *::after { box-sizing: border-box; }
+.sbs main { flex: 1 0 auto; }
+.sbs a { color: var(--sbs-ink); text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.sbs :focus-visible { outline: 2px solid var(--sbs-accent-text); outline-offset: 2px; }
+.sbs h1, .sbs h2, .sbs h3 { font-family: var(--sbs-serif); font-weight: 600; font-variant-numeric: lining-nums; color: var(--sbs-ink); letter-spacing: 0; }
+.sbs-wrap { width: 100%; max-width: 1040px; margin: 0 auto; padding: 0 24px; }
+.sbs-narrow { max-width: 760px; }
+.sbs-visually-hidden { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+.sbs-skip { position: absolute; left: -999px; top: 8px; padding: 8px 14px; background: #fff; border-radius: var(--sbs-radius); z-index: 50; }
+.sbs-skip:focus { left: 8px; }
+.sbs-muted { color: var(--sbs-muted); }
+.sbs-small { font-size: .9rem; }
+.sbs-eyebrow { margin: 0 0 .9rem; font-size: .75rem; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--sbs-accent-text); }
+
+/* Nupud */
+.sbs-btn {
+	display: inline-flex; align-items: center; justify-content: center; min-height: 52px; padding: .8rem 2.2rem;
+	border: 1px solid var(--sbs-accent); border-radius: var(--sbs-radius); background: var(--sbs-accent); color: var(--sbs-accent-ink);
+	font-size: 1.05rem; font-weight: 600; text-decoration: none; white-space: nowrap; transition: background-color .12s, border-color .12s;
+}
+.sbs-btn:hover { background: var(--sbs-accent-hover); border-color: var(--sbs-accent-hover); }
+.sbs-btn-small { min-height: 42px; padding: .45rem 1.15rem; font-size: .95rem; }
+.sbs-btn-line { min-height: 46px; padding: .55rem 1.4rem; font-size: 1rem; background: #fff; border-color: var(--sbs-accent-line); }
+.sbs-btn-line:hover { background: var(--sbs-accent-soft); border-color: var(--sbs-accent-line); }
+
+/* Päis */
+.sbs-top { border-bottom: 1px solid var(--sbs-line); background: #fff; }
+.sbs-top .sbs-wrap { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 76px; padding-top: 12px; padding-bottom: 12px; }
+.sbs-brand { font-family: var(--sbs-serif); font-size: 1.55rem; font-weight: 600; line-height: 1.1; text-decoration: none; }
+.sbs-brand small { display: block; margin-top: 3px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; font-size: .68rem; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--sbs-muted); }
+.sbs-top nav { display: flex; align-items: center; gap: 20px; }
+.sbs-nav-link { white-space: nowrap; font-size: .95rem; color: var(--sbs-muted) !important; text-decoration: none; padding: 10px 0; }
+.sbs-nav-link:hover { color: var(--sbs-ink) !important; text-decoration: underline; }
+
+/* Avaleht */
+.sbs-hero { background: var(--sbs-accent-soft); padding: 84px 0 76px; text-align: center; }
+.sbs-hero h1 { margin: 0 auto; max-width: 15em; font-size: clamp(2.5rem, 6.4vw, 4.1rem); line-height: 1.05; }
+.sbs-lead { max-width: 34em; margin: 1.3rem auto 0; font-size: 1.12rem; color: var(--sbs-muted); }
+.sbs-cta { margin: 2.1rem 0 0; }
+.sbs-hint { margin: 1.1rem auto 0; max-width: 30em; font-size: .9rem; color: var(--sbs-muted); }
+
+.sbs-facts { border-bottom: 1px solid var(--sbs-line); }
+.sbs-facts dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0; margin: 0; }
+.sbs-facts dl > div { padding: 30px 24px; text-align: center; }
+.sbs-facts dl > div + div { border-left: 1px solid var(--sbs-line); }
+.sbs-facts dt { margin-bottom: .45rem; font-size: .72rem; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--sbs-muted); }
+.sbs-facts dd { margin: 0; font-variant-numeric: tabular-nums; }
+.sbs-facts a { text-decoration-color: #c9c5bb; }
+
+.sbs-login { padding: 72px 0 84px; }
+.sbs-login h2 { margin: 0 0 .5rem; font-size: 2.3rem; line-height: 1.12; }
+.sbs-login > .sbs-wrap > .sbs-muted { margin: 0; }
+.sbs-cards { list-style: none; margin: 1.9rem 0 1.4rem; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 18px; }
+.sbs-card { display: flex; flex-direction: column; align-items: flex-start; padding: 26px 26px 24px; border: 1px solid var(--sbs-line); border-top: 2px solid var(--sbs-accent); border-radius: var(--sbs-radius); background: #fff; }
+.sbs-card h3 { margin: 0 0 .35rem; font-size: 1.6rem; line-height: 1.15; }
+.sbs-card p { margin: 0 0 1.3rem; color: var(--sbs-muted); font-size: .98rem; }
+.sbs-card .sbs-btn { margin-top: auto; }
+
+/* Sisulehed */
+.sbs-page { padding: 48px 0 80px; }
+.sbs-page h1 { margin: 0 0 1.4rem; font-size: clamp(2.1rem, 5vw, 3rem); line-height: 1.1; }
+.sbs-content h2 { font-size: 1.8rem; line-height: 1.2; margin: 2rem 0 .6rem; }
+.sbs-content h3 { font-size: 1.4rem; line-height: 1.2; margin: 1.6rem 0 .5rem; }
+.sbs-content img { max-width: 100%; height: auto; }
+.sbs-page-form { padding-top: 40px; }
+.sbs-page-form .sbs-wrap { max-width: 1040px; }
+.sbs-page-form .sb-app { container-type: inline-size; }
+
+/* Jalus */
+.sbs-foot { border-top: 1px solid var(--sbs-line); padding: 26px 0 30px; font-size: .9rem; color: var(--sbs-muted); }
+.sbs-foot .sbs-wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 32px; }
+.sbs-foot p { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 20px; }
+.sbs-foot strong { color: var(--sbs-ink); font-weight: 600; }
+.sbs-foot a { color: var(--sbs-muted); padding: 4px 0; }
+.sbs-foot a:hover { color: var(--sbs-ink); }
+
+@media (max-width: 640px) {
+	.sbs { font-size: 16px; }
+	.sbs-wrap { padding: 0 18px; }
+	.sbs-top .sbs-wrap { min-height: 64px; }
+	.sbs-brand { font-size: 1.3rem; }
+	.sbs-top nav { gap: 14px; }
+	.sbs-hero { padding: 52px 0 48px; }
+	.sbs-cta .sbs-btn { width: 100%; }
+	.sbs-facts dl { grid-template-columns: 1fr; }
+	.sbs-facts dl > div { padding: 20px 0; }
+	.sbs-facts dl > div + div { border-left: 0; border-top: 1px solid var(--sbs-line); }
+	.sbs-login { padding: 48px 0 56px; }
+	.sbs-login h2 { font-size: 2rem; }
+	.sbs-card .sbs-btn { width: 100%; }
+	.sbs-page { padding: 28px 0 56px; }
+}
+@media (max-width: 400px) {
+	.sbs-top .sbs-btn-small { padding: .45rem .75rem; font-size: .88rem; }
+	.sbs-nav-link { font-size: .88rem; }
+	.sbs-brand { font-size: 1.12rem; }
+	.sbs-brand small { font-size: .6rem; }
+	.sbs-top nav { gap: 10px; }
+}

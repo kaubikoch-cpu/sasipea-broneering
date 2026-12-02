@@ -8,7 +8,7 @@ Töötajate muude tööde (e-pood, sotsiaalmeedia, ladu, koolitused jms) ja lisa
 
 ## Paigaldamine
 
-1. WordPressi adminis: Pluginad → Lisa uus → Laadi plugin üles → `sasipea-lisatood-0.3.1.zip` → Aktiveeri.
+1. WordPressi adminis: Pluginad → Lisa uus → Laadi plugin üles → `sasipea-lisatood-0.3.2.zip` → Aktiveeri.
 2. Ava `<lehe aadress>/tood/` ja logi sisse admini kontoga.
 3. Töötajad: kontrolli nimed ja e-postid, lisa tunnihinnad, vajuta „Loo konto ja saada kutse“.
 4. Seaded: Google'i kalender (vt allpool).
@@ -52,3 +52,7 @@ Töötajatele ja endale jaga kalendreid Google'is tavalisel viisil, et need olek
 
 - Ainult töötaja rolliga inimene ei näe enam WordPressi töölauda (`/wp-admin/` suunab lehele `/tood/`). Varem pääses ta WordPressi profiililehele.
 - Zip ei sisalda enam testide kausta; testijooksja töötab ainult käsurealt.
+
+## 0.3.2
+
+Broneerimisplugina avalehel (0.21.0, seade "Lehe kujundus") on sisselogimise kaart "Töötaja", mis viib aadressile `/tood/`.

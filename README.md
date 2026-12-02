@@ -1,6 +1,6 @@
 # Sasipea Broneering
 
-Sasipea Akadeemia online-broneerimine ja päevaplaan WordPressi pluginana. Versioon 0.20.1 (1. etapp + kuu töögraafik, tasemed, tasude arvestus, veebipoe ladu, käibemaksu aruanne, oma töölaud /salong/ sidumine modellide andmebaasiga ja kassa).
+Sasipea Akadeemia online-broneerimine ja päevaplaan WordPressi pluginana. Versioon 0.21.0 (1. etapp + kuu töögraafik, tasemed, tasude arvestus, veebipoe ladu, käibemaksu aruanne, oma töölaud /salong/ sidumine modellide andmebaasiga ja kassa).
 
 **NB! Paigalda esmalt staging-keskkonda, mitte päris lehele.**
 
@@ -232,3 +232,13 @@ Leitud põhjaliku läbitestimisega päris WordPressis (MariaDB), kõik on kontro
 - Töölaua aadressi `?day=` ei satu enam WordPressi enda päringusse (PHP teade logis).
 - Telefonis: Tasude ja Käibemaksu vaade ei lähe enam ekraanist laiemaks, laiad tabelid on keritavad.
 - Zip ei sisalda enam testide kausta (testid sai veebist käivitada); testijooksja töötab ainult käsurealt.
+
+## Avaleht ja lehe oma raam (alates 0.21.0)
+
+Seaded → Lehe kujundus → "Kasuta plugina oma avalehte". Kui linnuke on sees:
+
+- lehe avaleht on plugina oma: suur nupp "Broneeri aeg" (viib broneerimislehele), asukoht, lahtiolekuajad ja kontakt seadetest ning sisselogimise kaardid juuksuriõpilasele ja juhendajale (mõlemad `/salong/`);
+- kõik WordPressi lehed (nt `/broneeri/`, privaatsuspoliitika) saavad sama päise ja jaluse, teema kujundust ei kasutata;
+- otsingumootorite eest peitmine järgib WordPressi seadet (Seaded → Lugemine).
+
+Vaikimisi on see välja lülitatud, et pluginat saaks kasutada ka päris kodulehe sees. Teised Sasipea pluginad lisavad oma sisselogimise kaardi filtriga `sasipea_home_entries` (võti => `title`, `text`, `url`, `button`, `order`); Sasipea Lisatööd 0.3.2 lisab kaardi "Töötaja" (`/tood/`).
