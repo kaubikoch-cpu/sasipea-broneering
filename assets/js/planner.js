@@ -378,7 +378,7 @@
 			if (!had || cancel) return;
 			col._dragged = true; // järgnev click ei ava teist akent
 			setTimeout(function () { col._dragged = false; }, 0);
-			bookingDialog(null, { staff_id: s.id, date: day.date, time: hm(r[0]) });
+			bookingDialog(null, { staff_id: s.id, date: day.date, time: hm(r[0]), end: hm(r[1]) });
 		}
 		col.addEventListener('pointerup', function (ev) { finish(ev, false); });
 		col.addEventListener('pointercancel', function (ev) { finish(ev, true); });
@@ -560,6 +560,15 @@
 		form.appendChild(err);
 		form.appendChild(h('p', null, h('button', { type: 'submit', class: 'button button-primary' }, isNew ? 'Loo broneering' : 'Salvesta muudatused')));
 		var dlg = dialog(isNew ? 'Uus broneering' : 'Muuda broneeringut', form);
+		if (isNew && C.canManage) {
+			// Lõuna või muu paus: sama ajavahemik pannakse broneeringu asemel kinni.
+			form.insertBefore(h('p', { class: 'sb-p-toblock' }, h('button', { type: 'button', class: 'sb-link', onclick: function () {
+				var f = form.elements, from = f.time.value || pre.time || '';
+				var st = +(f.staff_id ? f.staff_id.value : 0) || pre.staff_id || 0;
+				dlg.close();
+				blockDialog({ staff_id: st, date: f.date.value || pre.date, from: from, to: pre.end || '', reason: 'Lõuna' });
+			} }, 'Pane see aeg hoopis kinni (lõuna, paus)')), form.firstChild);
+		}
 		form.addEventListener('submit', function (ev) {
 			ev.preventDefault();
 			err.textContent = '';
@@ -696,15 +705,19 @@
 		var sel = h('select', { name: 'staff_id', id: 'sb-b-staff' }, h('option', { value: 0 }, 'Kogu salong'), state.data.staff.map(function (s) { return h('option', { value: s.id, selected: s.id === pre.staff_id }, s.name); }));
 		form.appendChild(row('Kellele', sel, 'sb-b-staff'));
 		form.appendChild(h('div', { class: 'sb-p-2col' },
-			row('Alates kuupäev', h('input', { type: 'date', name: 'date', id: 'sb-b-date', required: true, value: state.date }), 'sb-b-date'),
-			row('Kell', h('input', { type: 'time', name: 'from', id: 'sb-b-from', required: true, value: '10:00' }), 'sb-b-from')));
+			row('Alates kuupäev', h('input', { type: 'date', name: 'date', id: 'sb-b-date', required: true, value: pre.date || state.date }), 'sb-b-date'),
+			row('Kell', h('input', { type: 'time', name: 'from', id: 'sb-b-from', required: true, value: pre.from || '10:00' }), 'sb-b-from')));
 		form.appendChild(h('div', { class: 'sb-p-2col' },
-			row('Kuni kuupäev', h('input', { type: 'date', name: 'to_date', id: 'sb-b-todate', required: true, value: state.date }), 'sb-b-todate'),
-			row('Kell', h('input', { type: 'time', name: 'to', id: 'sb-b-to', required: true, value: '19:00' }), 'sb-b-to')));
-		form.appendChild(row('Põhjus', h('input', { name: 'reason', id: 'sb-b-reason', placeholder: 'nt koolitus, puhkus' }), 'sb-b-reason'));
+			row('Kuni kuupäev', h('input', { type: 'date', name: 'to_date', id: 'sb-b-todate', required: true, value: pre.date || state.date }), 'sb-b-todate'),
+			row('Kell', h('input', { type: 'time', name: 'to', id: 'sb-b-to', required: true, value: pre.to || '19:00' }), 'sb-b-to')));
+		var reason = h('input', { name: 'reason', id: 'sb-b-reason', placeholder: 'nt lõuna, koolitus, puhkus', value: pre.reason || '' });
+		form.appendChild(row('Põhjus', reason, 'sb-b-reason'));
+		form.appendChild(h('p', { class: 'sb-p-presets' }, ['Lõuna', 'Koolitus', 'Puhkus'].map(function (t) {
+			return h('button', { type: 'button', class: 'button', onclick: function () { reason.value = t; } }, t);
+		})));
 		var err = h('div', { class: 'sb-p-err', role: 'alert' });
 		form.appendChild(err);
-		form.appendChild(h('p', { class: 'description' }, 'Blokeeritud ajale online-broneeringuid ei tule. Olemasolevaid broneeringuid see ei muuda.'));
+		form.appendChild(h('p', { class: 'description' }, 'Kinnisele ajale online-broneeringuid ei tule. Olemasolevaid broneeringuid see ei muuda. Põhjusega "Lõuna" või "Paus" kinnine aeg arvatakse töögraafikus õpilase tööajast maha.'));
 		form.appendChild(h('p', null, h('button', { type: 'submit', class: 'button button-primary' }, 'Blokeeri')));
 		var dlg = dialog('Blokeeri aeg', form);
 		form.addEventListener('submit', function (ev) {

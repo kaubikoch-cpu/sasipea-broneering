@@ -295,3 +295,6 @@ body.sbd-login { display: grid; place-items: center; min-height: 100vh; padding:
 	.sbd-main .sb-kassa .sb-k-box strong { font-size: 22px; }
 	.sbd-main .sb-kassa .sb-k-card, .sbd-main .sb-colors .sb-c-card { padding: 18px; }
 }
+.sbd-main .sb-month .sb-m-total { color: var(--sbd-ink); font-weight: 600; white-space: normal; }
+.sb-p-presets { display: flex; gap: 6px; flex-wrap: wrap; margin: -4px 0 10px; }
+.sb-p-toblock { margin: 0 0 10px; }

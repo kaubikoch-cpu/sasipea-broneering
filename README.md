@@ -1,6 +1,6 @@
 # Sasipea Broneering
 
-Sasipea Akadeemia online-broneerimine ja päevaplaan WordPressi pluginana. Versioon 0.21.8 (1. etapp + kuu töögraafik, tasemed, tasude arvestus, veebipoe ladu, käibemaksu aruanne, oma töölaud /salong/ sidumine modellide andmebaasiga ja kassa).
+Sasipea Akadeemia online-broneerimine ja päevaplaan WordPressi pluginana. Versioon 0.21.9 (1. etapp + kuu töögraafik, tasemed, tasude arvestus, veebipoe ladu, käibemaksu aruanne, oma töölaud /salong/ sidumine modellide andmebaasiga ja kassa).
 
 **NB! Paigalda esmalt staging-keskkonda, mitte päris lehele.**
 
@@ -255,4 +255,10 @@ Päise ja jaluse link "Sisselogimine" avab igal lehel pop-up akna, kus saab vali
 
 - Töögraafikus on lahter kollakas, kui juuksuriõpilase kellaaeg erineb selle päeva lahtiolekuajast või kui salong on sel päeval tavaliselt suletud. Tabeli kohal on värvide selgitus; värv muutub kohe, kui kellaaega muuta.
 - Juuksuriõpilase lehelt on eemaldatud eraldi osa "Päevade erandid": see tegi sama, mida töögraafik (samad andmed), ja näitas iga salvestatud kuu päeva eraldi reana. Üksiku päeva teised tunnid või vaba päev märgitakse nüüd ainult töögraafikus.
-- Kellaaja valikus on "kirjuta käsitsi" asemel "päeva sees on paus": kui päeva sees on paus (nt lõuna), kirjutatakse kaks ajavahemikku komaga, näiteks 10:00-13:00, 13:30-16:00.
+- (0.21.9 eemaldas pausiga päeva sisestuse täielikult, vt allpool.)
+
+## 0.21.9: lõuna päevaplaanis, pausiga päeva sisestus eemaldatud
+
+- Kellaaja valikust (töögraafik, nädalapõhi, lahtiolekuajad) on eemaldatud pausiga päeva sisestus (kaks ajavahemikku). Varem salvestatud kahe vahemikuga päevad jäävad alles ja on tekstina muudetavad.
+- Lõuna või muu paus märgitakse päevaplaanis kinnise ajana: lohista tühjal alal soovitud vahemik ja vali avanenud aknas "Pane see aeg hoopis kinni (lõuna, paus)", või kasuta nuppu "Blokeeri aeg". Põhjuseks on kiirvalikud Lõuna, Koolitus, Puhkus.
+- Töögraafikus on iga juuksuriõpilase nime all kuu tööaeg tundides. Kinnine aeg, mille põhjuses on "lõuna" või "paus" (selle õpilase oma või kogu salongi oma), arvatakse tööajast maha selles osas, mis jääb graafiku tundide sisse.

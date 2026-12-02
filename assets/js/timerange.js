@@ -67,16 +67,12 @@
 	}
 
 	function inline(input) {
-		if (parse(input.value).length > 1) return; // pausiga päev jääb tekstiks
+		if (parse(input.value).length > 1) return; // varem salvestatud pausiga päev jääb tekstiks
 		var wrap = el('span', { 'class': 'sb-tr' });
 		var p = pair(input, input.getAttribute('data-empty') || '—', function (v) { input.value = v; });
-		var manual = el('button', { type: 'button', 'class': 'sb-tr-manual' }, 'päeva sees on paus');
-		manual.title = 'Kui päeva sees on paus (nt lõuna), kirjuta kaks ajavahemikku komaga: 10:00-13:00, 13:30-16:00';
-		manual.addEventListener('click', function () { wrap.remove(); input.hidden = false; input.focus(); });
 		wrap.appendChild(p.start);
 		wrap.appendChild(el('span', { 'class': 'sb-tr-dash', 'aria-hidden': 'true' }, '–'));
 		wrap.appendChild(p.end);
-		wrap.appendChild(manual);
 		input.hidden = true;
 		input.parentNode.insertBefore(wrap, input.nextSibling);
 	}
@@ -86,6 +82,8 @@
 	function openPop(input) {
 		if (popFor === input) return;
 		closePop();
+		// Varem salvestatud pausiga päev (kaks vahemikku) jääb tekstina muudetavaks, et andmed kaotsi ei läheks.
+		if (parse(input.value).length > 1) { input.readOnly = false; return; }
 		popFor = input;
 		pop = el('div', { 'class': 'sb-tr-pop', role: 'dialog', 'aria-label': input.getAttribute('aria-label') || 'Kellaaeg' });
 		var p = pair(input, null, function (v) { input.value = v; input.title = v; });
@@ -95,12 +93,9 @@
 		row.appendChild(p.end);
 		var done = el('button', { type: 'button', 'class': 'button sb-tr-done' }, 'Valmis');
 		done.addEventListener('click', function () { closePop(); input.focus(); });
-		var manual = el('button', { type: 'button', 'class': 'sb-tr-manual' }, 'Päeva sees on paus? Kirjuta kaks ajavahemikku');
-		manual.addEventListener('click', function () { closePop(); input.readOnly = false; input.removeAttribute('data-sb-range'); input.focus(); input.select(); });
 		pop.appendChild(el('strong', null, input.getAttribute('aria-label') || 'Kellaaeg'));
 		pop.appendChild(row);
 		pop.appendChild(done);
-		pop.appendChild(manual);
 		document.body.appendChild(pop);
 		var r = input.getBoundingClientRect(), w = pop.offsetWidth, hgt = pop.offsetHeight;
 		var left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8));

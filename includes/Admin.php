@@ -424,7 +424,7 @@ final class Admin {
 		}
 		echo '<p class="description">' . esc_html__( 'Teenuse tasu arvestatakse broneeringutelt staatusega "Kohal", kliendi makstud hinnast. 0 = tasu ei arvestata.', 'sasipea-broneering' ) . '</p></td></tr>';
 
-		echo '<tr><th>' . esc_html__( 'Nädalapõhi', 'sasipea-broneering' ) . '</th><td><p class="description">' . esc_html__( 'Tavaline nädal, mille järgi kuu töögraafik eeltäidetakse. Vali iga päeva algus ja lõpp. Kui päeva sees on paus (nt lõuna), vajuta "päeva sees on paus" ja kirjuta kaks ajavahemikku komaga: 10:00-13:00, 13:30-16:00.', 'sasipea-broneering' ) . '</p>';
+		echo '<tr><th>' . esc_html__( 'Nädalapõhi', 'sasipea-broneering' ) . '</th><td><p class="description">' . esc_html__( 'Tavaline nädal, mille järgi kuu töögraafik eeltäidetakse. Vali iga päeva algus ja lõpp. Lõuna või muu paus märgi päevaplaanis kinnise ajana.', 'sasipea-broneering' ) . '</p>';
 		self::range_picker();
 		$long = Format::days();
 		foreach ( $long as $wd => $name ) {
@@ -568,6 +568,13 @@ final class Admin {
 		$gated  = ! empty( Settings::get()['require_month'] ); // kas avalikuks tegemine on eraldi samm
 		$staff  = Repo::staff_list( true );
 		$counts = Repo::booking_counts( $ym );
+		// Lõunaks märgitud kinnised ajad (päevaplaanist) arvatakse tööajast maha.
+		$lunch  = array();
+		foreach ( Repo::blocks_between( $first->getTimestamp(), $first->modify( '+1 month' )->getTimestamp() ) as $b ) {
+			if ( self::is_lunch( (string) ( $b['reason'] ?? '' ) ) ) {
+				$lunch[] = array( 'staff_id' => (int) ( $b['staff_id'] ?? 0 ), 'range' => array( Repo::ts( $b['start_utc'] ), Repo::ts( $b['end_utc'] ) ) );
+			}
+		}
 		$title  = ucfirst( Format::months()[ (int) $first->format( 'n' ) ] ) . ' ' . $first->format( 'Y' );
 		$url    = static fn( \DateTimeImmutable $d ) => esc_url( self::url( 'sb-month&month=' . $d->format( 'Y-m' ) ) );
 		$short  = array( 1 => 'E', 'T', 'K', 'N', 'R', 'L', 'P' );
@@ -677,10 +684,28 @@ final class Admin {
 		}
 		echo '</tr></thead><tbody>';
 		foreach ( $staff as $s ) {
+			// Kuu tööaeg: graafiku tunnid miinus selle õpilase (või kogu salongi) lõunad.
+			$work_ts = array();
+			foreach ( $days as $day ) {
+				$rs  = $day['opening'] ? Repo::planned_ranges( $s['id'], $day['date'] ) : Repo::explicit_ranges( $s['id'], $day['date'] );
+				$mid = $day['d']->setTime( 0, 0 )->getTimestamp();
+				foreach ( $rs as $r ) {
+					$work_ts[] = array( $mid + (int) $r[0] * 60, $mid + (int) $r[1] * 60 );
+				}
+			}
+			$mine = array();
+			foreach ( $lunch as $l ) {
+				if ( ! $l['staff_id'] || $l['staff_id'] === (int) $s['id'] ) {
+					$mine[] = $l['range'];
+				}
+			}
+			$net = self::net_minutes( $work_ts, $mine );
 			printf(
-				'<tr><th scope="row" class="sb-m-name">%s<span class="sb-m-sub">%s</span><label class="sb-m-sub"><input type="checkbox" class="sb-m-all" data-staff="%d"> %s</label></th>',
+				'<tr><th scope="row" class="sb-m-name">%s<span class="sb-m-sub">%s</span><span class="sb-m-sub sb-m-total" title="%s">%s</span><label class="sb-m-sub"><input type="checkbox" class="sb-m-all" data-staff="%d"> %s</label></th>',
 				esc_html( $s['name'] ),
 				esc_html( self::terms_label( $s ) ),
+				esc_attr__( 'Salvestatud graafiku tunnid sel kuul. Päevaplaanis lõunaks märgitud kinnine aeg on maha arvatud.', 'sasipea-broneering' ),
+				esc_html( self::hours_label( $net ) ),
 				(int) $s['id'],
 				esc_html__( 'kõik päevad', 'sasipea-broneering' )
 			);
@@ -746,6 +771,44 @@ final class Admin {
 		}
 		$norm = static fn( array $rs ) => array_map( static fn( $r ) => array( (int) $r[0], (int) $r[1] ), array_values( $rs ) );
 		return ! $opening || $norm( $ranges ) !== $norm( $opening );
+	}
+
+	/** Kas kinnise aja põhjus on lõuna või paus (selline aeg arvatakse tööajast maha). */
+	public static function is_lunch( string $reason ): bool {
+		return 1 === preg_match( '/l[õo]una|paus/iu', $reason );
+	}
+
+	/**
+	 * Tööaeg minutites pärast lõunate mahaarvamist. Kõik vahemikud on ajatemplid [algus, lõpp].
+	 * Lõuna läheb maha ainult selles osas, mis jääb tööaja sisse; kattuvaid lõunaid ei loeta topelt.
+	 *
+	 * @param list<array{0:int,1:int}> $work
+	 * @param list<array{0:int,1:int}> $lunch
+	 * @return array{work:int,lunch:int} work = tööaeg ilma lõunata, lunch = maha arvatud lõuna
+	 */
+	public static function net_minutes( array $work, array $lunch ): array {
+		$work  = Availability::merge_ranges( $work );
+		$lunch = Availability::merge_ranges( $lunch );
+		$total = 0;
+		$off   = 0;
+		foreach ( $work as $w ) {
+			$total += $w[1] - $w[0];
+			foreach ( $lunch as $l ) {
+				$off += max( 0, min( $w[1], $l[1] ) - max( $w[0], $l[0] ) );
+			}
+		}
+		return array( 'work' => intdiv( $total - $off, 60 ), 'lunch' => intdiv( $off, 60 ) );
+	}
+
+	/** "74 h 30 min tööd (lõuna maha 1 h)". */
+	public static function hours_label( array $net ): string {
+		/* translators: %s: duration */
+		$out = sprintf( __( 'Tööaeg: %s', 'sasipea-broneering' ), Settings::duration( (int) $net['work'] ) );
+		if ( (int) $net['lunch'] > 0 ) {
+			/* translators: %s: duration */
+			$out .= ' ' . sprintf( __( '(lõuna maha %s)', 'sasipea-broneering' ), Settings::duration( (int) $net['lunch'] ) );
+		}
+		return $out;
 	}
 
 	/** Vaikimisi tunnid suletud päeva jaoks: esimese avatud nädalapäeva lahtiolekuaeg. */
