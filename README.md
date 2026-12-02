@@ -1,6 +1,6 @@
 # Sasipea Broneering
 
-Sasipea Akadeemia online-broneerimine ja päevaplaan WordPressi pluginana. Versioon 0.22.0 (1. etapp + kuu töögraafik, tasemed, tasude arvestus, veebipoe ladu, käibemaksu aruanne, oma töölaud /salong/ sidumine modellide andmebaasiga ja kassa).
+Sasipea Akadeemia online-broneerimine ja päevaplaan WordPressi pluginana. Versioon 0.24.0 (1. etapp + kuu töögraafik, tasemed, tasude arvestus, veebipoe ladu, käibemaksu aruanne, oma töölaud /salong/ sidumine modellide andmebaasiga ja kassa).
 
 **NB! Paigalda esmalt staging-keskkonda, mitte päris lehele.**
 
@@ -271,3 +271,12 @@ Päise ja jaluse link "Sisselogimine" avab igal lehel pop-up akna, kus saab vali
 - **Palgalehed**: viimase 12 kuu kokkuvõte (tasu teenustelt, materjalilt, toodetelt; brutosumma, makse ei arvutata). Juuksuriõpilane näeb oma tasu ainult siis, kui seade "näeb oma tasu" on sees.
 - Teised pluginad lisavad palgalehele rea filtriga `sasipea_pay_extra( array $read, int $user_id, string $kuu )` (rida: `label`, `cents`, `note`). Sasipea Lisatööd 0.3.3 lisab sinna kuu kinnitatud lisatasu. Kumbki plugin töötab ka üksi.
 - Õigused: igaüks avab ainult enda kaardi, omanik kõiki. Isikukood ja pangakonto on tabelis `sb_profiles` ja neid loeb ainult klass `Profile`; REST-i, e-kirjadesse ega avalikule vormile need ei jõua. Andmebaasi versioon 16 (uus tabel, olemasolevaid ei muudeta).
+
+## 0.24.0: soodustus, kui teenus broneeritakse koos teise teenusega
+
+- Teenuse juures (Teenused, Muuda) on uus rida **Koos teise teenusega**: mitu protsenti on hind soodsam ja mitu minutit aeg lühem, kui klient broneerib selle teenuse samasse aega koos mõne teise teenusega. 0 tähendab, et soodustust ei ole.
+- Uuendamisel saavad teenused, mille teenuse liigi nimes on "hooldus", automaatselt −30 %. Aja lühenemine jääb 0 peale, kuni see teenuse juures määratakse.
+- Kui kõigil valitud teenustel on see seade (näiteks kaks hooldust), jääb kõige kallim täishinnaga ja teised on soodsamad.
+- Juuksuriõpilase taseme soodustus ja lisaaeg arvestatakse pärast seda, iga teenuse kohta eraldi.
+- Klient näeb broneerimisvormis teenuse juures märget "Koos teise teenusega −30 %", valitud teenuste kastis soodsamat hinda koos läbikriipsutatud tavahinnaga ja rida "Koos broneerides säästad ...". Sama hind on kinnituskirjas, päevaplaanis ja kassas.
+- Andmebaasi versioon 17 (teenuste tabelis väljad `combo_discount_pct` ja `combo_minus_min`).

@@ -28,6 +28,13 @@ final class Install {
 					update_option( 'sb_settings', $s );
 				}
 			}
+			// 0.24.0: hooldus koos teise teenusega on 30% soodsam (Kaubi soov 02.12.2026). Aja lühenemise määrab ise.
+			if ( false !== $old && (int) $old < 17 ) {
+				global $wpdb;
+				$wpdb->query(
+					'UPDATE ' . self::table( 'services' ) . ' SET combo_discount_pct = 30 WHERE combo_discount_pct = 0 AND category_id IN ( SELECT id FROM ' . self::table( 'categories' ) . " WHERE name LIKE '%hooldus%' )"
+				);
+			}
 			// 0.11.0: tekstides on "praktikant" asemel "juuksuriõpilane" (ka salvestatud kirjamallides).
 			if ( false !== $old && (int) $old < 12 ) {
 				$s = get_option( 'sb_settings' );
@@ -82,6 +89,8 @@ final class Install {
   name varchar(190) NOT NULL,
   duration_min int(11) NOT NULL,
   price_cents int(11) NOT NULL DEFAULT 0,
+  combo_discount_pct int(11) NOT NULL DEFAULT 0,
+  combo_minus_min int(11) NOT NULL DEFAULT 0,
   material_extra tinyint(1) NOT NULL DEFAULT 0,
   note text NULL,
   sort_order int(11) NOT NULL DEFAULT 0,

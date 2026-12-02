@@ -225,6 +225,9 @@
 	font-size: 1.5rem; line-height: 1; cursor: pointer; border-radius: var(--sb-radius);
 }
 .sb-chosen-x:hover { color: var(--sb-danger); }
+.sb-chosen-was { opacity: .7; }
+.sb-option-combo, .sb-chosen-saved { color: var(--sb-accent-text); }
+.sb-chosen-saved { margin: .3rem 0 0; font-size: .95rem; text-align: right; }
 .sb-chosen-total { display: flex; justify-content: space-between; gap: 1rem; margin: .7rem 0 0; font-size: 1.05rem; font-variant-numeric: tabular-nums; }
 .sb-chosen-max { margin: .5rem 0 0; }
 .sb-chosen .sb-btn-primary { margin-top: .9rem; }

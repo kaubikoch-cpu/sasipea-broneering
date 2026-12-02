@@ -95,6 +95,8 @@ final class Repo {
 			'note'           => (string) $s['note'],
 			'hidden'         => (bool) $s['hidden'],
 			'sort_order'     => (int) $s['sort_order'],
+			'combo_pct'      => max( 0, min( 100, (int) ( $s['combo_discount_pct'] ?? 0 ) ) ),
+			'combo_min'      => max( 0, (int) ( $s['combo_minus_min'] ?? 0 ) ),
 		);
 	}
 
@@ -146,7 +148,8 @@ final class Repo {
 	}
 
 	/**
-	 * Mitu teenust ühe broneeringuna: kestused ja hinnad liidetakse. Puhas funktsioon (testitav).
+	 * Mitu teenust ühe broneeringuna: kestused ja hinnad liidetakse. Teenus, millel on koos broneerimise
+	 * soodustus, läheb arvesse soodsama hinna ja lühema ajaga (Pricing::combo_parts). Puhas funktsioon (testitav).
 	 * Tulemus on sama kujuga mis üks teenus; 'id' on esimese teenuse id ja 'ids' kõik id-d.
 	 *
 	 * @param list<array> $services service_out() kujul teenused
@@ -158,11 +161,13 @@ final class Repo {
 		$out        = $services[0];
 		$out['ids'] = array_map( static fn( $s ) => (int) $s['id'], $services );
 		// Osad eraldi: juuksuriõpilase lisaaeg ja soodustus arvestatakse iga teenuse kohta.
-		$out['parts'] = array_map( static fn( $s ) => array( 'duration' => (int) $s['duration'], 'price_cents' => (int) $s['price_cents'] ), $services );
+		$out['parts']       = Pricing::combo_parts( $services );
+		$out['saved_cents'] = array_sum( array_column( $out['parts'], 'saved_cents' ) );
+		$out['saved_min']   = array_sum( array_column( $out['parts'], 'saved_min' ) );
 		if ( count( $services ) > 1 ) {
 			$out['name']           = implode( ' + ', array_column( $services, 'name' ) );
-			$out['duration']       = array_sum( array_map( static fn( $s ) => (int) $s['duration'], $services ) );
-			$out['price_cents']    = array_sum( array_map( static fn( $s ) => (int) $s['price_cents'], $services ) );
+			$out['duration']       = array_sum( array_column( $out['parts'], 'duration' ) );
+			$out['price_cents']    = array_sum( array_column( $out['parts'], 'price_cents' ) );
 			$out['material_extra'] = (bool) array_filter( array_column( $services, 'material_extra' ) );
 			$out['hidden']         = (bool) array_filter( array_column( $services, 'hidden' ) );
 			$out['note']           = '';
