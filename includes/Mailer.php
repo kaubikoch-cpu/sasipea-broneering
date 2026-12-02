@@ -40,7 +40,7 @@ final class Mailer {
 		);
 	}
 
-	public static function vars( array $b, ?string $token ): array {
+	public static function vars( array $b, ?string $token, bool $for_client = true ): array {
 		$set   = Settings::get();
 		$start = Format::local( $b['start_utc'] );
 		$link  = '';
@@ -53,7 +53,8 @@ final class Mailer {
 			'{teenus}'          => esc_html( $b['service_name'] ),
 			'{kuupaev}'         => esc_html( Format::date_long( $start ) ),
 			'{kell}'            => $start->format( 'H:i' ),
-			'{praktikant}'      => esc_html( $b['staff_name'] ),
+			// Kliendi kirjas ainult eesnimi; salongile minevas kirjas täisnimi.
+			'{praktikant}'      => esc_html( $for_client ? Format::public_name( (string) $b['staff_name'] ) : (string) $b['staff_name'] ),
 			'{hind}'            => esc_html( Settings::money( (int) $b['price_cents'] ) ),
 			'{materjal}'        => $b['material_extra'] ? esc_html__( ' + materjal', 'sasipea-broneering' ) : '',
 			'{halda_link}'      => $link,
@@ -82,7 +83,7 @@ final class Mailer {
 	public static function send( string $to, string $key, array $b, ?string $token = null, bool $ics = false, bool $footer = true ): bool {
 		$set   = Settings::get();
 		$tpl   = $set['templates'];
-		$vars  = self::vars( $b, $token );
+		$vars  = self::vars( $b, $token, ! str_starts_with( $key, 'admin_' ) );
 		$subj  = wp_strip_all_tags( html_entity_decode( strtr( $tpl[ $key . '_subject' ], $vars ), ENT_QUOTES ) );
 		$body  = self::render( $tpl[ $key . '_body' ], $vars, $footer );
 		$files = array();

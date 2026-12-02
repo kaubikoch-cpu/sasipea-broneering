@@ -24,6 +24,7 @@ require dirname( __DIR__ ) . '/includes/Dashboard.php';
 require dirname( __DIR__ ) . '/includes/Colors.php';
 require dirname( __DIR__ ) . '/includes/Security.php';
 require dirname( __DIR__ ) . '/includes/Site.php';
+require dirname( __DIR__ ) . '/includes/Format.php';
 $autoload = dirname( __DIR__ ) . '/vendor/autoload.php';
 if ( is_readable( $autoload ) ) {
 	require $autoload;

@@ -116,7 +116,7 @@ final class PublicController {
 			$pri[] = $t['price_cents'];
 			$out[] = array(
 				'id'             => $s['id'],
-				'name'           => $s['name'],
+				'name'           => \SB\Format::public_name( (string) $s['name'] ),
 				'photo_url'      => $s['photo_url'],
 				'level'          => $s['level_name'],
 				'discount_pct'   => $t['price_cents'] < $service['price_cents'] ? $s['discount_pct'] : 0,
@@ -268,7 +268,7 @@ final class PublicController {
 			'service'        => $b['service_name'],
 			// Mitme teenusega broneeringul kõik id-d komaga ("3,7"), et aja muutmisel otsitaks vaba aega kogu kestuse järgi.
 			'service_id'     => ! empty( $b['service_ids'] ) ? (string) $b['service_ids'] : (int) $b['service_id'],
-			'staff'          => $b['staff_name'],
+			'staff'          => \SB\Format::public_name( (string) $b['staff_name'] ),
 			'staff_id'       => (int) $b['staff_id'],
 			'date'           => $start->format( 'Y-m-d' ),
 			'date_label'     => \SB\Format::date_long( $start ),
