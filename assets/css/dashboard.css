@@ -298,3 +298,13 @@ body.sbd-login { display: grid; place-items: center; min-height: 100vh; padding:
 .sbd-main .sb-month .sb-m-total { color: var(--sbd-ink); font-weight: 600; white-space: normal; }
 .sb-p-presets { display: flex; gap: 6px; flex-wrap: wrap; margin: -4px 0 10px; }
 .sb-p-toblock { margin: 0 0 10px; }
+
+/* Salongi arvuti ühiskonto: PIN-i väli sisselogimise lehel. */
+.sbd-kiosk { margin: 6px 0 4px; padding: 18px 18px 16px; border: 1px solid var(--sbd-line); border-radius: 18px; background: #faf9f6; }
+.sbd-kiosk h2 { margin: 0 0 4px; font-size: 18px; }
+.sbd-kiosk p { margin: 0 0 6px; color: var(--sbd-muted); font-size: 14px; }
+.sbd-kiosk label { margin-top: 10px; }
+.sbd-kiosk-row { display: flex; gap: 10px; }
+.sbd-login-card .sbd-kiosk-row input { flex: 1; min-width: 0; min-height: 48px; font-size: 20px; letter-spacing: .3em; text-align: center; }
+.sbd-login-card .sbd-kiosk-row .button-primary { width: auto; padding: 0 26px; }
+.sbd-kiosk-lock { color: #8a1f1f !important; }

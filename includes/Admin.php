@@ -655,6 +655,11 @@ final class Admin {
 		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
 		wp_nonce_field( 'sb_save_month' );
 		echo '<input type="hidden" name="action" value="sb_save_month"><input type="hidden" name="month" value="' . esc_attr( $ym ) . '">';
+		// Salongi arvuti ühiskonto näeb graafikut, aga ei muuda seda.
+		$locked = Kiosk::is_kiosk();
+		if ( $locked ) {
+			echo '<div class="notice notice-info"><p>' . esc_html__( 'Salongi arvuti kontoga saab töögraafikut ainult vaadata. Muutmiseks logi sisse oma kontoga.', 'sasipea-broneering' ) . '</p></div><fieldset disabled style="border:0;margin:0;padding:0;min-width:0">';
+		}
 		if ( $gated ) {
 			echo '<p class="sb-m-public"><label><input type="checkbox" name="public" value="1"' . checked( $ready, true, false ) . '> <strong>' . esc_html__( 'Avalik klientidele', 'sasipea-broneering' ) . '</strong></label> <span class="sb-m-public-hint">' . esc_html__( 'Linnukesega kuu aegu saavad kliendid broneerida. Ilma linnukeseta on graafik ainult salongi enda jaoks.', 'sasipea-broneering' ) . '</span> <input type="submit" class="button button-primary" value="' . esc_attr__( 'Salvesta', 'sasipea-broneering' ) . '"></p>';
 		}
@@ -742,7 +747,11 @@ final class Admin {
 			echo '</tr>';
 		}
 		echo '</tbody></table></div>';
-		submit_button( __( 'Salvesta', 'sasipea-broneering' ) );
+		if ( $locked ) {
+			echo '</fieldset>';
+		} else {
+			submit_button( __( 'Salvesta', 'sasipea-broneering' ) );
+		}
 		echo '</form>';
 		echo "<script>
 		(function(){
@@ -827,6 +836,9 @@ final class Admin {
 
 	public static function handle_save_month(): void {
 		self::guard( 'sb_manage_bookings', 'sb_save_month' );
+		if ( Kiosk::is_kiosk() ) {
+			wp_die( esc_html__( 'Salongi arvuti kontoga töögraafikut muuta ei saa.', 'sasipea-broneering' ), 403 );
+		}
 		$ym = self::post( 'month' );
 		if ( ! preg_match( '/^\d{4}-(0[1-9]|1[0-2])$/', $ym ) ) {
 			self::back( 'sb-month' );

@@ -10,7 +10,7 @@ defined( 'ABSPATH' ) || exit;
 final class Dashboard {
 
 	/** Rollid, mille kasutajad töötavad ainult töölaual (WP adminni neid ei lasta). */
-	private const SALON_ROLES = array( Roles::PRAKTIKANT, Roles::JUHENDAJA, Roles::OMANIK );
+	private const SALON_ROLES = array( Roles::PRAKTIKANT, Roles::JUHENDAJA, Roles::OMANIK, Kiosk::ROLE );
 
 	public static function init(): void {
 		add_action( 'template_redirect', array( self::class, 'maybe_render' ), 0 );
@@ -175,6 +175,9 @@ final class Dashboard {
 		if ( current_user_can( 'sb_manage_settings' ) ) {
 			return __( 'Omanik', 'sasipea-broneering' );
 		}
+		if ( Kiosk::is_kiosk() ) {
+			return __( 'Ühine konto', 'sasipea-broneering' );
+		}
 		if ( current_user_can( 'sb_manage_bookings' ) ) {
 			return __( 'Juhendaja', 'sasipea-broneering' );
 		}
@@ -189,6 +192,7 @@ final class Dashboard {
 	public static function views(): array {
 		$owner   = current_user_can( 'sb_manage_settings' );
 		$manager = $owner || current_user_can( 'sb_manage_bookings' );
+		$kiosk   = Kiosk::is_kiosk(); // salongi arvuti ühiskonto: ainult klientide teenindamine
 		$v       = array();
 		$add     = static function ( string $key, string $label, string $icon, string $group, callable $render ) use ( &$v ): void {
 			$v[ $key ] = compact( 'label', 'icon', 'group', 'render' );
@@ -202,7 +206,7 @@ final class Dashboard {
 			$add( 'varviladu', __( 'Värviladu', 'sasipea-broneering' ), 'drop', '', array( Colors::class, 'page' ) );
 		}
 		// Modellide andmebaas ja juuksuriõpilaste avaldused (sama õigus mis vanas modellide pluginas).
-		if ( ModellidModule::embedded() && current_user_can( SAM_CAP ) ) {
+		if ( ! $kiosk && ModellidModule::embedded() && current_user_can( SAM_CAP ) ) {
 			$sam = static function ( string $view ): callable {
 				return static function () use ( $view ): void {
 					sam_render_view( $view );
@@ -223,7 +227,7 @@ final class Dashboard {
 			}
 		}
 		// Vana modellide plugin on veel sees: menüüpunkt on olemas ja selgitab, mida teha.
-		if ( $manager && ModellidModule::$legacy ) {
+		if ( $manager && ! $kiosk && ModellidModule::$legacy ) {
 			$add( 'modellid', __( 'Modellid', 'sasipea-broneering' ), 'camera', '', array( ModellidModule::class, 'view_legacy' ) );
 		}
 		if ( $owner ) {
@@ -238,8 +242,11 @@ final class Dashboard {
 		} elseif ( ! empty( Settings::get()['trainee_view']['pay'] ) && Roles::current_staff_id() ) {
 			$add( 'tasud', __( 'Minu tasu', 'sasipea-broneering' ), 'coins', '', array( Admin::class, 'page_pay' ) );
 		}
-		$add( 'profiil', __( 'Minu profiil', 'sasipea-broneering' ), 'user', 'konto', array( Profile::class, 'page_mine' ) );
-		$add( 'konto', __( 'Minu konto', 'sasipea-broneering' ), 'user', 'konto', array( self::class, 'view_account' ) );
+		// Ühiskontol ei ole isiklikku profiili ega parooli, mida muuta.
+		if ( ! $kiosk ) {
+			$add( 'profiil', __( 'Minu profiil', 'sasipea-broneering' ), 'user', 'konto', array( Profile::class, 'page_mine' ) );
+			$add( 'konto', __( 'Minu konto', 'sasipea-broneering' ), 'user', 'konto', array( self::class, 'view_account' ) );
+		}
 		return $v;
 	}
 
@@ -265,6 +272,7 @@ final class Dashboard {
 			} elseif ( isset( $_POST['sb_login'] ) ) {
 				$error = self::handle_login();
 			}
+			$error = '' !== $error ? $error : Kiosk::login_error();
 			self::render_login( $error, false, isset( $_GET['sb_set'] ) ? __( 'Parool on seatud. Logi nüüd sisse.', 'sasipea-broneering' ) : '' ); // phpcs:ignore WordPress.Security.NonceVerification
 			exit;
 		}
@@ -736,11 +744,15 @@ final class Dashboard {
 			echo '<p><a class="button button-primary" href="' . esc_url( wp_logout_url( self::url() ) ) . '">' . esc_html__( 'Logi välja', 'sasipea-broneering' ) . '</a></p>';
 		} else {
 			$login = isset( $_POST['log'] ) ? sanitize_text_field( wp_unslash( $_POST['log'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
+			$kiosk = Kiosk::login_form();
+			if ( '' !== $kiosk ) {
+				echo $kiosk . '<p class="sbd-login-or"><span>' . esc_html__( 'või oma kontoga', 'sasipea-broneering' ) . '</span></p>'; // phpcs:ignore WordPress.Security.EscapeOutput -- login_form() escape'ib ise.
+			}
 			echo '<p class="sbd-login-lead">' . esc_html__( 'Logi sisse oma kasutajaga, et näha päevaplaani ja oma broneeringuid.', 'sasipea-broneering' ) . '</p>';
 			echo '<form method="post" action="' . esc_url( self::url() ) . '">';
 			wp_nonce_field( 'sb_login', '_sbnonce', false );
 			echo '<input type="hidden" name="sb_login" value="1">';
-			echo '<label for="sbd-log">' . esc_html__( 'Kasutajanimi või e-post', 'sasipea-broneering' ) . '</label><input id="sbd-log" type="text" name="log" value="' . esc_attr( $login ) . '" autocomplete="username" autocapitalize="none" required autofocus>';
+			echo '<label for="sbd-log">' . esc_html__( 'Kasutajanimi või e-post', 'sasipea-broneering' ) . '</label><input id="sbd-log" type="text" name="log" value="' . esc_attr( $login ) . '" autocomplete="username" autocapitalize="none" required' . ( '' === $kiosk ? ' autofocus' : '' ) . '>';
 			echo '<label for="sbd-pwd">' . esc_html__( 'Parool', 'sasipea-broneering' ) . '</label><input id="sbd-pwd" type="password" name="pwd" autocomplete="current-password" required>';
 			echo '<label class="sbd-check"><input type="checkbox" name="rememberme" value="1"> ' . esc_html__( 'Jäta mind selles seadmes meelde', 'sasipea-broneering' ) . '</label>';
 			echo '<button class="button button-primary" type="submit">' . esc_html__( 'Logi sisse', 'sasipea-broneering' ) . '</button></form>';

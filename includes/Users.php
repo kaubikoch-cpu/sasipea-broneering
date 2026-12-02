@@ -208,8 +208,10 @@ final class Users {
 		if ( $edit ) {
 			echo ' <a class="button" href="' . esc_url( Admin::url( 'sb-users' ) ) . '">' . esc_html__( 'Loobu', 'sasipea-broneering' ) . '</a>';
 		}
-		echo '</p></form></div>';
-		echo '<style>.sb-users .sb-inline{display:inline}.sb-users .sb-u-actions{white-space:nowrap}.sb-users .sb-u-state{display:inline-block;padding:2px 10px;border-radius:999px;white-space:nowrap;font-size:13px;font-weight:600}.sb-users .sb-u-state.is-on{background:#e3f4ea;color:#0f5c30}.sb-users .sb-u-state.is-off{background:#fbe9e9;color:#8a1f1f}.sb-users .sb-u-state.is-wait{background:#fcf3e6;color:#6b4300}@media (max-width:782px){.sb-users .sb-u-actions{white-space:normal}}</style>';
+		echo '</p></form>';
+		Kiosk::section();
+		echo '</div>';
+		echo '<style>.sb-users .sb-inline{display:inline}.sb-users .sb-u-actions{white-space:nowrap}.sb-users .sb-u-state{display:inline-block;padding:2px 10px;border-radius:999px;white-space:nowrap;font-size:13px;font-weight:600}.sb-users .sb-u-state.is-on{background:#e3f4ea;color:#0f5c30}.sb-users .sb-u-state.is-off{background:#fbe9e9;color:#8a1f1f}.sb-users .sb-u-state.is-wait{background:#fcf3e6;color:#6b4300}.sb-kiosk{margin-top:36px;padding-top:8px;border-top:1px solid #dcdcde}.sb-kiosk h3{margin-top:22px}@media (max-width:782px){.sb-users .sb-u-actions{white-space:normal}}</style>';
 	}
 
 	/* ================= Salvestamine ================= */

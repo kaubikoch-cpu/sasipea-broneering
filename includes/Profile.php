@@ -240,8 +240,8 @@ final class Profile {
 	/** Praeguse kasutaja enda kaart. */
 	public static function mine(): ?array {
 		$uid = get_current_user_id();
-		if ( ! $uid ) {
-			return null;
+		if ( ! $uid || Kiosk::is_kiosk() ) {
+			return null; // ühiskontol isiklikku profiili ei ole
 		}
 		$sid = Roles::current_staff_id();
 		return self::person( $sid ? 's' . $sid : 'u' . $uid );
@@ -685,7 +685,7 @@ final class Profile {
 
 	public static function handle_save(): void {
 		global $wpdb;
-		if ( ! is_user_logged_in() ) {
+		if ( ! is_user_logged_in() || Kiosk::is_kiosk() ) {
 			wp_die( esc_html__( 'Sul pole selleks õigust.', 'sasipea-broneering' ), 403 );
 		}
 		check_admin_referer( 'sb_profile_save' );

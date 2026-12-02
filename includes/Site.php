@@ -178,7 +178,7 @@ final class Site {
 		} else {
 			$h .= '<p class="sbs-muted">' . esc_html__( 'Vali oma roll. Sisse saad kasutajanime või e-posti ja parooliga.', 'sasipea-broneering' ) . '</p>';
 		}
-		$h .= self::cards();
+		$h .= ( $user ? '' : Kiosk::login_form( 'sbs-kiosk' ) ) . self::cards();
 		if ( ! $user ) {
 			$h .= '<p class="sbs-muted sbs-small">' . esc_html__( 'Konto saad juhendajalt e-kirjaga tulnud kutsega.', 'sasipea-broneering' )
 				. ' <a href="' . esc_url( wp_lostpassword_url( Dashboard::url() ) ) . '">' . esc_html__( 'Unustasid parooli?', 'sasipea-broneering' ) . '</a></p>';
@@ -206,7 +206,7 @@ final class Site {
 		$h .= '<p class="sbs-eyebrow">' . esc_html__( 'Õpilasele ja töötajale', 'sasipea-broneering' ) . '</p>';
 		$h .= '<h2 id="sbs-login-title">' . esc_html__( 'Sisselogimine', 'sasipea-broneering' ) . '</h2>';
 		$h .= '</div><button type="button" class="sbs-modal-close" aria-label="' . esc_attr__( 'Sulge', 'sasipea-broneering' ) . '">&times;</button></div>';
-		$h .= '<div class="sbs-modal-body"><p class="sbs-muted">' . esc_html__( 'Vali, kes sa oled, ja logi sisse.', 'sasipea-broneering' ) . '</p>' . self::cards();
+		$h .= '<div class="sbs-modal-body">' . ( is_user_logged_in() ? '' : Kiosk::login_form( 'sbs-kiosk' ) ) . '<p class="sbs-muted">' . esc_html__( 'Vali, kes sa oled, ja logi sisse.', 'sasipea-broneering' ) . '</p>' . self::cards();
 		if ( ! is_user_logged_in() ) {
 			$h .= '<p class="sbs-muted sbs-small">' . esc_html__( 'Konto saad juhendajalt e-kirjaga tulnud kutsega.', 'sasipea-broneering' )
 				. ' <a href="' . esc_url( wp_lostpassword_url( Dashboard::url() ) ) . '">' . esc_html__( 'Unustasid parooli?', 'sasipea-broneering' ) . '</a></p>';
