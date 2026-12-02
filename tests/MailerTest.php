@@ -42,9 +42,9 @@ final class MailerTest extends TestCase {
 	}
 
 	public function test_wordpressi_vaikimisi_saatja_tuntakse_ara(): void {
-		$this->assertTrue( \SB\Mailer::is_wp_default_from( 'wordpress@aeg.sasipea.ee' ) );
-		$this->assertTrue( \SB\Mailer::is_wp_default_from( ' WordPress@sasipeaakadeemia.ee' ) );
-		$this->assertFalse( \SB\Mailer::is_wp_default_from( 'info@sasipea.ee' ) );
-		$this->assertFalse( \SB\Mailer::is_wp_default_from( 'info@oppesalong.ee' ) );
+		$this->assertSame( true, \SB\Mailer::is_wp_default_from( 'wordpress@aeg.sasipea.ee' ) );
+		$this->assertSame( true, \SB\Mailer::is_wp_default_from( ' WordPress@sasipeaakadeemia.ee' ) );
+		$this->assertSame( false, \SB\Mailer::is_wp_default_from( 'info@sasipea.ee' ) );
+		$this->assertSame( false, \SB\Mailer::is_wp_default_from( 'info@oppesalong.ee' ) );
 	}
 }
