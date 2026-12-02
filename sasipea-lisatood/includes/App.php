@@ -11,6 +11,41 @@ final class App {
 		add_filter( 'login_redirect', array( self::class, 'login_redirect' ), 30, 3 );
 		add_filter( 'show_admin_bar', array( self::class, 'admin_bar' ) );
 		add_action( 'admin_menu', array( self::class, 'admin_menu' ) );
+		add_filter( 'sasipea_apps', array( self::class, 'register_app' ) );
+		add_filter( 'sasipea_staff_roles', array( self::class, 'staff_roles' ) );
+	}
+
+	/* ---------- ühine vahetaja teiste Sasipea pluginatega ----------
+	 * Nõrk sidumine: iga plugin lisab filtrisse `sasipea_apps` enda rea (label, url, order) ainult siis,
+	 * kui praegusel kasutajal on sinna ligipääs. Teise plugina koodi otse ei kutsuta, nii et see plugin
+	 * töötab ka siis, kui teine on välja lülitatud või katki.
+	 */
+
+	public static function register_app( $apps ) {
+		$apps = is_array( $apps ) ? $apps : array();
+		if ( is_user_logged_in() && Access::can_use() ) {
+			$apps['lisatood'] = array(
+				'label' => 'Muud tööd',
+				'url'   => self::base(),
+				'order' => 20,
+			);
+		}
+		return $apps;
+	}
+
+	public static function staff_roles( $roles ) {
+		$roles   = is_array( $roles ) ? $roles : array();
+		$roles[] = Install::ROLE;
+		return array_values( array_unique( $roles ) );
+	}
+
+	/** Rakendused, kuhu praegune kasutaja pääseb. Teise plugina viga ei tohi seda lehte maha võtta. */
+	public static function apps(): array {
+		try {
+			return Calc::clean_apps( apply_filters( 'sasipea_apps', array() ) );
+		} catch ( \Throwable $e ) {
+			return Calc::clean_apps( self::register_app( array() ) );
+		}
 	}
 
 	public static function slug(): string {
@@ -54,7 +89,16 @@ final class App {
 
 	public static function admin_bar( $show ) {
 		$u = wp_get_current_user();
-		return ( $u->exists() && array( Install::ROLE ) === array_values( (array) $u->roles ) ) ? false : $show;
+		if ( ! $u->exists() || user_can( $u, 'manage_options' ) ) {
+			return $show;
+		}
+		// Töötaja, kes on ühtlasi nt salongi juhendaja, ei näe samuti WP admin-riba.
+		try {
+			$staff = (array) apply_filters( 'sasipea_staff_roles', array( 'sb_praktikant', 'sb_juhendaja', 'sb_omanik' ) );
+		} catch ( \Throwable $e ) {
+			$staff = array( Install::ROLE );
+		}
+		return Calc::roles_staff_only( (array) $u->roles, array_map( 'strval', $staff ), Install::ROLE ) ? false : $show;
 	}
 
 	public static function admin_menu(): void {
@@ -113,7 +157,7 @@ final class App {
 			exit;
 		}
 		if ( ! Access::can_use() ) {
-			Views::login( 'Sellel kontol pole töötajate vaatele ligipääsu. Palu adminil sind töötajana lisada.', true );
+			Views::login( 'Sellel kontol pole töötajate vaatele ligipääsu. Palu adminil sind töötajana lisada.', true, self::apps() );
 			exit;
 		}
 		if ( 'POST' === ( $_SERVER['REQUEST_METHOD'] ?? '' ) ) {

@@ -74,5 +74,20 @@ same( 360, Calc::backoff_minutes( 20 ), 'viivitus kuni 6 h' );
 same( array( '2026-02-01', '2026-02-28' ), Calc::month_bounds( '2026-02' ), 'kuu piirid' );
 same( '2027-01', Calc::month_shift( '2026-12', 1 ), 'järgmine kuu üle aasta' );
 
+// Vahetaja teiste Sasipea pluginatega.
+$apps = Calc::clean_apps(
+	array(
+		'lisatood'   => array( 'label' => 'Muud tööd', 'url' => 'https://example.test/tood/', 'order' => 20 ),
+		'katki'      => 'jama',
+		'broneering' => array( 'label' => 'Broneerimine', 'url' => 'https://example.test/salong/', 'order' => 10 ),
+	)
+);
+same( array( 'broneering', 'lisatood' ), array_keys( $apps ), 'vahetaja järjekord ja vigased read' );
+same( array(), Calc::clean_apps( false ), 'vigane filtri tulemus' );
+same( true, Calc::roles_staff_only( array( 'sl_tootaja' ), array(), 'sl_tootaja' ), 'töötaja ei näe admin-riba' );
+same( true, Calc::roles_staff_only( array( 'sl_tootaja', 'sb_juhendaja' ), array( 'sb_juhendaja' ), 'sl_tootaja' ), 'töötaja ja juhendaja ei näe admin-riba' );
+same( false, Calc::roles_staff_only( array( 'sl_tootaja', 'editor' ), array( 'sb_juhendaja' ), 'sl_tootaja' ), 'muu rolliga kasutaja riba ei muudeta' );
+same( false, Calc::roles_staff_only( array(), array(), 'sl_tootaja' ), 'rollita kasutaja' );
+
 echo $fail ? "$fail / $n testi ebaõnnestus\n" : "Kõik $n testi läbitud\n";
 exit( $fail ? 1 : 0 );

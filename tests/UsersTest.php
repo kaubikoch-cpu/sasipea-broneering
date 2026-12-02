@@ -30,4 +30,26 @@ final class UsersTest extends TestCase {
 		$this->assertSame( true, Dashboard::google_allowed( array( 'administrator' ), true, false, true ) );
 		$this->assertSame( false, Dashboard::google_allowed( array( 'administrator' ), true, true, true ) );
 	}
+
+	public function test_vahetaja_nimekiri_puhastatakse_ja_jarjestatakse(): void {
+		$apps = Dashboard::clean_apps(
+			array(
+				'lisatood'   => array( 'label' => 'Muud tööd', 'url' => 'https://example.test/tood/', 'order' => 20 ),
+				'katki'      => 'jama',
+				'tyhi'       => array( 'label' => ' ', 'url' => 'https://example.test/' ),
+				'broneering' => array( 'label' => 'Broneerimine', 'url' => 'https://example.test/salong/', 'order' => 10 ),
+			)
+		);
+		$this->assertSame( array( 'broneering', 'lisatood' ), array_keys( $apps ) );
+		$this->assertSame( array(), Dashboard::clean_apps( null ) );
+	}
+
+	public function test_juhendaja_kes_on_ka_lisatoode_tootaja_jaab_toolauale(): void {
+		$this->assertSame( true, Dashboard::roles_salon_only( array( 'sb_juhendaja' ) ) );
+		$this->assertSame( true, Dashboard::roles_salon_only( array( 'sl_tootaja', 'sb_juhendaja' ), array( 'sl_tootaja' ) ) );
+		// Ainult teise plugina roll ei tee inimesest salongi töölaua kasutajat.
+		$this->assertSame( false, Dashboard::roles_salon_only( array( 'sl_tootaja' ), array( 'sl_tootaja' ) ) );
+		$this->assertSame( false, Dashboard::roles_salon_only( array( 'administrator', 'sb_omanik' ), array( 'sl_tootaja' ) ) );
+		$this->assertSame( false, Dashboard::roles_salon_only( array() ) );
+	}
 }
