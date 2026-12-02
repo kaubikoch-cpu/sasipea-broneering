@@ -1,6 +1,6 @@
 # Sasipea Broneering
 
-Sasipea Akadeemia online-broneerimine ja päevaplaan WordPressi pluginana. Versioon 0.21.9 (1. etapp + kuu töögraafik, tasemed, tasude arvestus, veebipoe ladu, käibemaksu aruanne, oma töölaud /salong/ sidumine modellide andmebaasiga ja kassa).
+Sasipea Akadeemia online-broneerimine ja päevaplaan WordPressi pluginana. Versioon 0.22.0 (1. etapp + kuu töögraafik, tasemed, tasude arvestus, veebipoe ladu, käibemaksu aruanne, oma töölaud /salong/ sidumine modellide andmebaasiga ja kassa).
 
 **NB! Paigalda esmalt staging-keskkonda, mitte päris lehele.**
 
@@ -262,3 +262,12 @@ Päise ja jaluse link "Sisselogimine" avab igal lehel pop-up akna, kus saab vali
 - Kellaaja valikust (töögraafik, nädalapõhi, lahtiolekuajad) on eemaldatud pausiga päeva sisestus (kaks ajavahemikku). Varem salvestatud kahe vahemikuga päevad jäävad alles ja on tekstina muudetavad.
 - Lõuna või muu paus märgitakse päevaplaanis kinnise ajana: lohista tühjal alal soovitud vahemik ja vali avanenud aknas "Pane see aeg hoopis kinni (lõuna, paus)", või kasuta nuppu "Blokeeri aeg". Põhjuseks on kiirvalikud Lõuna, Koolitus, Puhkus.
 - Töögraafikus on iga juuksuriõpilase nime all kuu tööaeg tundides. Kinnine aeg, mille põhjuses on "lõuna" või "paus" (selle õpilase oma või kogu salongi oma), arvatakse tööajast maha selles osas, mis jääb graafiku tundide sisse.
+
+## 0.22.0: töötaja profiilikaart ja palgalehed
+
+- **Minu profiil** (menüü Konto): iga töölaua kasutaja muudab ise oma eesnime, perekonnanime, telefoni, sünnipäeva, aadressi, isikukoodi, pangakonto (IBAN) ja pildi. Nimi ja pilt lähevad kaasa juuksuriõpilase reale ja kasutajakontole.
+- **Töötajad** (menüü Seadistus, ainult omanik): kõigi juuksuriõpilaste, juhendajate ja omanike nimekiri ning iga inimese kaart jaotistega Põhiandmed, Kasutajakonto, Aktiivsed broneeringud, Palga andmed, Palgalehed. Ainult omanik muudab ametit, töölepingu algust ja lõppu ning lisainfot (lisainfot näeb ainult omanik).
+- **Kasutajakonto**: kontota inimese kaardilt viib nupp lehe Kasutajad vormile, kus nimi, e-post ja seotud juuksuriõpilane on eeltäidetud. Konto ja kutse tekivad alles seal nupuvajutusega.
+- **Palgalehed**: viimase 12 kuu kokkuvõte (tasu teenustelt, materjalilt, toodetelt; brutosumma, makse ei arvutata). Juuksuriõpilane näeb oma tasu ainult siis, kui seade "näeb oma tasu" on sees.
+- Teised pluginad lisavad palgalehele rea filtriga `sasipea_pay_extra( array $read, int $user_id, string $kuu )` (rida: `label`, `cents`, `note`). Sasipea Lisatööd 0.3.3 lisab sinna kuu kinnitatud lisatasu. Kumbki plugin töötab ka üksi.
+- Õigused: igaüks avab ainult enda kaardi, omanik kõiki. Isikukood ja pangakonto on tabelis `sb_profiles` ja neid loeb ainult klass `Profile`; REST-i, e-kirjadesse ega avalikule vormile need ei jõua. Andmebaasi versioon 16 (uus tabel, olemasolevaid ei muudeta).

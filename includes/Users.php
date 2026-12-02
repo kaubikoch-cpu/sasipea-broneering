@@ -174,6 +174,14 @@ final class Users {
 			'role'  => $edit ? self::managed_role( (array) $edit->roles ) : Roles::PRAKTIKANT,
 			'staff' => $edit && isset( $by_u[ (int) $edit->ID ] ) ? (int) $by_u[ (int) $edit->ID ]['id'] : 0,
 		);
+		if ( ! $edit ) {
+			// Töötaja kaardilt tulles on nimi, e-post ja seotud juuksuriõpilane juba täidetud. Midagi ei looda enne nupuvajutust.
+			// phpcs:disable WordPress.Security.NonceVerification
+			$v['name']  = isset( $_GET['uus_nimi'] ) ? sanitize_text_field( wp_unslash( $_GET['uus_nimi'] ) ) : '';
+			$v['email'] = isset( $_GET['uus_email'] ) ? sanitize_email( wp_unslash( $_GET['uus_email'] ) ) : '';
+			$v['staff'] = isset( $_GET['uus_staff'] ) ? (int) $_GET['uus_staff'] : 0;
+			// phpcs:enable
+		}
 		echo '<h2 id="sb-u-form">' . esc_html( $edit ? __( 'Muuda kontot', 'sasipea-broneering' ) : __( 'Lisa uus kasutaja', 'sasipea-broneering' ) ) . '</h2>';
 		self::form_open( 'save' );
 		echo '<input type="hidden" name="id" value="' . (int) $v['id'] . '"><table class="form-table"><tbody>';

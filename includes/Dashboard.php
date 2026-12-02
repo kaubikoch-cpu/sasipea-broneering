@@ -230,6 +230,7 @@ final class Dashboard {
 			$add( 'tasud', __( 'Tasud', 'sasipea-broneering' ), 'coins', 'raha', array( Admin::class, 'page_pay' ) );
 			$add( 'kaibemaks', __( 'Käibemaks', 'sasipea-broneering' ), 'percent', 'raha', array( Admin::class, 'page_vat' ) );
 			$add( 'tooted', __( 'Tooted', 'sasipea-broneering' ), 'box', 'raha', array( Admin::class, 'page_products' ) );
+			$add( 'tootajad', __( 'Töötajad', 'sasipea-broneering' ), 'users', 'seadistus', array( Profile::class, 'page_people' ) );
 			$add( 'praktikandid', __( 'Juuksuriõpilased', 'sasipea-broneering' ), 'scissors', 'seadistus', array( Admin::class, 'page_staff' ) );
 			$add( 'teenused', __( 'Teenused', 'sasipea-broneering' ), 'list', 'seadistus', array( Admin::class, 'page_services' ) );
 			$add( 'kasutajad', __( 'Kasutajad', 'sasipea-broneering' ), 'users', 'seadistus', array( Users::class, 'page' ) );
@@ -237,6 +238,7 @@ final class Dashboard {
 		} elseif ( ! empty( Settings::get()['trainee_view']['pay'] ) && Roles::current_staff_id() ) {
 			$add( 'tasud', __( 'Minu tasu', 'sasipea-broneering' ), 'coins', '', array( Admin::class, 'page_pay' ) );
 		}
+		$add( 'profiil', __( 'Minu profiil', 'sasipea-broneering' ), 'user', 'konto', array( Profile::class, 'page_mine' ) );
 		$add( 'konto', __( 'Minu konto', 'sasipea-broneering' ), 'user', 'konto', array( self::class, 'view_account' ) );
 		return $v;
 	}

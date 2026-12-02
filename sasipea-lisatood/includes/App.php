@@ -15,6 +15,39 @@ final class App {
 		add_filter( 'sasipea_apps', array( self::class, 'register_app' ) );
 		add_filter( 'sasipea_staff_roles', array( self::class, 'staff_roles' ) );
 		add_filter( 'sasipea_home_entries', array( self::class, 'home_entry' ) );
+		add_filter( 'sasipea_pay_extra', array( self::class, 'pay_extra' ), 10, 3 );
+	}
+
+	/**
+	 * Kuu kinnitatud lisatasu ühe kasutaja kohta teise Sasipea plugina palgalehele (nõrk sidumine:
+	 * kes filtrit ei kutsu, see midagi ei saa). Kes rida näha tohib, otsustab kutsuja.
+	 *
+	 * @param mixed $lines
+	 * @param mixed $user_id
+	 * @param mixed $month 'Y-m'
+	 */
+	public static function pay_extra( $lines, $user_id = 0, $month = '' ) {
+		global $wpdb;
+		$lines   = is_array( $lines ) ? $lines : array();
+		$user_id = (int) $user_id;
+		$month   = (string) $month;
+		if ( $user_id < 1 || ! Calc::valid_month( $month ) ) {
+			return $lines;
+		}
+		$id = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM ' . Install::t( 'employees' ) . ' WHERE user_id = %d ORDER BY active DESC, id ASC LIMIT 1', $user_id ) );
+		if ( ! $id ) {
+			return $lines;
+		}
+		$sum = Calc::summarize( Repo::entries( array( 'employee_id' => $id, 'month' => $month, 'status' => array( Calc::CONFIRMED ) ) ), Repo::rates() )[ $id ] ?? null;
+		if ( ! $sum || ! $sum['minutes'] ) {
+			return $lines;
+		}
+		$lines[] = array(
+			'label' => 'Lisatasu',
+			'cents' => (int) $sum['bonus_cents'],
+			'note'  => Calc::hours( (int) $sum['minutes'] ) . ' h' . ( $sum['no_rate_minutes'] ? ', osal tundidel puudub tunnihind' : '' ),
+		);
+		return $lines;
 	}
 
 	/** Sisselogimise kaart broneerimisplugina avalehel (avalik; ligipääsu kontrollib /tood/ ise). */

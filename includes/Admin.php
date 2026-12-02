@@ -22,6 +22,8 @@ final class Admin {
 		'sb-vat'      => 'kaibemaks',
 		'sb-settings' => 'seaded',
 		'sb-users'    => 'kasutajad',
+		'sb-people'   => 'tootajad',
+		'sb-profile'  => 'profiil',
 	);
 
 	/** Kas lehti näidatakse töölaual (true) või WP adminis (false). */
@@ -58,6 +60,8 @@ final class Admin {
 		add_submenu_page( 'sb-planner', __( 'Käibemaks', 'sasipea-broneering' ), __( 'Käibemaks', 'sasipea-broneering' ), 'sb_manage_settings', 'sb-vat', array( self::class, 'page_vat' ) );
 		add_submenu_page( 'sb-planner', __( 'Seaded', 'sasipea-broneering' ), __( 'Seaded', 'sasipea-broneering' ), 'sb_manage_settings', 'sb-settings', array( self::class, 'page_settings' ) );
 		add_submenu_page( 'sb-planner', __( 'Kasutajad', 'sasipea-broneering' ), __( 'Kasutajad', 'sasipea-broneering' ), 'sb_manage_settings', 'sb-users', array( Users::class, 'page' ) );
+		add_submenu_page( 'sb-planner', __( 'Töötajad', 'sasipea-broneering' ), __( 'Töötajad', 'sasipea-broneering' ), 'sb_manage_settings', 'sb-people', array( Profile::class, 'page_people' ) );
+		add_submenu_page( 'sb-planner', __( 'Minu profiil', 'sasipea-broneering' ), __( 'Minu profiil', 'sasipea-broneering' ), 'sb_view_own', 'sb-profile', array( Profile::class, 'page_mine' ) );
 	}
 
 	public static function enqueue_planner( bool $in_admin = true ): void {
@@ -932,7 +936,7 @@ final class Admin {
 		return $rows;
 	}
 
-	private static function rate_label( array $rate, string $unit ): string {
+	public static function rate_label( array $rate, string $unit ): string {
 		if ( 'fixed' === $rate['type'] ) {
 			return Settings::money( (int) $rate['value'] ) . '/' . $unit;
 		}

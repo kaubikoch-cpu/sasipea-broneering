@@ -303,6 +303,32 @@ final class Install {
   KEY client (client_id)
 ) ENGINE=InnoDB $c;";
 
+		// Töötaja profiilikaart. Rida kuulub juuksuriõpilasele (staff_id) või ainult kasutajale (user_id; juhendaja, omanik).
+		// id_code ja iban on tundlikud: loetakse ainult klassis Profile, kaardi omanikule ja salongi omanikule.
+		$sql[] = "CREATE TABLE {$t('profiles')} (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  staff_id bigint(20) unsigned NULL,
+  user_id bigint(20) unsigned NULL,
+  first_name varchar(100) NOT NULL DEFAULT '',
+  last_name varchar(100) NOT NULL DEFAULT '',
+  phone varchar(40) NOT NULL DEFAULT '',
+  email varchar(190) NOT NULL DEFAULT '',
+  birthday date NULL,
+  address varchar(255) NOT NULL DEFAULT '',
+  id_code varchar(20) NOT NULL DEFAULT '',
+  job_title varchar(100) NOT NULL DEFAULT '',
+  iban varchar(42) NOT NULL DEFAULT '',
+  contract_from date NULL,
+  contract_to date NULL,
+  notes text NULL,
+  photo_id bigint(20) unsigned NULL,
+  updated_at datetime NULL,
+  updated_by bigint(20) unsigned NULL,
+  PRIMARY KEY  (id),
+  KEY staff_id (staff_id),
+  KEY user_id (user_id)
+) ENGINE=InnoDB $c;";
+
 		foreach ( $sql as $q ) {
 			dbDelta( $q );
 		}
