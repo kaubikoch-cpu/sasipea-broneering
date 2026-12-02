@@ -415,7 +415,6 @@ final class Kassa {
 		return $r ?: null;
 	}
 
-	/** Broneeringu arve; kui seda pole, luuakse avatud arve. */
 	/**
 	 * Broneeringud, mille arve on makstud (päevaplaanis näidatakse neid matimalt).
 	 *

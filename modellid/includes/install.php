@@ -37,10 +37,6 @@ function sam_activate() {
 	update_option( 'sam_version', SAM_VERSION );
 }
 
-function sam_deactivate() {
-	wp_clear_scheduled_hook( 'sam_daily_cleanup' );
-}
-
 function sam_setup_roles() {
 	$role = get_role( 'sam_juhendaja' );
 	if ( ! $role ) {

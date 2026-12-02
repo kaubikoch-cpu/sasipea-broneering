@@ -257,6 +257,8 @@ final class Dashboard {
 		nocache_headers();
 		header( 'X-Robots-Tag: noindex, nofollow' );
 		header( 'X-Frame-Options: SAMEORIGIN' );
+		header( 'X-Content-Type-Options: nosniff' );
+		header( 'Referrer-Policy: same-origin' ); // kutse lingi võti ei lähe aadressiga teistele lehtedele kaasa
 
 		$error = '';
 		$vaade = isset( $_GET['vaade'] ) ? sanitize_key( wp_unslash( $_GET['vaade'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
@@ -495,8 +497,8 @@ final class Dashboard {
 		if ( ! isset( $_POST['_sbnonce'] ) || ! wp_verify_nonce( sanitize_key( wp_unslash( $_POST['_sbnonce'] ) ), 'sb_login' ) ) {
 			return __( 'Leht aegus. Proovi uuesti.', 'sasipea-broneering' );
 		}
-		// Loetakse ainult ebaõnnestunud katseid: salongis logib mitu inimest sisse samast võrgust (sama IP).
-		if ( Security::limited( 'login', 20 ) ) {
+		// Loetakse ainult ebaõnnestunud katseid (loeb Hardening, sama loendur mis wp-login.php-l): salongis logib mitu inimest sisse samast võrgust.
+		if ( Security::limited( 'login', Hardening::LOGIN_MAX ) ) {
 			return __( 'Liiga palju katseid. Proovi kümne minuti pärast uuesti.', 'sasipea-broneering' );
 		}
 		$login = isset( $_POST['log'] ) ? sanitize_text_field( wp_unslash( $_POST['log'] ) ) : '';
@@ -513,8 +515,7 @@ final class Dashboard {
 			is_ssl()
 		);
 		if ( is_wp_error( $user ) ) {
-			Security::hit( 'login', 10 * MINUTE_IN_SECONDS );
-			return $bad;
+			return 'sb_rate' === $user->get_error_code() ? $user->get_error_message() : $bad;
 		}
 		wp_safe_redirect( self::url() );
 		exit;

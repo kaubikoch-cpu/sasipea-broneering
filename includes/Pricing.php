@@ -1,6 +1,8 @@
 <?php
 namespace SB;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Juuksuriõpilase taseme mõju teenusele: soodustus hinnast ja lisaaeg kestusele.
  * Puhas PHP ilma WordPressi sõltuvusteta, et seda saaks eraldi testida.

@@ -67,3 +67,7 @@ Kuu kinnitatud lisatasu on nähtav ka broneerimisplugina töötaja kaardil (Palg
 - Kaardilt tulnud vormid (`sl_return`) viivad pärast salvestamist kaardile tagasi; teade läheb kaasa.
 - Vaade Töötajad töötab endiselt ka üksi; kui broneerimisplugin on sees, on seal viide Meeskonnale.
 - Ilma kutseta loodud konto saab kutse kirjas parooli seadmise lingi.
+
+## 0.4.1
+
+Turvaülevaatus (koos Broneering 0.38.0-ga): /tood/ leht saadab turvapäised (ei lase lehte võõrasse raami, otsimootorid ei indekseeri) ja CSV eksport keeldub selgelt, kui kasutaja pole seotud ühegi töötajaga.

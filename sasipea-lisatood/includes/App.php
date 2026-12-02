@@ -388,6 +388,11 @@ final class App {
 			return;
 		}
 		nocache_headers();
+		// Lehte ei saa võõra lehe raami sisse panna ega otsingumootorisse; tööandmed ei lähe aadressiga kaasa.
+		header( 'X-Frame-Options: SAMEORIGIN' );
+		header( 'X-Content-Type-Options: nosniff' );
+		header( 'Referrer-Policy: same-origin' );
+		header( 'X-Robots-Tag: noindex, nofollow' );
 		$view = isset( $_GET['v'] ) ? sanitize_key( wp_unslash( $_GET['v'] ) ) : 'avaleht'; // phpcs:ignore WordPress.Security.NonceVerification
 
 		if ( 'manifest' === $view ) {

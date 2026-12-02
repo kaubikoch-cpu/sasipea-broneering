@@ -1,6 +1,8 @@
 <?php
 namespace SB;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Vaba aja arvutus. Puhas PHP ilma WordPressi sõltuvusteta, et seda saaks eraldi testida.
  *

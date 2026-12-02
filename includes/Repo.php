@@ -410,11 +410,6 @@ final class Repo {
 		return $wpdb->get_results( $wpdb->prepare( 'SELECT weekday, start_min, end_min FROM ' . self::t( 'schedules' ) . ' WHERE staff_id = %d ORDER BY weekday, start_min', $staff_id ), ARRAY_A );
 	}
 
-	public static function exceptions( int $staff_id ): array {
-		global $wpdb;
-		return $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . self::t( 'schedule_exceptions' ) . ' WHERE staff_id = %d AND day >= %s ORDER BY day', $staff_id, gmdate( 'Y-m-d', time() - DAY_IN_SECONDS ) ), ARRAY_A );
-	}
-
 	/* ---------- Ajad ---------- */
 
 	/** Kohaliku päeva UTC piirid. */
@@ -713,6 +708,31 @@ final class Repo {
 			$wpdb->update( self::t( 'sales' ), array( 'woo_order_id' => (int) $sold['order_id'] ), array( 'id' => (int) $r['id'] ) );
 		}
 		return true;
+	}
+
+	/**
+	 * Kas müügirida on lukus: 'paid' = makstud arvel, 'standalone' = Tasude lehel lisatud müük ilma
+	 * broneeringu ja arveta, '' = vaba (maksmata arve rida või broneeringule märgitud rida, mis pole
+	 * ühelgi arvel), null = rida ei ole. Puhas funktsioon (testitav).
+	 */
+	public static function sale_lock_of( ?array $sale, ?string $payment_status ): ?string {
+		if ( ! $sale ) {
+			return null;
+		}
+		if ( ! empty( $sale['payment_id'] ) ) {
+			return 'paid' === $payment_status ? 'paid' : '';
+		}
+		return empty( $sale['booking_id'] ) ? 'standalone' : '';
+	}
+
+	public static function sale_lock( int $id ): ?string {
+		global $wpdb;
+		$sale = $wpdb->get_row( $wpdb->prepare( 'SELECT id, booking_id, payment_id FROM ' . self::t( 'sales' ) . ' WHERE id = %d', $id ), ARRAY_A );
+		if ( ! $sale ) {
+			return null;
+		}
+		$status = $sale['payment_id'] ? (string) $wpdb->get_var( $wpdb->prepare( 'SELECT status FROM ' . self::t( 'payments' ) . ' WHERE id = %d', (int) $sale['payment_id'] ) ) : null;
+		return self::sale_lock_of( $sale, $status );
 	}
 
 	/**

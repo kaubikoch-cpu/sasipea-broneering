@@ -109,9 +109,14 @@ final class Mailer {
 		$body  = self::render( $tpl[ $key . '_body' ], $vars, $footer );
 		$files = array();
 		if ( $ics ) {
-			$path = trailingslashit( get_temp_dir() ) . 'sasipea-broneering-' . (int) $b['id'] . '.ics';
-			file_put_contents( $path, Ics::booking( $b ) ); // phpcs:ignore
-			$files[] = $path;
+			// Juhusliku nimega ajutine fail (jagatud serveris ei saa teised kasutajad nime ette arvata); kirjas on manusel püsiv nimi.
+			if ( ! function_exists( 'wp_tempnam' ) ) {
+				require_once ABSPATH . 'wp-admin/includes/file.php'; // Avalikul lehel pole seda vaikimisi laetud.
+			}
+			$path = wp_tempnam( 'sasipea-broneering' );
+			if ( $path && false !== file_put_contents( $path, Ics::booking( $b ) ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions
+				$files['sasipea-broneering.ics'] = $path;
+			}
 		}
 		$headers = array(
 			'Content-Type: text/html; charset=UTF-8',

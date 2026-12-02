@@ -1,6 +1,6 @@
 # Sasipea Broneering
 
-Sasipea Akadeemia online-broneerimine ja päevaplaan WordPressi pluginana. Versioon 0.37.0 (1. etapp + kuu töögraafik, tasemed, tasude arvestus, veebipoe ladu, käibemaksu aruanne, oma töölaud /salong/ sidumine modellide andmebaasiga ja kassa).
+Sasipea Akadeemia online-broneerimine ja päevaplaan WordPressi pluginana. Versioon 0.38.0 (1. etapp + kuu töögraafik, tasemed, tasude arvestus, veebipoe ladu, käibemaksu aruanne, oma töölaud /salong/ sidumine modellide andmebaasiga ja kassa).
 
 **NB! Paigalda esmalt staging-keskkonda, mitte päris lehele.**
 
@@ -375,3 +375,21 @@ Kaubi soov 02.12.2026: "enne ei saa kassat teha kui loetud". Kui tänane kassa o
 ## 0.37.0: kirjade saatja
 
 WordPressi enda kirjad (kutse, parooli taastamine jm) ei lähe enam välja nimelt "WordPress <wordpress@...>", vaid seadetes määratud saatja nime ja aadressiga (`Mailer`, filtrid `wp_mail_from` ja `wp_mail_from_name`). Sisaldab 0.36.1 (kassa avamise aken ei sulgu Esc-iga).
+
+## 0.38.0: turvaülevaatus ja koristus
+
+Mõlemad pluginad vaadati enne avalikuks minekut turva poolest üle. Parandatud:
+
+- Päevaplaani andmetes (`/admin/day`) ei saadeta enam töötajate tasumäärasid ega kasutaja ID-sid; juuksuriõpilane ja salongi arvuti neid ei näe.
+- Makstud arve rida ja eraldi (broneeringuta) müüki saab kustutada ainult administraator ja omanik; juhendaja ja salongi arvuti saavad eemaldada ainult lahtise arve ridu.
+- Parooli äraarvamise piirang (20 valet katset 10 minuti jooksul samalt aadressilt) kehtib igal sisselogimise teel: /salong/, /tood/, wp-login.php (`Hardening`). XML-RPC on välja lülitatud.
+- Kasutajanimesid ei saa väljastpoolt küsida (REST `/wp/v2/users`, `?author=1`, sisukaart); wp-login.php ei ütle, kas vale oli nimi või parool.
+- Rakenduseparoole saab teha ainult lehe administraator.
+- Turvapäised (`X-Content-Type-Options`, `Referrer-Policy`, HTTPS-il `Strict-Transport-Security`).
+- Külastaja aadressi päist `CF-Connecting-IP` usutakse ainult siis, kui päring tuli päriselt Cloudflare'i võrgust (enne sai modelli vormi piirangust võltsitud päisega mööda).
+- Salongi arvuti PIN-i valede katsete loendur ei lase paralleelsete päringutega rohkem proovida.
+- Kirja kalendrimanus (.ics) tehakse juhusliku nimega ajutisse faili.
+
+Üldise turvakatte (kõik peale sisselogimise piirangu) saab vajadusel välja lülitada: `add_filter( 'sb_harden_site', '__return_false' );`
+
+Koristus: eemaldatud kasutamata kood (vanad "päevade erandite" käsitlejad, `Repo::exceptions`, `sam_deactivate`), plugina eemaldamine kustutab ka salongi arvuti seaded ja rolli, kaustast `dist/` on vanad zip-failid eemaldatud.

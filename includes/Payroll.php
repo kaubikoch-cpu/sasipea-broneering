@@ -1,6 +1,8 @@
 <?php
 namespace SB;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Juuksuriõpilase tasu arvutus teenustelt, materjali müügilt ja toodete müügilt.
  * Puhas PHP ilma WordPressi sõltuvusteta, et seda saaks eraldi testida.

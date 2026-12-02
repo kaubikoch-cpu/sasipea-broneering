@@ -37,7 +37,7 @@ final class Admin {
 		add_action( 'admin_menu', array( self::class, 'menu' ) );
 		Kassa::init();
 		Colors::init();
-		foreach ( array( 'save_service', 'save_category', 'delete_service', 'save_staff', 'add_exception', 'delete_exception', 'save_settings', 'save_client', 'save_month', 'save_product', 'add_sale', 'delete_sale', 'pay_csv', 'vat_csv', 'shop_sync', 'test_mail' ) as $a ) {
+		foreach ( array( 'save_service', 'save_category', 'delete_service', 'save_staff', 'save_settings', 'save_client', 'save_month', 'save_product', 'add_sale', 'delete_sale', 'pay_csv', 'vat_csv', 'shop_sync', 'test_mail' ) as $a ) {
 			add_action( 'admin_post_sb_' . $a, array( self::class, 'handle_' . $a ) );
 		}
 	}
@@ -533,33 +533,6 @@ final class Admin {
 			$raw[ $k ] = array( 'type' => $type, 'value' => 'fixed' === $type ? round( $value * 100 ) : $value );
 		}
 		return Payroll::normalize( $raw );
-	}
-
-	public static function handle_add_exception(): void {
-		global $wpdb;
-		self::guard( 'sb_manage_settings', 'sb_add_exception' );
-		$staff = (int) self::post( 'staff_id' );
-		$day   = self::post( 'day' );
-		if ( ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $day ) ) {
-			self::back( 'sb-people&p=s' . $staff . '&tab=broneerimine' );
-		}
-		$wpdb->delete( Install::table( 'schedule_exceptions' ), array( 'staff_id' => $staff, 'day' => $day ) );
-		$ranges = self::parse_ranges( self::post( 'ranges' ) );
-		if ( self::post( 'is_off' ) || ! $ranges ) {
-			$wpdb->insert( Install::table( 'schedule_exceptions' ), array( 'staff_id' => $staff, 'day' => $day, 'is_off' => 1 ) );
-		} else {
-			foreach ( $ranges as $r ) {
-				$wpdb->insert( Install::table( 'schedule_exceptions' ), array( 'staff_id' => $staff, 'day' => $day, 'start_min' => $r[0], 'end_min' => $r[1], 'is_off' => 0 ) );
-			}
-		}
-		self::back( 'sb-people&p=s' . $staff . '&tab=broneerimine' );
-	}
-
-	public static function handle_delete_exception(): void {
-		global $wpdb;
-		self::guard( 'sb_manage_settings', 'sb_delete_exception' );
-		$wpdb->delete( Install::table( 'schedule_exceptions' ), array( 'id' => (int) self::post( 'id' ) ) );
-		self::back( 'sb-people&p=s' . (int) self::post( 'staff_id' ) . '&tab=broneerimine' );
 	}
 
 	/** "Noorempraktikant · −10% · +30 min" */

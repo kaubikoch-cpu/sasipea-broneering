@@ -273,12 +273,15 @@ final class Kiosk {
 			$back( 'lukus' );
 		}
 		$pin = isset( $_POST['pin'] ) ? preg_replace( '/\D/', '', (string) wp_unslash( $_POST['pin'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification, WordPress.Security.ValidatedSanitizedInput
+		// Katse läheb kirja enne kontrolli: korraga saadetud päringud ei saa nii loendurist mööda proovida.
+		$devices[ $id ] = self::after_fail( $devices[ $id ], $now );
+		self::save_devices( $devices );
 		if ( ! wp_check_password( (string) $pin, $conf['pin'] ) ) {
-			$devices[ $id ] = self::after_fail( $devices[ $id ], $now );
-			self::save_devices( $devices );
 			$back( self::locked( $devices[ $id ], $now ) ? 'lukus' : 'pin' );
 		}
-		$devices[ $id ]['fails'] = 0;
+		$devices                        = self::devices();
+		$devices[ $id ]['locked_until'] = 0;
+		$devices[ $id ]['fails']        = 0;
 		$devices[ $id ]['seen']  = $now;
 		$devices[ $id ]['used']  = 1;
 		self::save_devices( $devices );

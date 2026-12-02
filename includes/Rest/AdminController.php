@@ -105,9 +105,15 @@ final class AdminController {
 		);
 	}
 
+	/** Päevaplaan ei vaja tasumäärasid ega konto id-d: neid brauserisse ei saadeta (näeks ka juuksuriõpilane ja salongi arvuti). */
+	public static function staff_public( array $staff ): array {
+		unset( $staff['pay'], $staff['user_id'] );
+		return $staff;
+	}
+
 	/** Juuksuriõpilane näeb ainult enda veergu. */
 	private static function visible_staff(): array {
-		$all = Repo::staff_list( true );
+		$all = array_map( array( self::class, 'staff_public' ), Repo::staff_list( true ) );
 		if ( self::can_manage() ) {
 			return $all;
 		}
@@ -423,7 +429,22 @@ final class AdminController {
 		return array( 'sales' => Repo::sales_for_booking( (int) $b['id'] ) );
 	}
 
+	/**
+	 * Müügirea eemaldamine päevaplaanist. Makstud arve rida ja Tasude lehel lisatud eraldi müüki saab
+	 * eemaldada ainult omanik (nagu Kassas ja Tasude lehel); muidu saaks kviitungit tagantjärele muuta.
+	 */
 	public static function sale_delete( \WP_REST_Request $req ) {
+		$lock = Repo::sale_lock( (int) $req['id'] );
+		if ( null === $lock ) {
+			return new \WP_Error( 'sb_404', __( 'Rida ei leitud.', 'sasipea-broneering' ), array( 'status' => 404 ) );
+		}
+		if ( '' !== $lock && ! self::can_delete() ) {
+			return new \WP_Error(
+				'sb_forbidden',
+				'paid' === $lock ? __( 'Arve on juba makstud. Makstud arve rida saab eemaldada ainult omanik.', 'sasipea-broneering' ) : __( 'Selle müügirea saab eemaldada ainult omanik Tasude lehel.', 'sasipea-broneering' ),
+				array( 'status' => 403 )
+			);
+		}
 		$res = Repo::delete_sale( (int) $req['id'] );
 		return is_wp_error( $res ) ? $res : array( 'deleted' => true );
 	}

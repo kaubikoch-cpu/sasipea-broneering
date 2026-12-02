@@ -31,15 +31,9 @@ function sam_turnstile_keys() {
 	return null;
 }
 
+/** Külastaja aadress; Cloudflare'i päist usaldatakse ainult Cloudflare'i enda servadelt (vt SB\Security). */
 function sam_client_ip() {
-	$ip = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
-	if ( ! empty( $_SERVER['HTTP_CF_CONNECTING_IP'] ) ) {
-		$cf = sanitize_text_field( wp_unslash( $_SERVER['HTTP_CF_CONNECTING_IP'] ) );
-		if ( filter_var( $cf, FILTER_VALIDATE_IP ) ) {
-			$ip = $cf;
-		}
-	}
-	return $ip;
+	return \SB\Security::client_ip();
 }
 
 /** Peidetud väljad vormi sisse. */

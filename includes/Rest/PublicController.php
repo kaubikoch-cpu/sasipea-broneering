@@ -134,7 +134,8 @@ final class PublicController {
 		return array( 'staff' => $out, 'any' => $any );
 	}
 
-	private static function staff_ids( int $service_id, int $staff ): ?array {
+	/** Valitud juuksuriõpilane või null = ükskõik kes. */
+	private static function staff_ids( int $staff ): ?array {
 		return $staff ? array( $staff ) : null;
 	}
 
@@ -159,7 +160,7 @@ final class PublicController {
 		$out   = array();
 		for ( $d = $first; $d->format( 'm' ) === $first->format( 'm' ); $d = $d->modify( '+1 day' ) ) {
 			$date        = $d->format( 'Y-m-d' );
-			$slots       = Availability::slots( Repo::availability_input( $service, self::staff_ids( $service['id'], $staff ), $date ) );
+			$slots       = Availability::slots( Repo::availability_input( $service, self::staff_ids( $staff ), $date ) );
 			$out[ $date ] = count( $slots );
 		}
 		return $out;
@@ -183,7 +184,7 @@ final class PublicController {
 			$b       = Repo::booking_by_token( (string) $req['exclude'] );
 			$exclude = $b ? (int) $b['id'] : 0;
 		}
-		$slots = Availability::slots( Repo::availability_input( $service, self::staff_ids( $service['id'], $staff ), (string) $req['date'], $exclude ) );
+		$slots = Availability::slots( Repo::availability_input( $service, self::staff_ids( $staff ), (string) $req['date'], $exclude ) );
 		return array_map( fn( $s ) => array( 'time' => $s['time'], 'start' => $s['start'] ), $slots );
 	}
 

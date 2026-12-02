@@ -1,11 +1,10 @@
 <?php
-// Availability on puhas PHP, WordPressi pole testide jaoks vaja.
+// Arvutused on puhas PHP, WordPressi pole testide jaoks vaja; failid nõuavad ainult ABSPATH konstanti.
+defined( 'ABSPATH' ) || define( 'ABSPATH', __DIR__ . '/' );
 require dirname( __DIR__ ) . '/includes/Availability.php';
 require dirname( __DIR__ ) . '/includes/Pricing.php';
 require dirname( __DIR__ ) . '/includes/Payroll.php';
 require dirname( __DIR__ ) . '/includes/Vat.php';
-// Woo::match on puhas funktsioon; fail ise nõuab ABSPATH konstanti.
-defined( 'ABSPATH' ) || define( 'ABSPATH', __DIR__ . '/' );
 require dirname( __DIR__ ) . '/includes/Integrations/Woo.php';
 require dirname( __DIR__ ) . '/includes/Integrations/Modellid.php';
 // Kassa veateated ja summade vormindus: tõlkefunktsioon tagastab testis algse teksti.
@@ -24,6 +23,7 @@ require dirname( __DIR__ ) . '/includes/Users.php';
 require dirname( __DIR__ ) . '/includes/Dashboard.php';
 require dirname( __DIR__ ) . '/includes/Colors.php';
 require dirname( __DIR__ ) . '/includes/Security.php';
+require dirname( __DIR__ ) . '/includes/Hardening.php';
 require dirname( __DIR__ ) . '/includes/Site.php';
 require dirname( __DIR__ ) . '/includes/Format.php';
 require dirname( __DIR__ ) . '/includes/Admin.php';

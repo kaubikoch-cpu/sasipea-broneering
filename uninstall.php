@@ -8,6 +8,7 @@ defined( 'WP_UNINSTALL_PLUGIN' ) || exit;
 
 wp_clear_scheduled_hook( 'sb_cron_reminders' );
 wp_clear_scheduled_hook( 'sb_cron_daily' );
+wp_clear_scheduled_hook( 'sb_mail_flush' );
 
 if ( defined( 'SB_REMOVE_DATA_ON_UNINSTALL' ) && SB_REMOVE_DATA_ON_UNINSTALL ) {
 	global $wpdb;
@@ -17,7 +18,12 @@ if ( defined( 'SB_REMOVE_DATA_ON_UNINSTALL' ) && SB_REMOVE_DATA_ON_UNINSTALL ) {
 	delete_option( 'sb_settings' );
 	delete_option( 'sb_db_version' );
 	delete_option( 'sb_months' );
+	delete_option( 'sb_months_saved' );
 	delete_option( 'sb_woo_index' );
+	delete_option( 'sb_kiosk' );
+	delete_option( 'sb_kiosk_devices' );
+	delete_option( 'sb_pending_moves' );
+	remove_role( 'sb_salong' );
 	remove_role( 'sb_praktikant' );
 	remove_role( 'sb_juhendaja' );
 	remove_role( 'sb_omanik' );

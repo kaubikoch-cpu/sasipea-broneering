@@ -37,6 +37,8 @@ final class Cron {
 	public static function unschedule(): void {
 		wp_clear_scheduled_hook( 'sb_cron_reminders' );
 		wp_clear_scheduled_hook( 'sb_cron_daily' );
+		wp_clear_scheduled_hook( 'sb_mail_flush' );
+		wp_clear_scheduled_hook( 'sam_daily_cleanup' ); // modellide andmebaasi igapäevane puhastus (kaust modellid/)
 	}
 
 	/** Uuendab kord ööpäevas veebipoe tootenimekirja koopiat (triipkoodi otsingu jaoks). */

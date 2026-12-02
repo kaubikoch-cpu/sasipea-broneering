@@ -15,6 +15,9 @@ final class Csv {
 		$me    = Access::employee();
 		$f     = array( 'month' => $month, 'order' => 'asc' );
 		if ( ! $admin ) {
+			if ( ! $me ) {
+				wp_die( 'Ligipääs puudub.', 403 );
+			}
 			$f['employee_id'] = (int) $me['id']; // Töötaja saab ainult enda andmed.
 		}
 		$entries = Repo::entries( $f );
