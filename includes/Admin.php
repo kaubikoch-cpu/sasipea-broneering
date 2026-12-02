@@ -193,10 +193,11 @@ final class Admin {
 			);
 			foreach ( $cat['services'] as $s ) {
 				printf(
-					'<tr><td>%s%s%s</td><td>%s</td><td>%s%s</td><td>%d</td><td><a href="%s">%s</a></td></tr>',
+					'<tr><td>%s%s%s%s</td><td>%s</td><td>%s%s</td><td>%d</td><td><a href="%s">%s</a></td></tr>',
 					esc_html( $s['name'] ),
 					$s['hidden'] ? ' <em>(' . esc_html__( 'peidetud', 'sasipea-broneering' ) . ')</em>' : '',
 					$s['note'] ? '<br><small>' . esc_html( $s['note'] ) . '</small>' : '',
+					( $s['combo_pct'] || $s['combo_min'] ) ? '<br><small>' . esc_html( sprintf( /* translators: 1: protsent, 2: minutid */ __( 'Koos teise teenusega: hind −%1$d %%, aeg −%2$d min', 'sasipea-broneering' ), $s['combo_pct'], $s['combo_min'] ) ) . '</small>' : '',
 					esc_html( $s['duration_label'] ),
 					esc_html( $s['price_label'] ),
 					$s['material_extra'] ? ' + ' . esc_html__( 'materjal', 'sasipea-broneering' ) : '',
@@ -208,7 +209,7 @@ final class Admin {
 		}
 		echo '</tbody></table>';
 
-		$s = $edit ?: array( 'id' => 0, 'category_id' => 0, 'name' => '', 'duration' => 60, 'price_cents' => 0, 'material_extra' => false, 'note' => '', 'sort_order' => 0, 'hidden' => false );
+		$s = $edit ?: array( 'id' => 0, 'category_id' => 0, 'name' => '', 'duration' => 60, 'price_cents' => 0, 'material_extra' => false, 'note' => '', 'sort_order' => 0, 'hidden' => false, 'combo_pct' => 0, 'combo_min' => 0 );
 		echo '<h2>' . ( $edit ? esc_html__( 'Muuda teenust', 'sasipea-broneering' ) : esc_html__( 'Lisa teenus', 'sasipea-broneering' ) ) . '</h2>';
 		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
 		wp_nonce_field( 'sb_save_service' );
@@ -221,6 +222,15 @@ final class Admin {
 		printf( '<tr><th><label for="sb-name">%s</label></th><td><input id="sb-name" name="name" class="regular-text" required value="%s"></td></tr>', esc_html__( 'Nimi', 'sasipea-broneering' ), esc_attr( $s['name'] ) );
 		printf( '<tr><th><label for="sb-dur">%s</label></th><td><input id="sb-dur" name="duration" type="number" min="5" step="5" required value="%d"></td></tr>', esc_html__( 'Kestus (min)', 'sasipea-broneering' ), (int) $s['duration'] );
 		printf( '<tr><th><label for="sb-price">%s</label></th><td><input id="sb-price" name="price" inputmode="decimal" required value="%s"></td></tr>', esc_html__( 'Hind (€)', 'sasipea-broneering' ), esc_attr( number_format( $s['price_cents'] / 100, 2, ',', '' ) ) );
+		printf(
+			'<tr><th>%s</th><td><label>%s <input name="combo_pct" type="number" min="0" max="100" step="1" style="width:70px" value="%d"> %%</label> &nbsp; <label>%s <input name="combo_min" type="number" min="0" max="240" step="5" style="width:70px" value="%d"> min</label><p class="description">%s</p></td></tr>',
+			esc_html__( 'Koos teise teenusega', 'sasipea-broneering' ),
+			esc_html__( 'hind soodsam', 'sasipea-broneering' ),
+			(int) $s['combo_pct'],
+			esc_html__( 'aeg lühem', 'sasipea-broneering' ),
+			(int) $s['combo_min'],
+			esc_html__( 'Kui klient broneerib selle teenuse samasse aega koos mõne teise teenusega, on see teenus nii palju soodsam ja lühem. Jäta 0, kui soodustust ei ole.', 'sasipea-broneering' )
+		);
 		printf( '<tr><th>%s</th><td><label><input type="checkbox" name="material_extra" value="1"%s> %s</label></td></tr>', esc_html__( 'Materjal', 'sasipea-broneering' ), checked( $s['material_extra'], true, false ), esc_html__( 'Lisandub materjal', 'sasipea-broneering' ) );
 		printf( '<tr><th><label for="sb-note">%s</label></th><td><input id="sb-note" name="note" class="large-text" value="%s"></td></tr>', esc_html__( 'Märkus kliendile', 'sasipea-broneering' ), esc_attr( $s['note'] ) );
 		printf( '<tr><th><label for="sb-sort">%s</label></th><td><input id="sb-sort" name="sort_order" type="number" value="%d"></td></tr>', esc_html__( 'Järjekord', 'sasipea-broneering' ), (int) $s['sort_order'] );
@@ -268,6 +278,8 @@ final class Admin {
 			'name'           => self::post( 'name' ),
 			'duration_min'   => max( 5, (int) self::post( 'duration' ) ),
 			'price_cents'    => (int) round( (float) str_replace( ',', '.', self::post( 'price' ) ) * 100 ),
+			'combo_discount_pct' => max( 0, min( 100, (int) self::post( 'combo_pct' ) ) ),
+			'combo_minus_min'    => max( 0, min( 240, (int) self::post( 'combo_min' ) ) ),
 			'material_extra' => self::post( 'material_extra' ) ? 1 : 0,
 			'note'           => self::post( 'note' ),
 			'sort_order'     => (int) self::post( 'sort_order' ),

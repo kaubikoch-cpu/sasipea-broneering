@@ -1,6 +1,6 @@
 # Sasipea Broneering
 
-Sasipea Akadeemia online-broneerimine ja päevaplaan WordPressi pluginana. Versioon 0.22.0 (1. etapp + kuu töögraafik, tasemed, tasude arvestus, veebipoe ladu, käibemaksu aruanne, oma töölaud /salong/ sidumine modellide andmebaasiga ja kassa).
+Sasipea Akadeemia online-broneerimine ja päevaplaan WordPressi pluginana. Versioon 0.25.0 (1. etapp + kuu töögraafik, tasemed, tasude arvestus, veebipoe ladu, käibemaksu aruanne, oma töölaud /salong/ sidumine modellide andmebaasiga ja kassa).
 
 **NB! Paigalda esmalt staging-keskkonda, mitte päris lehele.**
 
@@ -271,3 +271,21 @@ Päise ja jaluse link "Sisselogimine" avab igal lehel pop-up akna, kus saab vali
 - **Palgalehed**: viimase 12 kuu kokkuvõte (tasu teenustelt, materjalilt, toodetelt; brutosumma, makse ei arvutata). Juuksuriõpilane näeb oma tasu ainult siis, kui seade "näeb oma tasu" on sees.
 - Teised pluginad lisavad palgalehele rea filtriga `sasipea_pay_extra( array $read, int $user_id, string $kuu )` (rida: `label`, `cents`, `note`). Sasipea Lisatööd 0.3.3 lisab sinna kuu kinnitatud lisatasu. Kumbki plugin töötab ka üksi.
 - Õigused: igaüks avab ainult enda kaardi, omanik kõiki. Isikukood ja pangakonto on tabelis `sb_profiles` ja neid loeb ainult klass `Profile`; REST-i, e-kirjadesse ega avalikule vormile need ei jõua. Andmebaasi versioon 16 (uus tabel, olemasolevaid ei muudeta).
+
+## 0.24.0: soodustus, kui teenus broneeritakse koos teise teenusega
+
+- Teenuse juures (Teenused, Muuda) on uus rida **Koos teise teenusega**: mitu protsenti on hind soodsam ja mitu minutit aeg lühem, kui klient broneerib selle teenuse samasse aega koos mõne teise teenusega. 0 tähendab, et soodustust ei ole.
+- Uuendamisel saavad teenused, mille teenuse liigi nimes on "hooldus", automaatselt −30 % ja −15 min.
+- Kui kõigil valitud teenustel on see seade (näiteks kaks hooldust), jääb kõige kallim täishinnaga ja teised on soodsamad.
+- Juuksuriõpilase taseme soodustus ja lisaaeg arvestatakse pärast seda, iga teenuse kohta eraldi.
+- Klient näeb broneerimisvormis teenuse juures märget "Koos teise teenusega −30 %", valitud teenuste kastis soodsamat hinda koos läbikriipsutatud tavahinnaga ja rida "Koos broneerides säästad ...". Sama hind on kinnituskirjas, päevaplaanis ja kassas.
+- Andmebaasi versioon 17 (teenuste tabelis väljad `combo_discount_pct` ja `combo_minus_min`).
+
+## 0.25.0: salongi arvuti ühiskonto
+
+- Uus roll **Salongi arvuti** (`sb_salong`) klientide teenindamiseks, et keegi ei peaks salongi arvutis isikliku kontoga sees olema. Näeb: Avaleht, Päevaplaan (broneeringute lisamine ja muutmine), Kassa, Kliendid, Värviladu ja Töögraafik (ainult vaatamiseks). Ei näe: tasud ja palgalehed, käibemaks, tooted, töötajate kaardid, juuksuriõpilaste ja teenuste seadistus, kasutajad, seaded, modellid ja avaldused, Minu profiil, Minu konto. WordPressi adminni ei pääse.
+- **Sisselogimine ilma paroolita**: omanik määrab lehel Kasutajad (jaotis "Salongi arvuti") PIN-koodi (4 kuni 6 numbrit) ja vajutab salongi arvutis "Tee sellest arvutist salongi arvuti". Edaspidi on selles arvutis sisselogimise lehel ja pop-up aknas valik "Salongi arvuti" koos PIN-i väljaga. Teistes seadmetes seda valikut ei ole ja selle kontoga sisse ei saa (ka mitte WordPressi sisselogimislehelt ega parooli lähtestamisega).
+- **Paus**: kui arvutis pole valitud aja jooksul (30 min kuni 8 h, vaikimisi 2 h) midagi tehtud, logitakse ühiskonto välja ja PIN-i küsitakse uuesti. Viis valet PIN-i lukustab selle arvuti kümneks minutiks.
+- Omanik saab arvuti igal ajal eemaldada (seanss lõpeb järgmise klõpsuga) ja PIN-i vahetada (kõik ühiskonto seansid lõpevad). Lubada saab kuni viis arvutit.
+- **Kes teenindas** ei sõltu sisse logitud kontost: tasu läheb broneeringu juuksuriõpilasele ja toote müügil küsib kassa müüjat nagu varem. Makstud arve taasavamine ja kustutamine jääb omanikule.
+- Ühiskontole ei saadeta ühtegi e-kirja ja andmebaasi versioon ei muutu. Kood: `includes/Kiosk.php`, testid `tests/KioskTest.php`.

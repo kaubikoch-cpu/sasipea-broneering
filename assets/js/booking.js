@@ -207,15 +207,42 @@
 		var v = cents % 100 ? (cents / 100).toFixed(2).replace('.', ',') : String(cents / 100);
 		return v.replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' €';
 	}
+	// Koos broneerimise soodustus: teenus, millel on seade "koos teise teenusega", on teise teenuse kõrval
+	// soodsam ja lühem. Kui kõigil valitud teenustel on see seade, jääb kõige kallim täishinnaga.
+	// Sama reegel on serveris (Pricing::combo_parts), server arvutab lõpliku hinna.
+	function comboParts(list) {
+		var addon = [];
+		list.forEach(function (s, i) { if ((s.combo_pct || 0) > 0 || (s.combo_min || 0) > 0) addon.push(i); });
+		if (list.length > 1 && addon.length === list.length) {
+			var keep = 0;
+			list.forEach(function (s, i) { if (s.price_cents > list[keep].price_cents) keep = i; });
+			addon = addon.filter(function (i) { return i !== keep; });
+		}
+		return list.map(function (s, i) {
+			var d = s.duration, p = s.price_cents;
+			if (list.length > 1 && addon.indexOf(i) !== -1) {
+				p = Math.round(s.price_cents * (100 - Math.min(100, s.combo_pct || 0)) / 100);
+				d = Math.max(Math.min(5, s.duration), s.duration - (s.combo_min || 0));
+			}
+			return { duration: d, price_cents: p, saved_cents: s.price_cents - p, saved_min: s.duration - d };
+		});
+	}
+	function comboHint(s) {
+		var bits = [];
+		if (s.combo_pct) bits.push('−' + s.combo_pct + ' %');
+		if (s.combo_min) bits.push('−' + s.combo_min + ' min');
+		return bits.length ? 'Koos teise teenusega ' + bits.join(' ja ') : '';
+	}
 	// Mitu teenust üheks: kestused ja hinnad liidetakse, server arvutab sama id-de järgi ("3,7").
 	function combine(list) {
 		if (list.length === 1) return list[0];
-		var dur = 0, price = 0, material = false;
-		list.forEach(function (s) { dur += s.duration; price += s.price_cents; material = material || s.material_extra; });
+		var dur = 0, price = 0, saved = 0, material = false;
+		comboParts(list).forEach(function (p) { dur += p.duration; price += p.price_cents; saved += p.saved_cents; });
+		list.forEach(function (s) { material = material || s.material_extra; });
 		return {
 			id: list.map(function (s) { return s.id; }).join(','),
 			name: list.map(function (s) { return s.name; }).join(' + '),
-			duration: dur, price_cents: price, material_extra: material,
+			duration: dur, price_cents: price, saved_cents: saved, material_extra: material,
 			duration_label: durationLabel(dur), price_label: moneyLabel(price)
 		};
 	}
@@ -271,11 +298,16 @@
 			}
 			chosen.classList.remove('is-empty');
 			var c = combine(state.picked);
+			var parts = comboParts(state.picked);
 			chosen.appendChild(h('h3', null, n === 1 ? 'Valitud teenus' : 'Valitud teenused'));
-			chosen.appendChild(h('ul', { class: 'sb-chosen-list' }, state.picked.map(function (s) {
+			chosen.appendChild(h('ul', { class: 'sb-chosen-list' }, state.picked.map(function (s, i) {
+				var p = parts[i];
+				var cut = p.saved_cents > 0 || p.saved_min > 0;
 				return h('li', null,
 					h('span', { class: 'sb-chosen-name' }, s.name),
-					h('span', { class: 'sb-chosen-meta' }, s.duration_label + ' · ' + s.price_label),
+					h('span', { class: 'sb-chosen-meta' + (cut ? ' is-combo' : '') },
+						cut ? durationLabel(p.duration) + ' · ' + moneyLabel(p.price_cents) : s.duration_label + ' · ' + s.price_label,
+						cut ? h('span', { class: 'sb-chosen-was' }, ' ', h('span', { class: 'sb-visually-hidden' }, 'tavahind '), h('s', null, s.price_label)) : null),
 					h('button', { type: 'button', class: 'sb-chosen-x', 'aria-label': 'Eemalda ' + s.name, onclick: function () { toggle(s); } }, '×'));
 			})));
 			if (n > 1) {
@@ -283,6 +315,7 @@
 					h('span', null, 'Kokku'),
 					h('strong', null, c.duration_label + ' · ' + c.price_label + (c.material_extra ? ' + materjal' : ''))));
 			}
+			if (c.saved_cents > 0) chosen.appendChild(h('p', { class: 'sb-chosen-saved' }, 'Koos broneerides säästad ' + moneyLabel(c.saved_cents) + '.'));
 			if (n >= MAX_PICK) chosen.appendChild(h('p', { class: 'sb-muted sb-chosen-max' }, 'Korraga saab valida kuni ' + MAX_PICK + ' teenust.'));
 			chosen.appendChild(h('button', { type: 'button', class: 'sb-btn sb-btn-primary', onclick: function () { state.service = combine(state.picked); stepStaff(); } }, 'Edasi'));
 		}
@@ -316,6 +349,7 @@
 				h('span', { class: 'sb-option-text' },
 					h('span', { class: 'sb-option-title' }, s.name),
 					h('span', { class: 'sb-option-meta' }, s.duration_label + (s.material_extra ? ' · lisandub materjal' : '')),
+					comboHint(s) ? h('span', { class: 'sb-option-note sb-option-combo' }, comboHint(s)) : null,
 					s.note ? h('span', { class: 'sb-option-note' }, s.note) : null),
 				h('span', { class: 'sb-price' }, s.price_label));
 				svcBtns.push({ s: s, el: b });
