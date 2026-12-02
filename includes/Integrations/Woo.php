@@ -133,7 +133,9 @@ final class Woo {
 		$entry = static function ( array $p, ?array $parent = null ) use ( &$items ): void {
 			$it      = self::item( $p, $parent );
 			[ , $pid, $vid ] = explode( ':', $it['key'] );
-			$items[] = array( 'p' => (int) $pid, 'v' => (int) $vid, 'n' => $it['name'], 's' => $it['sku'], 'g' => $it['gtin'] );
+			// Kategooriad (variatsioonil vanema omad): värvilao kaubamärgi otsing leiab toote ka kategooria nime järgi.
+			$cats    = implode( ', ', array_filter( array_map( static fn( $c ) => wp_strip_all_tags( (string) ( $c['name'] ?? '' ) ), (array) ( ( $parent ?? $p )['categories'] ?? array() ) ) ) );
+			$items[] = array( 'p' => (int) $pid, 'v' => (int) $vid, 'n' => $it['name'], 's' => $it['sku'], 'g' => $it['gtin'], 'c' => $cats );
 		};
 		if ( function_exists( 'set_time_limit' ) ) {
 			@set_time_limit( 300 ); // phpcs:ignore WordPress.PHP.NoSilencedErrors -- suur pood võtab aega.
@@ -141,6 +143,7 @@ final class Woo {
 		// Lehti loetakse seni, kuni pood annab tühja lehe või ütleb, et lehed on otsas. Lehe suurusele
 		// ei saa loota: mõni pood või lisaplugin annab vähem ridu, kui küsiti.
 		$total = 0;
+		$pages = 0;
 		$seen  = array();
 		for ( $page = 1; $page <= 200; $page++ ) {
 			$meta = null;
@@ -148,7 +151,12 @@ final class Woo {
 			if ( is_wp_error( $rows ) ) {
 				return $rows;
 			}
+			$pages = max( $pages, (int) ( $meta['pages'] ?? 0 ) );
 			if ( ! $rows ) {
+				// Tühi leht keset nimekirja (pood peidab osa tooteid pärast lehtedeks jagamist): loe edasi, kuni lehti on.
+				if ( $page < $pages ) {
+					continue;
+				}
 				break;
 			}
 			$first = (int) ( $rows[0]['id'] ?? 0 );

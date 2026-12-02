@@ -124,5 +124,7 @@ final class ColorsTest extends TestCase {
 		$this->assertSame( array( 1, 3 ), array_column( Colors::filter_index( $items, 'fuente' ), 'p' ) );
 		$this->assertSame( array( 1 ), array_column( Colors::filter_index( $items, 'Fuente colour' ), 'p' ) );
 		$this->assertSame( array(), Colors::filter_index( $items, '  ' ) );
+		// Kaubamärk võib olla ainult kategoorias.
+		$this->assertSame( array( 9 ), array_column( Colors::filter_index( array( array( 'p' => 9, 'v' => 0, 'n' => 'Cream Color 3.6 100 ml', 's' => '7536', 'g' => '', 'c' => 'Fuente PRO' ), array( 'p' => 8, 'v' => 0, 'n' => 'Kamm', 's' => '', 'g' => '' ) ), 'fuente' ), 'p' ) );
 	}
 }

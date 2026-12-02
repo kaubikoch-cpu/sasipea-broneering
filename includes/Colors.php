@@ -160,7 +160,8 @@ final class Colors {
 			array_filter(
 				$items,
 				static function ( $it ) use ( $words ) {
-					$name = mb_strtolower( (string) $it['n'] );
+					// Sõna võib olla toote nimes või kategooria nimes (nt värvid kategoorias "Fuente PRO").
+					$name = mb_strtolower( (string) $it['n'] . ' ' . (string) ( $it['c'] ?? '' ) );
 					foreach ( $words as $w ) {
 						if ( false === mb_strpos( $name, $w ) ) {
 							return false;
@@ -603,7 +604,7 @@ final class Colors {
 			$idx = Integrations\Woo::index();
 			echo '<div class="sb-c-card"><h3>' . esc_html__( 'Kõik korraga poe tootenimekirjast', 'sasipea-broneering' ) . '</h3>';
 			self::form_open( 'import' );
-			echo '<label for="sb-c-imp">' . esc_html__( 'Toote nimes peab olema', 'sasipea-broneering' ) . '</label><input type="text" id="sb-c-imp" name="q" value="Fuente" required>';
+			echo '<label for="sb-c-imp">' . esc_html__( 'Toote nimes või kategoorias peab olema', 'sasipea-broneering' ) . '</label><input type="text" id="sb-c-imp" name="q" value="Fuente" required>';
 			echo '<p class="description">' . esc_html( sprintf( /* translators: %d: products in the local copy */ __( 'Lisab kõik poe tooted, mille nimes on need sõnad (koopias on %d toodet). Olemasolevaid ei dubleerita, laoseisu ei muudeta. Kood ja tuubi suurus võetakse nimest ja neid saab hiljem parandada.', 'sasipea-broneering' ), count( $idx['items'] ) ) ) . '</p>';
 			echo '<button class="button" type="submit">' . esc_html__( 'Lisa leitud värvid', 'sasipea-broneering' ) . '</button></form></div>';
 		}
@@ -634,7 +635,7 @@ final class Colors {
 		if ( Integrations\Woo::enabled() ) {
 			$set = Settings::get();
 			echo '<label class="sb-c-check"><input type="checkbox" name="auto_shop" value="1"' . checked( ! empty( $set['color_auto_shop'] ), true, false ) . '> ' . esc_html__( 'Kui värvilaos jääb grammidest puudu, võta poe laost ise uus pakend', 'sasipea-broneering' ) . '</label>';
-			echo '<label for="sb-c-brand">' . esc_html__( 'Otsingus näita ka poe tooteid, mille nimes on', 'sasipea-broneering' ) . '</label><input type="text" id="sb-c-brand" name="brand" value="' . esc_attr( (string) $set['color_brand'] ) . '">';
+			echo '<label for="sb-c-brand">' . esc_html__( 'Otsingus näita ka poe tooteid, mille nimes või kategoorias on', 'sasipea-broneering' ) . '</label><input type="text" id="sb-c-brand" name="brand" value="' . esc_attr( (string) $set['color_brand'] ) . '">';
 			echo '<p class="description">' . esc_html__( 'Pakend läheb poe laost maha 0 € tellimusega "Akadeemia sisekasutus", kasutamata jääk jääb värvilattu.', 'sasipea-broneering' ) . '</p>';
 		} else {
 			echo '<input type="hidden" name="auto_shop" value="1"><input type="hidden" name="brand" value="' . esc_attr( (string) Settings::get()['color_brand'] ) . '">';
