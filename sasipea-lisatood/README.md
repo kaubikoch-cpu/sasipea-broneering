@@ -1,0 +1,43 @@
+# Sasipea Lisatööd
+
+Töötajate muude tööde (e-pood, sotsiaalmeedia, ladu, koolitused jms) ja lisatasu arvestus. Eraldi WordPressi plugin: kasutab samu kasutajakontosid mis ülejäänud leht, aga ei sõltu broneerimispluginast ja töötab ka siis, kui see on välja lülitatud.
+
+- Rakenduse aadress: `<lehe aadress>/tood/`. Domeen tuleb WordPressi seadetest, koodis seda kirjas ei ole.
+- Admin on WordPressi administraator ja roll „Salongi omanik“. Töötaja on igaüks, kes on vaates „Töötajad“ kirjas ja kontoga seotud.
+- Makse ega netopalka ei arvutata. Tulemus on bruto lisatasu, mis sisestatakse käsitsi Saloninfrasse.
+
+## Paigaldamine
+
+1. WordPressi adminis: Pluginad → Lisa uus → Laadi plugin üles → `sasipea-lisatood-0.2.0.zip` → Aktiveeri.
+2. Ava `<lehe aadress>/tood/` ja logi sisse admini kontoga.
+3. Töötajad: kontrolli nimed ja e-postid, lisa tunnihinnad, vajuta „Loo konto ja saada kutse“.
+4. Seaded: Google'i kalender (vt allpool).
+
+Plugina eemaldamisel andmeid ei kustutata.
+
+## Google'i kalendri seadistus (üks kord)
+
+1. Ava <https://console.cloud.google.com/>, loo projekt (nt „Sasipea“).
+2. APIs & Services → Library → otsi „Google Calendar API“ → Enable.
+3. APIs & Services → Credentials → Create credentials → Service account. Pane nimi (nt „sasipea-kalender“), rolle pole vaja.
+4. Ava loodud teenuskonto → Keys → Add key → Create new key → JSON. Arvutisse laaditakse fail. See on salajane, ära saada seda e-postiga.
+5. Jäta meelde teenuskonto aadress kujul `…@….iam.gserviceaccount.com`.
+6. Google'i kalendris loo kalender „Sasipea töötajad“ (ja aastaplaani kalendrid „Sotsiaalmeedia“, „Sasipea tiim“, „Sasipea Akadeemia“, kui neid veel pole).
+7. Iga kalendri juures: Seaded ja jagamine → Jaga kindlate inimestega → lisa teenuskonto aadress õigusega „Sündmuste muutmine“.
+8. Samas vaates allpool „Kalendri integreerimine“ on „Kalendri ID“. Kopeeri see.
+9. Lisatööde vaates Seaded: kleebi kalendrite ID-d ja JSON-faili kogu sisu, salvesta ja vajuta „Kontrolli ühendust“.
+
+Töötajatele ja endale jaga kalendreid Google'is tavalisel viisil, et need oleksid telefonis näha.
+
+### Kuidas sünk käib
+
+- Töökanded lähevad ainult süsteemist kalendrisse. Kalendris tehtud muudatusi tagasi ei loeta.
+- Kanne salvestub alati enne. Kui kalendrisse kirjutamine ebaõnnestub, jääb see järjekorda, süsteem proovib uuesti (5 min, 10 min, 20 min … kuni 6 h vahega) ja admini avalehel on veateade nupuga „Proovi kohe uuesti“.
+- Aastaplaani kalendrite sündmused elavad Google'is. Vaade „Aastaplaan“ loeb neid sealt (kuni 5-minutilise viitega) ja kirjutab muudatused kohe tagasi.
+- Uuesti proovimine kasutab WordPressi taustatöid, mis käivituvad lehe külastustel. Kui leht on väga vaikne, lisa cPanelis cron, mis avab iga 5 minuti järel `<lehe aadress>/wp-cron.php`.
+
+## Arendajale
+
+- `php tests/run.php` käivitab arvutusreeglite testid.
+- Tabelid on eesliitega `sl_` (kanded, tööliigid, tunnihinnad, ajalugu, lukud, töötajad).
+- Testimiseks saab Google'i aadressid asendada konstantidega `SL_GCAL_BASE` ja `SL_GCAL_TOKEN_URL`.
