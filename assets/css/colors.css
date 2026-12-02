@@ -28,3 +28,8 @@
 
 /* Kulurea grammid on muudetavad otse real. */
 .sb-p-colors .sb-p-use-g{width:4.5em;min-height:0;padding:2px 6px;text-align:right;display:inline-block}
+.sb-p-colors .sb-p-use-color strong{color:#0f1114;font-weight:700}
+.sb-p-colors .sb-p-use-color small,.sb-p-colors .sb-p-use-ox small{color:#8c8f94;font-size:12px}
+.sb-p-colors .sb-p-use-ox,.sb-p-colors .sb-p-use-ox strong{color:#8c8f94;font-weight:400}
+.sb-p-sales-list .sb-p-sale-color{font-weight:700;color:#0f1114}
+.sb-p-sales-list .sb-p-sale-ox{color:#8c8f94}

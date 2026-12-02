@@ -72,6 +72,61 @@ final class Colors {
 		return '';
 	}
 
+	/** Värviliin toote nimest: "Cream Color 11.0 100 ml" -> "Cream" (kood üksi ei ütle, kas Cream, Shine või Clean). */
+	public static function line_from_name( string $name, string $code ): string {
+		if ( '' === $code ) {
+			return '';
+		}
+		$pos = mb_stripos( $name, $code );
+		$pre = false === $pos ? '' : mb_substr( $name, 0, $pos );
+		$pre = (string) preg_replace( '/\b(fuente|colou?r|pro)\b/iu', ' ', $pre );
+		return trim( (string) preg_replace( '/\s+/u', ' ', $pre ), " \t-–·:" );
+	}
+
+	/** Lühinimi arvele ja retsepti: värvil "Cream 11.0", vesinikul "vesinik 6%"; koodita toote puhul nimi. */
+	public static function short_label( string $code, string $name, bool $is_ox ): string {
+		if ( '' === $code ) {
+			return $name;
+		}
+		return $is_ox ? __( 'vesinik', 'sasipea-broneering' ) . ' ' . $code : trim( self::line_from_name( $name, $code ) . ' ' . $code );
+	}
+
+	/** Arve rea nimetus värvikulu kohta. */
+	private static function sale_label( array $mat, array $c ): string {
+		return mb_substr( trim( $mat['name'] . ' ' . self::short_label( (string) $c['code'], (string) $c['name'], ! empty( $c['is_ox'] ) ) ), 0, 190 );
+	}
+
+	/**
+	 * Arve read, mis on värvi või vesiniku kulu: nimetusse liin ja kood, juurde 'tone' (color|ox) kujunduse jaoks.
+	 * Arvutatakse kuvamisel, nii saavad õige nime ka varem lisatud read.
+	 *
+	 * @param list<array> $sales Repo::sale_out() read
+	 */
+	public static function decorate_sales( array $sales ): array {
+		global $wpdb;
+		$ids = array_filter( array_map( static fn( $s ) => (int) $s['id'], $sales ) );
+		if ( ! $ids ) {
+			return $sales;
+		}
+		$rows = $wpdb->get_results( 'SELECT m.sale_id, c.code, c.name, c.is_ox, c.bill FROM ' . self::t( 'color_moves' ) . ' m JOIN ' . self::t( 'colors' ) . ' c ON c.id = m.color_id WHERE m.sale_id IN (' . implode( ',', $ids ) . ')', ARRAY_A );
+		$by   = array();
+		foreach ( $rows ?: array() as $r ) {
+			$by[ (int) $r['sale_id'] ] = $r;
+		}
+		foreach ( $sales as $i => $s ) {
+			$r = $by[ (int) $s['id'] ] ?? null;
+			if ( ! $r ) {
+				continue;
+			}
+			$mat                 = self::bill_material( isset( $r['bill'] ) ? (string) $r['bill'] : null );
+			$sales[ $i ]['tone'] = ! empty( $r['is_ox'] ) ? 'ox' : 'color';
+			if ( $mat ) {
+				$sales[ $i ]['label'] = self::sale_label( $mat, $r );
+			}
+		}
+		return $sales;
+	}
+
 	public const RATIOS = array( '0' => 0.0, '1' => 1.0, '1.5' => 1.5, '2' => 2.0, '3' => 3.0 );
 
 	/** Segusuhe kirjapildis: 1.5 -> "1:1,5"; 0 -> "ilma vesinikuta". */
@@ -139,7 +194,7 @@ final class Colors {
 		return implode(
 			' + ',
 			array_map(
-				static fn( $i ) => trim( ( '' !== (string) $i['code'] ? $i['code'] : (string) ( $i['name'] ?? '' ) ) . ' ' . self::g( (float) $i['grams'] ) ),
+				static fn( $i ) => trim( ( $i['short'] ?? ( '' !== (string) $i['code'] ? $i['code'] : (string) ( $i['name'] ?? '' ) ) ) . ' ' . self::g( (float) $i['grams'] ) ),
 				$items
 			)
 		);
@@ -368,7 +423,7 @@ final class Colors {
 			$sale = Repo::add_sale( (int) $booking['staff_id'], (int) $booking['id'], 'material:' . $mat['id'], $grams, Repo::ts( $booking['start_utc'] ) );
 			if ( ! is_wp_error( $sale ) ) {
 				$sale_id = (int) $sale;
-				$wpdb->update( self::t( 'sales' ), array( 'label' => mb_substr( trim( $mat['name'] . ' ' . ( '' !== $c['code'] ? $c['code'] : $c['name'] ) ), 0, 190 ) ), array( 'id' => $sale_id ) );
+				$wpdb->update( self::t( 'sales' ), array( 'label' => self::sale_label( $mat, $c ) ), array( 'id' => $sale_id ) );
 			}
 		}
 		return self::move(
@@ -440,7 +495,7 @@ final class Colors {
 			$wpdb->delete( self::t( 'sales' ), array( 'id' => $sale_id ) );
 			$sale_id = $new ? (int) $new : null;
 			if ( $sale_id ) {
-				$wpdb->update( self::t( 'sales' ), array( 'label' => mb_substr( trim( $mat['name'] . ' ' . ( '' !== $c['code'] ? $c['code'] : $c['name'] ) ), 0, 190 ) ), array( 'id' => $sale_id ) );
+				$wpdb->update( self::t( 'sales' ), array( 'label' => self::sale_label( $mat, $c ) ), array( 'id' => $sale_id ) );
 			}
 		}
 		if ( $grams > $old ) {
@@ -457,13 +512,15 @@ final class Colors {
 			'code'  => (string) $r['code'],
 			'name'  => (string) $r['name'],
 			'grams' => $g,
+			'is_ox' => ! empty( $r['is_ox'] ),
+			'short' => self::short_label( (string) $r['code'], (string) $r['name'], ! empty( $r['is_ox'] ) ),
 			'label' => trim( $r['code'] . ' ' . $r['name'] ) . ' · ' . self::g( $g ),
 		);
 	}
 
 	public static function uses_for_booking( int $booking_id ): array {
 		global $wpdb;
-		$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT m.*, c.code, c.name FROM ' . self::t( 'color_moves' ) . ' m JOIN ' . self::t( 'colors' ) . " c ON c.id = m.color_id WHERE m.booking_id = %d AND m.kind = 'use' ORDER BY m.id", $booking_id ), ARRAY_A );
+		$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT m.*, c.code, c.name, c.is_ox FROM ' . self::t( 'color_moves' ) . ' m JOIN ' . self::t( 'colors' ) . " c ON c.id = m.color_id WHERE m.booking_id = %d AND m.kind = 'use' ORDER BY m.id", $booking_id ), ARRAY_A );
 		return array_map( array( self::class, 'use_out' ), $rows ?: array() );
 	}
 
@@ -476,7 +533,7 @@ final class Colors {
 		global $wpdb;
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
-				'SELECT m.id, m.grams, m.booking_id, c.code, c.name, b.start_utc, COALESCE(b.service_label, s.name) AS service_name, st.name AS staff_name
+				'SELECT m.id, m.grams, m.booking_id, c.code, c.name, c.is_ox, b.start_utc, COALESCE(b.service_label, s.name) AS service_name, st.name AS staff_name
 				 FROM ' . self::t( 'color_moves' ) . ' m
 				 JOIN ' . self::t( 'colors' ) . ' c ON c.id = m.color_id
 				 JOIN ' . self::t( 'bookings' ) . ' b ON b.id = m.booking_id

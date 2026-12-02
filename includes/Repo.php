@@ -679,7 +679,7 @@ final class Repo {
 
 	public static function sales_for_booking( int $booking_id ): array {
 		global $wpdb;
-		return array_map( array( self::class, 'sale_out' ), $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . self::t( 'sales' ) . ' WHERE booking_id = %d ORDER BY id', $booking_id ), ARRAY_A ) );
+		return Colors::decorate_sales( array_map( array( self::class, 'sale_out' ), $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . self::t( 'sales' ) . ' WHERE booking_id = %d ORDER BY id', $booking_id ), ARRAY_A ) ) );
 	}
 
 	/**

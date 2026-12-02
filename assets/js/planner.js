@@ -670,7 +670,7 @@
 			var sum = 0;
 			sales.forEach(function (s) {
 				sum += s.total_cents;
-				list.appendChild(h('li', null, s.label + ' · ' + s.qty_label + ' · ' + s.total_label + ' ',
+				list.appendChild(h('li', { class: s.tone ? 'sb-p-sale-' + s.tone : null }, s.label + ' · ' + s.qty_label + ' · ' + s.total_label + ' ',
 					h('button', { type: 'button', class: 'sb-link', 'aria-label': 'Eemalda ' + s.label, onclick: function () {
 						api('admin/sales/' + s.id, 'DELETE').then(function () { draw(sales.filter(function (x) { return x.id !== s.id; })); }).catch(function (e) { err.textContent = e.message; });
 					} }, 'eemalda')));

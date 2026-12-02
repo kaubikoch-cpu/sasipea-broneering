@@ -204,7 +204,7 @@ final class Kassa {
 		if ( $ticket['booking_id'] && 'open' === $ticket['status'] ) {
 			$wpdb->query( $wpdb->prepare( 'UPDATE ' . self::t( 'sales' ) . ' SET payment_id = %d WHERE booking_id = %d AND payment_id IS NULL', $ticket['id'], $ticket['booking_id'] ) );
 		}
-		return array_map( array( Repo::class, 'sale_out' ), $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . self::t( 'sales' ) . ' WHERE payment_id = %d ORDER BY id', $ticket['id'] ), ARRAY_A ) );
+		return Colors::decorate_sales( array_map( array( Repo::class, 'sale_out' ), $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . self::t( 'sales' ) . ' WHERE payment_id = %d ORDER BY id', $ticket['id'] ), ARRAY_A ) ) );
 	}
 
 	private static function day_param(): string {
@@ -265,6 +265,9 @@ final class Kassa {
 			.sb-kassa .sb-k-hits em{display:block;margin-top:4px;color:#50575e;font-style:normal}
 			.sb-kassa .sb-k-picked{border-color:#0f5c30!important;background:#e3f4ea!important}
 			.sb-kassa .sb-k-row{display:flex;align-items:center;gap:8px;margin:6px 0}
+			.sb-kassa tr.sb-k-color .sb-k-name{font-weight:700;color:#0f1114}
+			.sb-kassa tr.sb-k-ox td{color:#8c8f94}
+			.sb-kassa tr.sb-k-ox .sb-k-name{font-weight:400}
 			.sb-kassa .sb-k-row label{flex:1 1 auto;font-weight:600}
 			.sb-kassa .sb-k-row input{width:110px;text-align:right}
 			.sb-kassa .sb-k-left,.sb-kassa .sb-k-back{display:flex;justify-content:space-between;align-items:baseline;margin:10px 0;padding:10px 12px;border-radius:8px;background:#fcf3e6;color:#6b4300;font-weight:600}
@@ -414,7 +417,8 @@ final class Kassa {
 			echo '<tr><td><strong>' . esc_html( (string) $t['service_label'] ) . '</strong><br><span class="description">' . esc_html__( 'teenus', 'sasipea-broneering' ) . '</span></td><td class="num">1</td><td class="num">' . esc_html( Settings::money( (int) $t['service_cents'] ) ) . '</td>' . ( $open ? '<td></td>' : '' ) . '</tr>';
 		}
 		foreach ( $sales as $s ) {
-			echo '<tr><td>' . esc_html( $s['label'] ) . '<br><span class="description">' . esc_html( 'material' === $s['kind'] ? __( 'materjal', 'sasipea-broneering' ) : ( $s['woo_order_id'] ? __( 'toode poe laost', 'sasipea-broneering' ) : __( 'toode', 'sasipea-broneering' ) ) ) . '</span></td><td class="num">' . esc_html( $s['qty_label'] ) . '</td><td class="num">' . esc_html( $s['total_label'] ) . '</td>';
+			$tone = $s['tone'] ?? '';
+			echo '<tr' . ( $tone ? ' class="sb-k-' . esc_attr( $tone ) . '"' : '' ) . '><td><span class="sb-k-name">' . esc_html( $s['label'] ) . '</span><br><span class="description">' . esc_html( 'ox' === $tone ? __( 'vesinik', 'sasipea-broneering' ) : ( 'color' === $tone ? __( 'värv', 'sasipea-broneering' ) : '' ) ) . esc_html( $tone ? '' : ( 'material' === $s['kind'] ? __( 'materjal', 'sasipea-broneering' ) : ( $s['woo_order_id'] ? __( 'toode poe laost', 'sasipea-broneering' ) : __( 'toode', 'sasipea-broneering' ) ) ) ) . '</span></td><td class="num">' . esc_html( $s['qty_label'] ) . '</td><td class="num">' . esc_html( $s['total_label'] ) . '</td>';
 			if ( $open ) {
 				echo '<td class="num">';
 				self::form_open( 'remove', 'sb-inline' );
