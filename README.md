@@ -1,6 +1,6 @@
 # Sasipea Broneering
 
-Sasipea Akadeemia online-broneerimine ja päevaplaan WordPressi pluginana. Versioon 0.33.0 (1. etapp + kuu töögraafik, tasemed, tasude arvestus, veebipoe ladu, käibemaksu aruanne, oma töölaud /salong/ sidumine modellide andmebaasiga ja kassa).
+Sasipea Akadeemia online-broneerimine ja päevaplaan WordPressi pluginana. Versioon 0.34.0 (1. etapp + kuu töögraafik, tasemed, tasude arvestus, veebipoe ladu, käibemaksu aruanne, oma töölaud /salong/ sidumine modellide andmebaasiga ja kassa).
 
 **NB! Paigalda esmalt staging-keskkonda, mitte päris lehele.**
 
@@ -356,3 +356,7 @@ Arvel, broneeringu värvikastis ja kliendikaardi retseptis on värvikoodi ees li
 ## 0.33.0: avalehe sisselogimise plokk päisesse
 
 Avalehelt on sisselogimise plokk (rollikaardid) eemaldatud; sama valik avaneb päise lingist "Sisselogimine". Sisseloginud kasutajale on lingi nimi "Töölaud" ja aknas on tema töölauad (Broneerimine, Muud tööd; filter `sasipea_apps`), lehe adminile ka "WordPressi töölaud", ning "Logi välja".
+
+## 0.34.0
+
+- Tasude lehel on juuksuriõpilase alusandmete jaotise pealkiri nüüd "Nimi: teenused ja müük ükshaaval" (enne "Nimi: read", mis nägi välja nagu ingliskeelne sõna).

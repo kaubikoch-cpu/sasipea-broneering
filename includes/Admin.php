@@ -1036,7 +1036,7 @@ final class Admin {
 			if ( ! $r['data']['services'] && ! $r['data']['sales'] ) {
 				continue;
 			}
-			echo '<details' . ( $manager ? '' : ' open' ) . '><summary>' . esc_html( $r['staff']['name'] ) . ': ' . esc_html__( 'read', 'sasipea-broneering' ) . '</summary><table class="widefat striped"><thead><tr><th>' . esc_html__( 'Kuupäev', 'sasipea-broneering' ) . '</th><th>' . esc_html__( 'Liik', 'sasipea-broneering' ) . '</th><th>' . esc_html__( 'Kirjeldus', 'sasipea-broneering' ) . '</th><th class="num">' . esc_html__( 'Kogus', 'sasipea-broneering' ) . '</th><th class="num">' . esc_html__( 'Summa', 'sasipea-broneering' ) . '</th><th class="num">' . esc_html__( 'Tasu', 'sasipea-broneering' ) . '</th><th></th></tr></thead><tbody>';
+			echo '<details' . ( $manager ? '' : ' open' ) . '><summary>' . esc_html( $r['staff']['name'] ) . ': ' . esc_html__( 'teenused ja müük ükshaaval', 'sasipea-broneering' ) . '</summary><table class="widefat striped"><thead><tr><th>' . esc_html__( 'Kuupäev', 'sasipea-broneering' ) . '</th><th>' . esc_html__( 'Liik', 'sasipea-broneering' ) . '</th><th>' . esc_html__( 'Kirjeldus', 'sasipea-broneering' ) . '</th><th class="num">' . esc_html__( 'Kogus', 'sasipea-broneering' ) . '</th><th class="num">' . esc_html__( 'Summa', 'sasipea-broneering' ) . '</th><th class="num">' . esc_html__( 'Tasu', 'sasipea-broneering' ) . '</th><th></th></tr></thead><tbody>';
 			foreach ( self::pay_lines( $r ) as $l ) {
 				echo '<tr><td>' . esc_html( $l['date'] ) . '</td><td>' . esc_html( $l['kind_label'] ) . '</td><td>' . esc_html( $l['label'] ) . '</td><td class="num">' . esc_html( $l['qty'] ) . '</td><td class="num">' . $m( $l['total'] ) . '</td><td class="num">' . $m( $l['pay'] ) . '</td><td>';
 				if ( $manager && $l['sale_id'] ) {
