@@ -278,6 +278,7 @@ final class Kassa {
 			.sb-kassa .sb-k-meta{color:#50575e;margin:0 0 12px}
 			.sb-kassa .sb-k-paid{display:inline-block;padding:2px 10px;border-radius:999px;background:#e3f4ea;color:#0f5c30;font-weight:600;font-size:13px}
 			.sb-kassa form.sb-inline{display:inline}
+			.sb-kassa .sb-k-svcs{margin:8px 0}
 			.sb-kassa .sb-k-svcs form{margin-right:14px;white-space:nowrap}
 			@media (max-width:900px){.sb-kassa .sb-k-grid{grid-template-columns:1fr}}
 			@media print{.sb-kassa .sb-noprint{display:none!important}.sb-kassa .sb-k-grid{display:block}.sb-kassa .sb-k-card{border:0;padding:0}}
@@ -585,14 +586,14 @@ JS;
 		$ids     = $service ? Repo::ids_of( $service ) : array( (int) $b['service_id'] );
 		echo '<h3>' . esc_html__( 'Lisa teenus', 'sasipea-broneering' ) . '</h3>';
 		if ( count( $ids ) > 1 ) {
-			echo '<p class="sb-k-svcs">';
+			echo '<div class="sb-k-svcs">';
 			foreach ( $ids as $sid ) {
 				$s = Repo::service( $sid );
 				self::form_open( 'service', 'sb-inline' );
 				echo '<input type="hidden" name="arve" value="' . (int) $t['id'] . '"><input type="hidden" name="remove" value="' . (int) $sid . '">';
 				echo '<span>' . esc_html( $s['name'] ?? '' ) . '</span> <button class="button button-small button-link-delete" type="submit" aria-label="' . esc_attr( sprintf( /* translators: %s: service name */ __( 'Eemalda teenus %s', 'sasipea-broneering' ), $s['name'] ?? '' ) ) . '">' . esc_html__( 'Eemalda', 'sasipea-broneering' ) . '</button></form> ';
 			}
-			echo '</p>';
+			echo '</div>';
 		}
 		if ( count( $ids ) >= Repo::MAX_COMBO ) {
 			echo '<p class="description">' . esc_html( sprintf( /* translators: %d: max services */ __( 'Ühel arvel saab olla kuni %d teenust.', 'sasipea-broneering' ), Repo::MAX_COMBO ) ) . '</p>';
