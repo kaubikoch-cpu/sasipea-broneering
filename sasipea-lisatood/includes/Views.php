@@ -41,13 +41,17 @@ final class Views {
 		return '<svg class="sl-ico" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . ( $paths[ $name ] ?? '' ) . '</svg>';
 	}
 
-	public static function login( string $error = '', bool $logged_in = false ): void {
+	public static function login( string $error = '', bool $logged_in = false, array $apps = array() ): void {
 		self::head( 'Logi sisse' );
 		echo '<body class="sl-login"><main class="sl-card sl-login-card"><p class="sl-brandline">' . self::h( get_bloginfo( 'name' ) ) . '</p><h1>Muud tööd</h1><p class="sl-muted">Logi sisse, et panna kirja tehtud tööd ja näha oma lisatasu.</p>';
 		if ( '' !== $error ) {
 			echo '<div class="sl-note sl-err" role="alert">' . self::h( $error ) . '</div>';
 		}
 		if ( $logged_in ) {
+			// Ligipääs on hoopis teises kohas (nt ainult salongi töölaud): näita teed sinna.
+			foreach ( $apps as $a ) {
+				echo '<p><a class="sl-btn sl-primary" href="' . esc_url( $a['url'] ) . '">' . self::h( $a['label'] ) . '</a></p>';
+			}
 			echo '<p><a class="sl-btn" href="' . esc_url( wp_logout_url( App::url() ) ) . '">Logi välja</a></p>';
 		} else {
 			echo '<form method="post" action="' . esc_url( App::base() ) . '">' . wp_nonce_field( 'sl_login', 'sl_nonce', false, false );
@@ -117,6 +121,15 @@ final class Views {
 		echo '<body><a class="sl-skip" href="#sl-main">Liigu sisu juurde</a>';
 		echo '<header class="sl-top"><button type="button" class="sl-burger" aria-controls="sl-nav" aria-expanded="false" aria-label="Menüü"><span></span><span></span><span></span></button><span class="sl-top-title">' . self::h( $title ) . '</span></header>';
 		echo '<nav id="sl-nav" class="sl-side" aria-label="Menüü"><a class="sl-brand" href="' . esc_url( App::url() ) . '">' . self::h( get_bloginfo( 'name' ) ) . '<small>Muud tööd ja lisatasu</small></a>';
+		// Vahetaja: nähtav ainult siis, kui inimesel on ligipääs rohkem kui ühte kohta (nt ka salongi töölaud).
+		$apps = App::apps();
+		if ( count( $apps ) > 1 ) {
+			echo '<div class="sl-apps" role="navigation" aria-label="Vaheta töökohta">';
+			foreach ( $apps as $ak => $a ) {
+				echo '<a href="' . esc_url( $a['url'] ) . '"' . ( 'lisatood' === $ak ? ' class="on" aria-current="true"' : '' ) . '>' . self::h( $a['label'] ) . '</a>';
+			}
+			echo '</div>';
+		}
 		foreach ( $groups as $gk => $g ) {
 			echo '<p class="sl-group is-' . esc_attr( $gk ) . '">' . self::icon( $g[1] ) . '<span>' . self::h( $g[0] ) . '</span></p><ul>'; // phpcs:ignore WordPress.Security.EscapeOutput -- staatiline SVG.
 			foreach ( $g[2] as $k ) {
@@ -126,13 +139,9 @@ final class Views {
 			echo '</ul>';
 		}
 		echo '<p class="sl-group is-konto">' . self::icon( 'user' ) . '<span>Konto</span></p><ul>'; // phpcs:ignore WordPress.Security.EscapeOutput
-		// Kui samal lehel on salongi töölaud ja kasutajal on sinna õigus, näita otseteed. Broneerimisplugina koodi ei kutsuta.
-		if ( current_user_can( 'sb_view_own' ) || current_user_can( 'sb_manage_bookings' ) || current_user_can( 'sb_manage_settings' ) ) {
-			$sb   = get_option( 'sb_settings' );
-			$slug = sanitize_title( is_array( $sb ) ? (string) ( $sb['dashboard_slug'] ?? '' ) : '' );
-			if ( in_array( 'sasipea-broneering/sasipea-broneering.php', (array) get_option( 'active_plugins', array() ), true ) ) {
-				echo '<li><a href="' . esc_url( home_url( '/' . ( '' !== $slug ? $slug : 'salong' ) . '/' ) ) . '">Salongi töölaud</a></li>';
-			}
+		// Tagasitee WordPressi ainult lehe adminile.
+		if ( current_user_can( 'manage_options' ) ) {
+			echo '<li><a href="' . esc_url( admin_url() ) . '">WordPressi töölaud</a></li>';
 		}
 		echo '<li><a href="' . esc_url( wp_logout_url( App::url() ) ) . '">Logi välja</a></li></ul>';
 		echo '<div class="sl-who"><span class="sl-avatar" aria-hidden="true">' . self::h( mb_strtoupper( mb_substr( (string) $user->display_name, 0, 1 ) ) ) . '</span><span><strong>' . self::h( $user->display_name ) . '</strong><small>' . ( $admin ? 'Admin' : 'Töötaja' ) . '</small></span></div>';

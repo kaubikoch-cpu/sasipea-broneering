@@ -1,6 +1,6 @@
 # Sasipea Broneering
 
-Sasipea Akadeemia online-broneerimine ja päevaplaan WordPressi pluginana. Versioon 0.19.0 (1. etapp + kuu töögraafik, tasemed, tasude arvestus, veebipoe ladu, käibemaksu aruanne, oma töölaud /salong/ sidumine modellide andmebaasiga ja kassa).
+Sasipea Akadeemia online-broneerimine ja päevaplaan WordPressi pluginana. Versioon 0.20.0 (1. etapp + kuu töögraafik, tasemed, tasude arvestus, veebipoe ladu, käibemaksu aruanne, oma töölaud /salong/ sidumine modellide andmebaasiga ja kassa).
 
 **NB! Paigalda esmalt staging-keskkonda, mitte päris lehele.**
 
@@ -213,3 +213,10 @@ Vormi saab avada ka lehe peal pop-up aknas:
 - Leht `/broneeri/` lühikoodiga `[sasipea_broneering]` töötab edasi; sinna viivad e-kirjade lingid ja nupp siis, kui JavaScript puudub.
 
 Nupp töötab lehel, kuhu plugin on paigaldatud.
+
+## Liikumine pluginate vahel ja tagasi WordPressi (alates 0.20.0)
+
+- Töölaua menüüs on lehe adminil (õigus `manage_options`) link **WordPressi töölaud**. Salongi rollidega kasutajad (omanik, juhendaja, juuksuriõpilane) seda ei näe ja WP adminni ei pääse.
+- Kui inimesel on ligipääs ka teise Sasipea pluginasse (nt Sasipea Lisatööd), tekib menüü ülaossa vahetaja **Broneerimine | Muud tööd**. Ühe ligipääsuga inimene vahetajat ei näe.
+- Sidumine on nõrk: plugin lisab end filtrisse `sasipea_apps` (`label`, `url`, `order`) ainult siis, kui praegusel kasutajal on töölauale õigus. Teise plugina koodi ei kutsuta, seega töötab kumbki ka üksi.
+- Filter `sasipea_staff_roles` ütleb, millised teiste pluginate rollid ei ava WP adminni (vaikimisi `sl_tootaja`). Nii jääb juhendaja, kes on ka lisatööde töötaja, ikka töölauale.

@@ -223,4 +223,34 @@ final class Calc {
 		}
 		return $out;
 	}
+
+	/* ---------- ühine vahetaja (puhtad funktsioonid, testitavad ilma WordPressita) ---------- */
+
+	/**
+	 * Puhasta ja järjesta filtrist `sasipea_apps` tulnud nimekiri; vigased read jäetakse välja.
+	 *
+	 * @param mixed $apps
+	 * @return array<string, array{label:string, url:string, order:int}>
+	 */
+	public static function clean_apps( $apps ): array {
+		$out = array();
+		foreach ( is_array( $apps ) ? $apps : array() as $key => $a ) {
+			if ( ! is_array( $a ) || ! is_string( $a['label'] ?? null ) || ! is_string( $a['url'] ?? null ) || '' === trim( $a['label'] ) || '' === trim( $a['url'] ) ) {
+				continue;
+			}
+			$out[ (string) $key ] = array(
+				'label' => $a['label'],
+				'url'   => $a['url'],
+				'order' => (int) ( $a['order'] ?? 50 ),
+			);
+		}
+		uasort( $out, static fn( array $x, array $y ): int => $x['order'] <=> $y['order'] );
+		return $out;
+	}
+
+	/** Kas kasutajal on ainult Sasipea tööliste rollid (siis WP admin-riba ei näidata). */
+	public static function roles_staff_only( array $roles, array $staff, string $own ): bool {
+		$staff[] = $own;
+		return (bool) $roles && ! array_diff( $roles, $staff );
+	}
 }

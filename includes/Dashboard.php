@@ -17,6 +17,75 @@ final class Dashboard {
 		add_filter( 'show_admin_bar', array( self::class, 'admin_bar' ) );
 		add_action( 'admin_init', array( self::class, 'keep_out_of_admin' ) );
 		add_filter( 'login_redirect', array( self::class, 'login_redirect' ), 10, 3 );
+		add_filter( 'sasipea_apps', array( self::class, 'register_app' ) );
+	}
+
+	/* ================= Ühine vahetaja teiste Sasipea pluginatega =================
+	 * Leping (nõrk sidumine, kumbki plugin töötab ka üksi):
+	 *  - filter `sasipea_apps`: iga plugin lisab enda rea [ võti => label, url, order ] ainult siis,
+	 *    kui praegusel kasutajal on sinna ligipääs. Teise plugina koodi otse ei kutsuta.
+	 *  - filter `sasipea_staff_roles`: teiste pluginate rollid, mille omanik töötab ainult oma vaadetes.
+	 */
+
+	public static function register_app( $apps ) {
+		$apps = is_array( $apps ) ? $apps : array();
+		if ( is_user_logged_in() && self::can_view() ) {
+			$apps['broneering'] = array(
+				'label' => __( 'Broneerimine', 'sasipea-broneering' ),
+				'url'   => self::home(),
+				'order' => 10,
+			);
+		}
+		return $apps;
+	}
+
+	/**
+	 * Puhasta ja järjesta filtrist tulnud rakenduste nimekiri (vigased read jäetakse välja).
+	 *
+	 * @param mixed $apps
+	 * @return array<string, array{label:string, url:string, order:int}>
+	 */
+	public static function clean_apps( $apps ): array {
+		$out = array();
+		foreach ( is_array( $apps ) ? $apps : array() as $key => $a ) {
+			if ( ! is_array( $a ) || ! is_string( $a['label'] ?? null ) || ! is_string( $a['url'] ?? null ) || '' === trim( $a['label'] ) || '' === trim( $a['url'] ) ) {
+				continue;
+			}
+			$out[ (string) $key ] = array(
+				'label' => $a['label'],
+				'url'   => $a['url'],
+				'order' => (int) ( $a['order'] ?? 50 ),
+			);
+		}
+		uasort( $out, static fn( array $x, array $y ): int => $x['order'] <=> $y['order'] );
+		return $out;
+	}
+
+	/** Rakendused, kuhu praegune kasutaja pääseb. Teise plugina viga ei tohi töölauda maha võtta. */
+	private static function apps(): array {
+		try {
+			return self::clean_apps( apply_filters( 'sasipea_apps', array() ) );
+		} catch ( \Throwable $e ) {
+			return self::clean_apps( self::register_app( array() ) );
+		}
+	}
+
+	/** Vahetaja: nähtav ainult siis, kui inimesel on ligipääs rohkem kui ühte kohta. */
+	private static function switcher( string $current = 'broneering' ): string {
+		$apps = self::apps();
+		if ( count( $apps ) < 2 ) {
+			return '';
+		}
+		$out = '<div class="sbd-apps" role="navigation" aria-label="' . esc_attr__( 'Vaheta töökohta', 'sasipea-broneering' ) . '">';
+		foreach ( $apps as $key => $a ) {
+			$out .= '<a href="' . esc_url( $a['url'] ) . '"' . ( $key === $current ? ' class="is-current" aria-current="true"' : '' ) . '>' . esc_html( $a['label'] ) . '</a>';
+		}
+		return $out . '</div>';
+	}
+
+	/** Kas roll(id) tähendavad, et inimene töötab ainult töölaual. Puhas funktsioon, et seda saaks testida. */
+	public static function roles_salon_only( array $roles, array $extra = array() ): bool {
+		return (bool) array_intersect( $roles, self::SALON_ROLES ) && ! array_diff( $roles, self::SALON_ROLES, $extra );
 	}
 
 	public static function slug(): string {
@@ -61,7 +130,9 @@ final class Dashboard {
 		if ( ! $user || ! $user->exists() || ! $user->roles ) {
 			return false;
 		}
-		return ! array_diff( $user->roles, self::SALON_ROLES );
+		// Teise Sasipea plugina roll (nt lisatööde töötaja) ei ava juhendajale WP adminni.
+		$extra = (array) apply_filters( 'sasipea_staff_roles', array( 'sl_tootaja' ) );
+		return self::roles_salon_only( (array) $user->roles, array_map( 'strval', $extra ) );
 	}
 
 	public static function admin_bar( $show ) {
@@ -186,7 +257,7 @@ final class Dashboard {
 			exit;
 		}
 		if ( ! self::can_view() ) {
-			self::render_login( __( 'Sellel kontol pole salongi töölauale ligipääsu. Palu omanikul või juhendajal sulle õigused anda.', 'sasipea-broneering' ), true );
+			self::render_login( __( 'Sellel kontol pole salongi töölauale ligipääsu. Palu omanikul või juhendajal sulle õigused anda.', 'sasipea-broneering' ), true, '', self::apps() );
 			exit;
 		}
 
@@ -631,7 +702,7 @@ final class Dashboard {
 		echo '</head>';
 	}
 
-	private static function render_login( string $error = '', bool $logged_in = false, string $ok = '' ): void {
+	private static function render_login( string $error = '', bool $logged_in = false, string $ok = '', array $apps = array() ): void {
 		$set = Settings::get();
 		self::head( __( 'Sisselogimine', 'sasipea-broneering' ) );
 		echo '<body class="sbd sbd-login"><main class="sbd-login-card"><p class="sbd-brand">' . esc_html( $set['from_name'] ) . '</p><h1>' . esc_html__( 'Salongi töölaud', 'sasipea-broneering' ) . '</h1>';
@@ -642,6 +713,13 @@ final class Dashboard {
 			echo '<div class="notice notice-success" role="status"><p>' . esc_html( $ok ) . '</p></div>';
 		}
 		if ( $logged_in ) {
+			// Ligipääs on hoopis teises kohas (nt ainult muude tööde arvestus): näita teed sinna.
+			foreach ( $apps as $a ) {
+				echo '<p><a class="button button-primary" href="' . esc_url( $a['url'] ) . '">' . esc_html( $a['label'] ) . '</a></p>';
+			}
+			if ( current_user_can( 'manage_options' ) ) {
+				echo '<p><a class="button" href="' . esc_url( admin_url() ) . '">' . esc_html__( 'WordPressi töölaud', 'sasipea-broneering' ) . '</a></p>';
+			}
 			echo '<p><a class="button button-primary" href="' . esc_url( wp_logout_url( self::url() ) ) . '">' . esc_html__( 'Logi välja', 'sasipea-broneering' ) . '</a></p>';
 		} else {
 			$login = isset( $_POST['log'] ) ? sanitize_text_field( wp_unslash( $_POST['log'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
@@ -674,6 +752,7 @@ final class Dashboard {
 		echo '<body class="sbd sbd-view-' . esc_attr( $current ) . '"><a class="sbd-skip" href="#sbd-main">' . esc_html__( 'Liigu sisu juurde', 'sasipea-broneering' ) . '</a>';
 		echo '<header class="sbd-top"><button type="button" class="sbd-burger" aria-controls="sbd-nav" aria-expanded="false" aria-label="' . esc_attr__( 'Menüü', 'sasipea-broneering' ) . '"><span></span><span></span><span></span></button><span class="sbd-top-title">' . esc_html( $views[ $current ]['label'] ?? '' ) . '</span></header>';
 		echo '<nav id="sbd-nav" class="sbd-side" aria-label="' . esc_attr__( 'Töölaua menüü', 'sasipea-broneering' ) . '"><a class="sbd-brand" href="' . esc_url( self::url() ) . '">' . esc_html( $set['from_name'] ) . '<small>' . esc_html__( 'Salongi töölaud', 'sasipea-broneering' ) . '</small></a>';
+		echo self::switcher(); // phpcs:ignore WordPress.Security.EscapeOutput -- switcher() escape'ib ise.
 		$open = null;
 		$active = $views[ $current ]['parent'] ?? $current; // alamvaade (nt üks modell) tõstab menüüs esile oma nimekirja
 		foreach ( $views as $key => $v ) {
@@ -689,6 +768,10 @@ final class Dashboard {
 				echo '<ul>';
 			}
 			echo '<li><a href="' . esc_url( self::url( $key ) ) . '"' . ( $key === $active ? ' class="is-current" aria-current="page"' : '' ) . '>' . esc_html( $v['label'] ) . '</a></li>';
+		}
+		// Tagasitee WordPressi ainult lehe adminile; salongi rollid WP adminni ei pääse.
+		if ( current_user_can( 'manage_options' ) ) {
+			echo '<li><a class="sbd-wp" href="' . esc_url( admin_url() ) . '">' . esc_html__( 'WordPressi töölaud', 'sasipea-broneering' ) . '</a></li>';
 		}
 		echo '<li><a href="' . esc_url( wp_logout_url( self::url() ) ) . '">' . esc_html__( 'Logi välja', 'sasipea-broneering' ) . '</a></li></ul>';
 		echo '<div class="sbd-who"><span class="sbd-avatar" aria-hidden="true">' . esc_html( mb_strtoupper( mb_substr( $user->display_name, 0, 1 ) ) ) . '</span><span><strong>' . esc_html( $user->display_name ) . '</strong><small>' . esc_html( self::role_label() ) . '</small></span></div>';
