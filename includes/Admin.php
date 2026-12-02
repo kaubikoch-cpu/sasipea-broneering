@@ -880,7 +880,7 @@ final class Admin {
 
 		echo '<div class="wrap sb-pay"><h1>' . esc_html( $manager ? __( 'Tasud', 'sasipea-broneering' ) : __( 'Minu tasu', 'sasipea-broneering' ) ) . '</h1>';
 		self::notice();
-		echo '<style>.sb-pay .sb-m-nav{display:flex;gap:8px;align-items:center;margin:12px 0}.sb-pay .sb-m-nav h2{margin:0 8px;min-width:180px;text-align:center}.sb-pay td.num,.sb-pay th.num{text-align:right;white-space:nowrap}.sb-pay tfoot th{font-weight:700}.sb-pay .sb-pay-rate{display:block;font-size:12px;color:#50575e}.sb-pay details{margin:8px 0;max-width:1100px}.sb-pay summary{cursor:pointer;font-weight:600}</style>';
+		echo '<style>.sb-pay .sb-m-nav{display:flex;gap:8px;align-items:center;margin:12px 0;flex-wrap:wrap}.sb-pay .sb-m-nav h2{margin:0 8px;min-width:180px;text-align:center}.sb-pay td.num,.sb-pay th.num{text-align:right;white-space:nowrap}.sb-pay tfoot th{font-weight:700}.sb-pay .sb-pay-rate{display:block;font-size:12px;color:#50575e}.sb-pay details{margin:8px 0;max-width:1100px}.sb-pay summary{cursor:pointer;font-weight:600}</style>';
 		echo '<div class="sb-m-nav"><a class="button" href="' . $url( $first->modify( '-1 month' ) ) . '">‹ ' . esc_html__( 'Eelmine kuu', 'sasipea-broneering' ) . '</a><h2>' . esc_html( $title ) . '</h2><a class="button" href="' . $url( $first->modify( '+1 month' ) ) . '">' . esc_html__( 'Järgmine kuu', 'sasipea-broneering' ) . ' ›</a>';
 		if ( $manager ) {
 			echo ' <a class="button" href="' . esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=sb_pay_csv&month=' . $ym ), 'sb_pay_csv' ) ) . '">' . esc_html__( 'Laadi alla CSV', 'sasipea-broneering' ) . '</a>';
@@ -1110,7 +1110,7 @@ final class Admin {
 		$pct    = static fn( float $r ) => rtrim( rtrim( number_format( $r, 2, ',', '' ), '0' ), ',' ) . '%';
 
 		echo '<div class="wrap sb-pay"><h1>' . esc_html__( 'Käibemaksu aruanne', 'sasipea-broneering' ) . '</h1>';
-		echo '<style>.sb-pay .sb-m-nav{display:flex;gap:8px;align-items:center;margin:12px 0}.sb-pay .sb-m-nav h2{margin:0 8px;min-width:180px;text-align:center}.sb-pay td.num,.sb-pay th.num{text-align:right;white-space:nowrap}.sb-pay tfoot th{font-weight:700}</style>';
+		echo '<style>.sb-pay .sb-m-nav{display:flex;gap:8px;align-items:center;margin:12px 0;flex-wrap:wrap}.sb-pay .sb-m-nav h2{margin:0 8px;min-width:180px;text-align:center}.sb-pay td.num,.sb-pay th.num{text-align:right;white-space:nowrap}.sb-pay tfoot th{font-weight:700}</style>';
 		echo '<div class="sb-m-nav"><a class="button" href="' . $url( $first->modify( '-1 month' ) ) . '">‹ ' . esc_html__( 'Eelmine kuu', 'sasipea-broneering' ) . '</a><h2>' . esc_html( $title ) . '</h2><a class="button" href="' . $url( $first->modify( '+1 month' ) ) . '">' . esc_html__( 'Järgmine kuu', 'sasipea-broneering' ) . ' ›</a> <a class="button" href="' . esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=sb_vat_csv&month=' . $ym ), 'sb_vat_csv' ) ) . '">' . esc_html__( 'Laadi alla CSV', 'sasipea-broneering' ) . '</a></div>';
 		if ( ! Vat::normalize( Settings::get()['vat_history'] ) ) {
 			echo '<div class="notice notice-info inline"><p>' . esc_html__( 'Käibemaksu määra pole seadistatud, seega käibemaksu ei arvestata ja aruanne näitab ainult käivet. Määra saad lisada lehel Seaded → Käibemaks.', 'sasipea-broneering' ) . '</p></div>';

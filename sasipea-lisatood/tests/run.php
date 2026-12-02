@@ -2,6 +2,10 @@
 /**
  * Lihtsad testid arvutusreeglitele. Käivita: php tests/run.php
  */
+if ( 'cli' !== PHP_SAPI ) {
+	http_response_code( 404 );
+	exit;
+}
 define( 'ABSPATH', __DIR__ );
 require dirname( __DIR__ ) . '/includes/Calc.php';
 use SL\Calc;
@@ -88,6 +92,10 @@ same( true, Calc::roles_staff_only( array( 'sl_tootaja' ), array(), 'sl_tootaja'
 same( true, Calc::roles_staff_only( array( 'sl_tootaja', 'sb_juhendaja' ), array( 'sb_juhendaja' ), 'sl_tootaja' ), 'töötaja ja juhendaja ei näe admin-riba' );
 same( false, Calc::roles_staff_only( array( 'sl_tootaja', 'editor' ), array( 'sb_juhendaja' ), 'sl_tootaja' ), 'muu rolliga kasutaja riba ei muudeta' );
 same( false, Calc::roles_staff_only( array(), array(), 'sl_tootaja' ), 'rollita kasutaja' );
+same( true, Calc::roles_only_employee( array( 'sl_tootaja' ), 'sl_tootaja' ), 'ainult töötaja ei näe WP töölauda' );
+same( false, Calc::roles_only_employee( array( 'sl_tootaja', 'sb_juhendaja' ), 'sl_tootaja' ), 'juhendaja üle otsustab broneerimisplugin' );
+same( false, Calc::roles_only_employee( array( 'administrator' ), 'sl_tootaja' ), 'admin näeb WP töölauda' );
+same( false, Calc::roles_only_employee( array(), 'sl_tootaja' ), 'rollita kasutajat ei suunata' );
 
 echo $fail ? "$fail / $n testi ebaõnnestus\n" : "Kõik $n testi läbitud\n";
 exit( $fail ? 1 : 0 );

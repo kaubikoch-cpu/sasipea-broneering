@@ -1,1 +1,6 @@
 sasipea-lisatood export-ignore
+tests export-ignore
+phpunit.xml export-ignore
+composer.json export-ignore
+.gitattributes export-ignore
+.gitignore export-ignore

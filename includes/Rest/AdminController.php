@@ -176,6 +176,9 @@ final class AdminController {
 
 	public static function day( \WP_REST_Request $req ) {
 		$date  = (string) $req['date'];
+		if ( ! Security::valid_date( $date ) ) {
+			return new \WP_Error( 'sb_invalid', __( 'Vigane kuupäev.', 'sasipea-broneering' ), array( 'status' => 400 ) );
+		}
 		$days  = (int) $req['days'];
 		$staff = self::visible_staff();
 		$ids   = array_column( $staff, 'id' );
@@ -279,7 +282,7 @@ final class AdminController {
 		}
 		$date = (string) $req->get_param( 'date' );
 		$time = (string) $req->get_param( 'time' );
-		if ( preg_match( '/^\d{4}-\d{2}-\d{2}$/', $date ) && preg_match( '/^\d{1,2}:\d{2}$/', $time ) ) {
+		if ( Security::valid_date( $date ) && preg_match( '/^([01]?\d|2[0-3]):[0-5]\d$/', $time ) ) {
 			return self::local_ts( $date, $time );
 		}
 		return null;
@@ -353,10 +356,11 @@ final class AdminController {
 		$date = (string) $req->get_param( 'date' );
 		$from = (string) $req->get_param( 'from' );
 		$to   = (string) $req->get_param( 'to' );
-		if ( ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $date ) || ! preg_match( '/^\d{1,2}:\d{2}$/', $from ) || ! preg_match( '/^\d{1,2}:\d{2}$/', $to ) ) {
+		$hm      = '/^([01]?\d|2[0-3]):[0-5]\d$/';
+		$to_date = (string) ( $req->get_param( 'to_date' ) ?: $date );
+		if ( ! Security::valid_date( $date ) || ! Security::valid_date( $to_date ) || ! preg_match( $hm, $from ) || ! preg_match( $hm, $to ) ) {
 			return new \WP_Error( 'sb_invalid', __( 'Vigane aeg.', 'sasipea-broneering' ), array( 'status' => 400 ) );
 		}
-		$to_date = (string) ( $req->get_param( 'to_date' ) ?: $date );
 		$s       = self::local_ts( $date, $from );
 		$e       = self::local_ts( $to_date, $to );
 		if ( $e <= $s ) {

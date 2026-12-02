@@ -51,6 +51,20 @@ final class Users {
 		return null;
 	}
 
+	/**
+	 * Kas olemasolevale kontole tohib töölaualt salongi rolli juurde anda.
+	 * Ainult siis, kui kontol on üksnes teise Sasipea plugina roll (või tavaline tellija roll); adminni ega muid rolle siit ei puututa.
+	 *
+	 * @param string[] $user_roles
+	 * @param string[] $staff_roles teiste Sasipea pluginate rollid (filter sasipea_staff_roles)
+	 */
+	public static function adoptable( array $user_roles, array $staff_roles ): bool {
+		if ( null !== self::managed_role( $user_roles ) || in_array( 'administrator', $user_roles, true ) ) {
+			return false;
+		}
+		return ! array_diff( $user_roles, $staff_roles, array( 'subscriber' ) );
+	}
+
 	/** Kasutajanimi e-posti algusest: ainult a-z, 0-9, punkt, kriips ja alakriips. */
 	public static function login_base( string $email ): string {
 		$local = strtolower( (string) strstr( $email, '@', true ) );
@@ -218,8 +232,17 @@ final class Users {
 			self::fail( __( 'Vali roll.', 'sasipea-broneering' ), $id );
 		}
 		$owner = email_exists( $email );
+		$adopt = null;
 		if ( $owner && (int) $owner !== $id ) {
-			self::fail( __( 'Selle e-posti aadressiga konto on juba olemas.', 'sasipea-broneering' ), $id );
+			// Konto on juba olemas teise Sasipea plugina kaudu (nt muude tööde töötaja): sama inimene saab salongi rolli juurde.
+			$existing = get_userdata( (int) $owner );
+			$extra    = array_map( 'strval', (array) apply_filters( 'sasipea_staff_roles', array( 'sl_tootaja' ) ) );
+			if ( ! $id && $existing && self::adoptable( (array) $existing->roles, $extra ) && ! self::is_disabled( (int) $owner ) ) {
+				$adopt = $existing;
+				$id    = (int) $owner;
+			} else {
+				self::fail( __( 'Selle e-posti aadressiga konto on juba olemas.', 'sasipea-broneering' ), $id );
+			}
 		}
 		if ( Roles::PRAKTIKANT === $role && ! $staff ) {
 			self::fail( __( 'Juuksuriõpilase konto tuleb siduda juuksuriõpilasega.', 'sasipea-broneering' ), $id );
@@ -233,7 +256,10 @@ final class Users {
 		}
 
 		$created = false;
-		if ( $id ) {
+		if ( $adopt ) {
+			// Nime, e-posti ega parooli ei muudeta: inimene logib sisse sama kontoga nagu seni.
+			$adopt->add_role( $role );
+		} elseif ( $id ) {
 			$u = self::target( $id );
 			if ( ! $u ) {
 				self::fail( __( 'Seda kontot siit muuta ei saa.', 'sasipea-broneering' ) );

@@ -248,6 +248,11 @@ final class Calc {
 		return $out;
 	}
 
+	/** Kas kasutajal on ainult muude tööde töötaja roll (siis WordPressi töölauda ei näidata). */
+	public static function roles_only_employee( array $roles, string $own ): bool {
+		return array( $own ) === array_values( array_unique( array_map( 'strval', $roles ) ) );
+	}
+
 	/** Kas kasutajal on ainult Sasipea tööliste rollid (siis WP admin-riba ei näidata). */
 	public static function roles_staff_only( array $roles, array $staff, string $own ): bool {
 		$staff[] = $own;

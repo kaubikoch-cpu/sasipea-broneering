@@ -116,6 +116,7 @@ body.sbd {
 .sbd-main .form-table td p { margin: 0 0 6px; }
 
 /* Andmetabelid */
+@media (max-width: 900px) { .sbd-main table.widefat { display: block; max-width: 100% !important; overflow-x: auto; -webkit-overflow-scrolling: touch; } }
 .sbd-scroll { overflow-x: auto; margin: 10px 0 18px; border: 1px solid var(--sbd-line); border-radius: var(--sbd-radius); background: var(--sbd-card); }
 .sbd-main table.widefat { width: 100%; border-collapse: collapse; background: transparent; font-size: 14.5px; }
 .sbd-main table.widefat th, .sbd-main table.widefat td { padding: 14px 18px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--sbd-line-soft); }

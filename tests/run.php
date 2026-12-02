@@ -3,6 +3,13 @@
  * Lihtne testijooksja juhuks, kui PHPUnitit pole paigaldatud:  php tests/run.php
  * PHPUnitiga:  composer install && composer test
  */
+namespace {
+	if ( 'cli' !== PHP_SAPI ) {
+		http_response_code( 404 );
+		exit;
+	}
+}
+
 namespace PHPUnit\Framework {
 	if ( ! class_exists( TestCase::class ) ) {
 		class AssertionFailed extends \Exception {}
