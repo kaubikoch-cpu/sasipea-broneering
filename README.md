@@ -275,7 +275,7 @@ Päise ja jaluse link "Sisselogimine" avab igal lehel pop-up akna, kus saab vali
 ## 0.24.0: soodustus, kui teenus broneeritakse koos teise teenusega
 
 - Teenuse juures (Teenused, Muuda) on uus rida **Koos teise teenusega**: mitu protsenti on hind soodsam ja mitu minutit aeg lühem, kui klient broneerib selle teenuse samasse aega koos mõne teise teenusega. 0 tähendab, et soodustust ei ole.
-- Uuendamisel saavad teenused, mille teenuse liigi nimes on "hooldus", automaatselt −30 %. Aja lühenemine jääb 0 peale, kuni see teenuse juures määratakse.
+- Uuendamisel saavad teenused, mille teenuse liigi nimes on "hooldus", automaatselt −30 % ja −15 min.
 - Kui kõigil valitud teenustel on see seade (näiteks kaks hooldust), jääb kõige kallim täishinnaga ja teised on soodsamad.
 - Juuksuriõpilase taseme soodustus ja lisaaeg arvestatakse pärast seda, iga teenuse kohta eraldi.
 - Klient näeb broneerimisvormis teenuse juures märget "Koos teise teenusega −30 %", valitud teenuste kastis soodsamat hinda koos läbikriipsutatud tavahinnaga ja rida "Koos broneerides säästad ...". Sama hind on kinnituskirjas, päevaplaanis ja kassas.

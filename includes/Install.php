@@ -28,11 +28,11 @@ final class Install {
 					update_option( 'sb_settings', $s );
 				}
 			}
-			// 0.24.0: hooldus koos teise teenusega on 30% soodsam (Kaubi soov 02.12.2026). Aja lühenemise määrab ise.
+			// 0.24.0: hooldus koos teise teenusega on 30% soodsam ja 15 min lühem (Kaubi otsus 02.12.2026).
 			if ( false !== $old && (int) $old < 17 ) {
 				global $wpdb;
 				$wpdb->query(
-					'UPDATE ' . self::table( 'services' ) . ' SET combo_discount_pct = 30 WHERE combo_discount_pct = 0 AND category_id IN ( SELECT id FROM ' . self::table( 'categories' ) . " WHERE name LIKE '%hooldus%' )"
+					'UPDATE ' . self::table( 'services' ) . ' SET combo_discount_pct = 30, combo_minus_min = CASE WHEN duration_min > 15 THEN 15 ELSE 0 END WHERE combo_discount_pct = 0 AND combo_minus_min = 0 AND category_id IN ( SELECT id FROM ' . self::table( 'categories' ) . " WHERE name LIKE '%hooldus%' )"
 				);
 			}
 			// 0.11.0: tekstides on "praktikant" asemel "juuksuriõpilane" (ka salvestatud kirjamallides).
