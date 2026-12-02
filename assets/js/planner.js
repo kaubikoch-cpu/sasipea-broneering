@@ -134,7 +134,7 @@
 				state.view === 'staff' ? h('button', { type: 'button', class: 'button button-primary', 'aria-pressed': 'true', title: 'Sulge juuksuriõpilase nädalavaade', onclick: function () { state.view = 'week'; load(); } }, staffName() + ' ×') : null),
 			C.canManage ? h('div', { class: 'sb-p-actions' },
 				h('button', { type: 'button', class: 'button', onclick: function () { bookingDialog(null, {}); } }, '+ Broneering'),
-				h('button', { type: 'button', class: 'button', onclick: function () { blockDialog({}); } }, 'Blokeeri aeg')) : null);
+				h('button', { type: 'button', class: 'button', onclick: function () { blockDialog({}); } }, 'Kinnine aeg')) : null);
 		body = h('div', { class: 'sb-p-body', 'aria-live': 'polite' }, h('p', null, 'Laen…'));
 		root.appendChild(bar);
 		root.appendChild(body);
@@ -226,15 +226,15 @@
 					col.appendChild(h('div', { class: 'sb-p-work', style: 'top:' + ((a - lo) / SLOT * ROW) + 'px;height:' + ((b - a) / SLOT * ROW) + 'px' }));
 				});
 			});
-			// blokeeringud
+			// kinnised ajad
 			day.blocks.filter(function (b) { return !b.staff_id || b.staff_id === s.id; }).forEach(function (b) {
 				var a = Math.max(lo, b.start_min), e = Math.min(hi, b.end_min);
 				if (e <= a) return;
 				col.appendChild(h('button', {
 					type: 'button', class: 'sb-p-block', style: 'top:' + ((a - lo) / SLOT * ROW) + 'px;height:' + ((e - a) / SLOT * ROW) + 'px',
-					title: (b.reason || 'Blokeeritud') + ' ' + hm(b.start_min) + '–' + hm(b.end_min),
+					title: (b.reason || 'Kinnine aeg') + ' ' + hm(b.start_min) + '–' + hm(b.end_min),
 					onclick: function (ev) { ev.stopPropagation(); if (C.canManage) blockInfo(b); }
-				}, h('span', null, (b.staff_id ? '' : 'Salong: ') + (b.reason || 'Blokeeritud'))));
+				}, h('span', null, (b.staff_id ? '' : 'Salong: ') + (b.reason || 'Kinnine aeg'))));
 			});
 			// broneeringud
 			day.bookings.filter(function (b) { return b.staff_id === s.id; }).forEach(function (b) {
@@ -352,6 +352,11 @@
 		el.addEventListener('pointercancel', function () { el.style.transform = ''; el.classList.remove('is-dragging'); });
 	}
 
+	/** Kinnitusnupu tekst: vabal päeval öeldakse, et ei ole tööpäev, muidu et aeg läheb üle tööaja. */
+	function overtimeLabel(d) {
+		return d.day_off ? 'Salvesta ikka (ei ole tööpäev)' : 'Salvesta ikka, kuni ' + d.end + ' (üle tööaja)';
+	}
+
 	/**
 	 * Salvestab lohistamise või venitamise. Kui aeg läheb üle tööaja või järgmise broneeringu peale, küsib
 	 * aken, kas salvestada ikka (ainult tööaja ületamisel) või ainult selle ajani, mis on saadaval.
@@ -369,7 +374,7 @@
 					var chosen = false;
 					var dlg = dialog('Aeg ei mahu ära', box, function () { if (!chosen) load(); });
 					function pick(flag) { chosen = true; dlg.close(); send(flag); }
-					if (e.data.can_override) opts.appendChild(h('button', { type: 'button', class: 'button', onclick: function () { pick('allow_overtime'); } }, 'Salvesta ikka, kuni ' + e.data.end + ' (üle tööaja)'));
+					if (e.data.can_override) opts.appendChild(h('button', { type: 'button', class: 'button', onclick: function () { pick('allow_overtime'); } }, overtimeLabel(e.data)));
 					if (e.data.limit) opts.appendChild(h('button', { type: 'button', class: 'button', onclick: function () { pick('shorten'); } }, 'Salvesta kuni ' + e.data.limit + ' (aeg, mis on saadaval)'));
 					opts.appendChild(h('button', { type: 'button', class: 'button', onclick: function () { dlg.close(); } }, 'Jäta muutmata'));
 					box.appendChild(opts);
@@ -691,7 +696,7 @@
 						btn.disabled = false; err.textContent = e.message;
 						if (e.code !== 'sb_overtime') return;
 						var opts = h('p', { class: 'sb-p-overtime' });
-						if (e.data.can_override) opts.appendChild(h('button', { type: 'button', class: 'button', onclick: function () { send('allow_overtime'); } }, 'Salvesta ikka, kuni ' + e.data.end + ' (üle tööaja)'));
+						if (e.data.can_override) opts.appendChild(h('button', { type: 'button', class: 'button', onclick: function () { send('allow_overtime'); } }, overtimeLabel(e.data)));
 						if (e.data.limit) opts.appendChild(h('button', { type: 'button', class: 'button', onclick: function () { send('shorten'); } }, 'Salvesta kuni ' + e.data.limit + ' (aeg, mis on saadaval)'));
 						if (opts.firstChild) err.appendChild(opts);
 					});
@@ -858,31 +863,31 @@
 		form.appendChild(h('div', { class: 'sb-p-2col' },
 			row('Kuni kuupäev', h('input', { type: 'date', name: 'to_date', id: 'sb-b-todate', required: true, value: pre.date || state.date }), 'sb-b-todate'),
 			row('Kell', h('input', { type: 'time', name: 'to', id: 'sb-b-to', required: true, value: pre.to || '19:00' }), 'sb-b-to')));
-		var reason = h('input', { name: 'reason', id: 'sb-b-reason', placeholder: 'nt lõuna, koolitus, puhkus', value: pre.reason || '' });
+		var reason = h('input', { name: 'reason', id: 'sb-b-reason', placeholder: 'nt lõuna, koolitus, toimetused salongis', value: pre.reason || '' });
 		form.appendChild(row('Põhjus', reason, 'sb-b-reason'));
-		form.appendChild(h('p', { class: 'sb-p-presets' }, ['Lõuna', 'Koolitus', 'Puhkus'].map(function (t) {
+		form.appendChild(h('p', { class: 'sb-p-presets' }, ['Lõuna', 'Koolitus', 'Toimetused salongis'].map(function (t) {
 			return h('button', { type: 'button', class: 'button', onclick: function () { reason.value = t; } }, t);
 		})));
 		var err = h('div', { class: 'sb-p-err', role: 'alert' });
 		form.appendChild(err);
 		form.appendChild(h('p', { class: 'description' }, 'Kinnisele ajale online-broneeringuid ei tule. Olemasolevaid broneeringuid see ei muuda. Põhjusega "Lõuna" või "Paus" kinnine aeg arvatakse töögraafikus õpilase tööajast maha.'));
-		form.appendChild(h('p', null, h('button', { type: 'submit', class: 'button button-primary' }, 'Blokeeri')));
-		var dlg = dialog('Blokeeri aeg', form);
+		form.appendChild(h('p', null, h('button', { type: 'submit', class: 'button button-primary' }, 'Pane aeg kinni')));
+		var dlg = dialog('Lisa kinnine aeg', form);
 		form.addEventListener('submit', function (ev) {
 			ev.preventDefault();
 			var f = form.elements;
 			api('admin/blocks', 'POST', { staff_id: +f.staff_id.value, date: f.date.value, from: f.from.value, to_date: f.to_date.value, to: f.to.value, reason: f.reason.value })
-				.then(function () { dlg.close(); toast('Aeg blokeeritud'); load(); })
+				.then(function () { dlg.close(); toast('Aeg on kinni pandud'); load(); })
 				.catch(function (e) { err.textContent = e.message; });
 		});
 	}
 
 	function blockInfo(b) {
-		var dlg = dialog('Blokeeritud aeg', h('div', null,
+		var dlg = dialog('Kinnine aeg', h('div', null,
 			h('p', null, hm(b.start_min) + '–' + hm(b.end_min) + (b.reason ? ' · ' + b.reason : '')),
 			h('p', null, h('button', { type: 'button', class: 'button', onclick: function () {
-				api('admin/blocks/' + b.id, 'DELETE').then(function () { dlg.close(); toast('Blokeering eemaldatud'); load(); }).catch(function (e) { toast(e.message, true); });
-			} }, 'Eemalda blokeering'))));
+				api('admin/blocks/' + b.id, 'DELETE').then(function () { dlg.close(); toast('Kinnine aeg eemaldatud'); load(); }).catch(function (e) { toast(e.message, true); });
+			} }, 'Eemalda kinnine aeg'))));
 	}
 
 	load();

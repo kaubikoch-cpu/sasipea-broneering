@@ -88,6 +88,19 @@ final class AvailabilityTest extends TestCase {
 		$this->assertSame( null, $f['limit'] );
 	}
 
+	public function test_fit_vaba_paev_on_kinnitatav(): void {
+		// Töögraafikus pole sel päeval tunde: põhjus on tööaeg (töötaja võib kinnitada), mitte kattumine.
+		$p = $this->base();
+		$p['staff'][1]['work'] = array();
+		$f = Availability::fit( $p, 1, $this->ts( '2026-12-01 12:00' ), 60 );
+		$this->assertSame( false, $f['ok'] );
+		$this->assertSame( 'work', $f['reason'] );
+		$this->assertSame( null, $f['limit'] );
+		// Kinnine aeg vabal päeval jääb ikka ette.
+		$p['staff'][1]['blocks'] = array( array( $this->ts( '2026-12-01 12:30' ), $this->ts( '2026-12-01 13:00' ) ) );
+		$this->assertSame( 'busy', Availability::fit( $p, 1, $this->ts( '2026-12-01 12:00' ), 60 )['reason'] );
+	}
+
 	public function test_fit_on_sama_range_kui_free_staff(): void {
 		$p = $this->base( array( 'min_notice' => null, 'max_days' => null ) );
 		$p['staff'][1]['bookings'] = array( array( $this->ts( '2026-12-01 14:00' ), $this->ts( '2026-12-01 15:30' ) ) );

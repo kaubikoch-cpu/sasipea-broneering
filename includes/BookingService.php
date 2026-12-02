@@ -188,14 +188,20 @@ final class BookingService {
 		$hm    = static fn( int $ts ) => ( new \DateTimeImmutable( '@' . $ts ) )->setTimezone( Settings::tz() )->format( 'H:i' );
 		$end   = $hm( $start + $duration * 60 );
 		$limit = $fit['limit'] && $fit['limit'] - $start >= 15 * 60 ? $hm( $fit['limit'] ) : null;
-		if ( 'work' === $fit['reason'] ) {
+		// Vaba päev: töögraafikus pole sel päeval tunde või salong on suletud. Töötaja võib aja ikka kinnitada.
+		$day_off = 'work' === $fit['reason'] && ( empty( $input['staff'][ $staff ]['work'] ) || empty( $input['opening'] ) );
+		if ( $day_off ) {
+			$row = Repo::staff( $staff );
+			/* translators: %s: student's name */
+			$msg = sprintf( __( 'Ei ole tööpäev: %s ei ole töögraafiku järgi sel päeval tööl. Aja saad siiski kirja panna.', 'sasipea-broneering' ), $row ? $row['name'] : __( 'juuksuriõpilane', 'sasipea-broneering' ) );
+		} elseif ( 'work' === $fit['reason'] ) {
 			/* translators: 1: wanted end time, 2: end of working hours */
 			$msg = $limit ? sprintf( __( 'Läheb üle tööaja: aeg kestaks kuni %1$s, tööaeg lõpeb %2$s.', 'sasipea-broneering' ), $end, $limit ) : __( 'See aeg on väljaspool juuksuriõpilase tööaega.', 'sasipea-broneering' );
 		} else {
 			/* translators: 1: wanted end time, 2: start of next booking */
 			$msg = $limit ? sprintf( __( 'Ei mahu ära: aeg kestaks kuni %1$s, aga alates %2$s on juuksuriõpilasel järgmine broneering või kinnine aeg.', 'sasipea-broneering' ), $end, $limit ) : __( 'Sel ajal on juuksuriõpilasel juba teine broneering või kinnine aeg.', 'sasipea-broneering' );
 		}
-		return new \WP_Error( 'sb_overtime', $msg, array( 'status' => 409, 'reason' => $fit['reason'], 'end' => $end, 'limit' => $limit, 'can_override' => 'work' === $fit['reason'] ) );
+		return new \WP_Error( 'sb_overtime', $msg, array( 'status' => 409, 'reason' => $fit['reason'], 'end' => $end, 'limit' => $limit, 'can_override' => 'work' === $fit['reason'], 'day_off' => $day_off ) );
 	}
 
 	/** Broneeringu hind pärast teenuste muutmist: senine hind pluss uute ja vanade teenuste hinnavahe. */
