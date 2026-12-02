@@ -71,6 +71,17 @@ final class AvailabilityTest extends TestCase {
 		$this->assertSame( $this->ts( '2026-12-01 18:30' ), $f['limit'] );
 	}
 
+	public function test_fit_puhver_ei_keela_kohe_eelmise_jarel(): void {
+		// Kliendi vormis hoiab puhver vahe sees; päevaplaanis võib aeg alata kohe eelmise lõpust.
+		$p = $this->base( array( 'buffer' => 10 ) );
+		$p['staff'][1]['bookings'] = array( array( $this->ts( '2026-12-01 16:00' ), $this->ts( '2026-12-01 17:30' ) ) );
+		$f = Availability::fit( $p, 1, $this->ts( '2026-12-01 17:30' ), 135 );
+		$this->assertSame( 'work', $f['reason'] );
+		$this->assertSame( $this->ts( '2026-12-01 19:00' ), $f['limit'] );
+		$this->assertSame( true, Availability::fit( $p, 1, $this->ts( '2026-12-01 17:30' ), 90 )['ok'] );
+		$this->assertSame( 'busy', Availability::fit( $p, 1, $this->ts( '2026-12-01 17:15' ), 60 )['reason'] );
+	}
+
 	public function test_fit_valjaspool_tooaega(): void {
 		$f = Availability::fit( $this->base(), 1, $this->ts( '2026-12-01 10:00' ), 60 );
 		$this->assertSame( 'work', $f['reason'] );

@@ -249,8 +249,15 @@ final class BookingService {
 				$reprice  = $staff !== (int) $b['staff_id'] || $changed;
 				$terms    = Repo::service_terms( $service, Repo::staff( $staff ) );
 				$duration = $reprice && ! $keep_time ? $terms['duration'] : (int) round( ( Repo::ts( $b['end_utc'] ) - Repo::ts( $b['start_utc'] ) ) / 60 );
+				// Töötaja venitas aega päevaplaanis pikemaks või lühemaks: algus ja hind jäävad samaks.
+				$resized = false;
+				if ( $admin && isset( $ch['duration'] ) ) {
+					$wanted   = max( 15, min( 720, (int) $ch['duration'] ) );
+					$resized  = $wanted !== $duration;
+					$duration = $wanted;
+				}
 				$reactivated = in_array( $status, Repo::ACTIVE, true ) && ! in_array( $b['status'], Repo::ACTIVE, true );
-				if ( in_array( $status, Repo::ACTIVE, true ) && ( $moved || $reactivated ) ) {
+				if ( in_array( $status, Repo::ACTIVE, true ) && ( $moved || $resized || $reactivated ) ) {
 					$ok = $admin && $staff ? self::admin_fit( $service, $staff, $start, $id, $duration, $ch ) : self::pick_staff( $service, $staff, $start, $id, $admin, $duration );
 					if ( is_wp_error( $ok ) ) {
 						return $ok;

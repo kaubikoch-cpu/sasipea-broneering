@@ -313,10 +313,16 @@ Senised kolm lehte (Töötajad, Juuksuriõpilased, Kasutajad) on üks leht **Mee
 
 Arvel, broneeringu värvikastis ja kliendikaardi retseptis on värvikoodi ees liin (nt "Cream 11.0", "Shine 10.11"), vesinik on kirjas kui "vesinik 6%". Värviread on tumedad ja rasvased, vesinikuread heledad. Nimetus arvutatakse kuvamisel, nii et ka varem lisatud read saavad liini juurde.
 
+## 0.28.1: päevaplaanis ei sega puhver
+
+- Seade "Puhver teenuste vahel" kehtib nüüd ainult kliendi online-broneerimisel. Päevaplaanis võib töötaja panna või pikendada aega kohe eelmise broneeringu lõpust; keelatud on ainult päris kattumine. Enne ei saanud kohe eelmise järel algavale ajale teenust lisada.
+
 ## 0.28.0: päevaplaanis saab aja panna ka üle tööaja
 
 - Kui töötaja lisab või muudab päevaplaanis aega (näiteks lisab lõikusele hoolduse) ja see ei mahu ära, ütleb teade nüüd täpse põhjuse: "Läheb üle tööaja: aeg kestaks kuni 19:45, tööaeg lõpeb 19:00" või "Ei mahu ära: ... alates 14:00 on juuksuriõpilasel järgmine broneering või kinnine aeg".
 - Teate all on valikud: **Salvesta ikka (üle tööaja)** ja **Salvesta kuni HH:MM (aeg, mis on saadaval)**. Töögraafikut muutma ei pea.
 - Teise broneeringu või kinnise ajaga kattuda ei saa; siis pakutakse ainult lühemat aega kuni järgmise broneeringuni.
 - Kliendi online-broneerimine ja kliendi enda aja muutmine on sama range kui enne.
+- **Aja venitamine hiirega**: broneeringu alumisest servast tirides saab aega 15 minuti kaupa pikemaks või lühemaks teha. Algus ja hind jäävad samaks ning kliendile kirja ei saadeta. Sama kontroll: üle tööaja küsitakse kinnitust, teise broneeringu peale ei saa.
+- Ka broneeringu teise kohta lohistamisel küsib nüüd aken sama kinnitust, kui aeg läheb üle tööaja.
 

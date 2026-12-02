@@ -347,6 +347,9 @@ final class AdminController {
 				$ch[ $k ] = (int) $req->get_param( $k );
 			}
 		}
+		if ( null !== $req->get_param( 'duration' ) ) {
+			$ch['duration'] = (int) $req->get_param( 'duration' );
+		}
 		if ( null !== $req->get_param( 'service_ids' ) ) {
 			$ch['service_ids'] = Repo::parse_ids( $req->get_param( 'service_ids' ) );
 		}

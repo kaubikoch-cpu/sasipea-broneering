@@ -111,13 +111,11 @@ final class Availability {
 		if ( ! $st ) {
 			return array( 'ok' => false, 'reason' => 'busy', 'limit' => null );
 		}
-		$e      = $s + $minutes * 60;
-		$buffer = (int) ( $p['buffer'] ?? 0 ) * 60;
-		$hard   = PHP_INT_MAX;
-		$taken  = array_merge( $st['blocks'] ?? array(), $p['salon_blocks'] ?? array() );
-		foreach ( $st['bookings'] ?? array() as $r ) {
-			$taken[] = array( $r[0] - $buffer, $r[1] + $buffer );
-		}
+		$e     = $s + $minutes * 60;
+		$hard  = PHP_INT_MAX;
+		// Puhver teenuste vahel kehtib kliendi vormis. Päevaplaanis näeb töötaja ise, mis kõrval on,
+		// seega võib aeg alata kohe eelmise lõpust; keelatud on ainult päris kattumine.
+		$taken = array_merge( $st['blocks'] ?? array(), $p['salon_blocks'] ?? array(), $st['bookings'] ?? array() );
 		foreach ( $taken as $r ) {
 			if ( $r[1] > $s ) {
 				$hard = min( $hard, max( $s, (int) $r[0] ) );
