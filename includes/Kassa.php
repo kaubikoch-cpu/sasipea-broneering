@@ -956,12 +956,15 @@ JS;
 	private static function delete_form( array $t, array $sales ): void {
 		$shop = (bool) array_filter( $sales, static fn( $s ) => ! empty( $s['woo_order_id'] ) );
 		$msg  = $shop
-			? __( 'Kustutan arve? Arve read eemaldatakse ja poe laost müüdud tooted lähevad lattu tagasi.', 'sasipea-broneering' )
-			: __( 'Kustutan arve? Arvele lisatud read eemaldatakse.', 'sasipea-broneering' );
+			? __( 'Kustutan arve? Arve read eemaldatakse, poe laost müüdud tooted lähevad poe lattu ja värvid värvilattu tagasi.', 'sasipea-broneering' )
+			: __( 'Kustutan arve? Arvele lisatud read eemaldatakse ja värvid lähevad värvilattu tagasi.', 'sasipea-broneering' );
 		self::form_open( 'delete', 'sb-noprint' );
 		echo '<input type="hidden" name="arve" value="' . (int) $t['id'] . '"><p style="margin-top:14px"><button class="button button-link-delete" type="submit" onclick="return window.confirm(this.getAttribute(\'data-confirm\'))" data-confirm="' . esc_attr( $msg ) . '">' . esc_html__( 'Kustuta arve', 'sasipea-broneering' ) . '</button></p>';
 		if ( $shop ) {
 			echo '<p class="description">' . esc_html__( 'Kustutamisel tühistatakse poe tellimused ja tooted lähevad lattu tagasi.', 'sasipea-broneering' ) . '</p>';
+		}
+		if ( array_filter( $sales, static fn( $s ) => ! empty( $s['tone'] ) ) ) {
+			echo '<p class="description">' . esc_html__( 'Arvel olevad värvid ja vesinik lähevad kustutamisel värvilattu tagasi ja kaovad ka broneeringu värvide alt.', 'sasipea-broneering' ) . '</p>';
 		}
 		echo '</form>';
 	}

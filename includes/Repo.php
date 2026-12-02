@@ -655,6 +655,8 @@ final class Repo {
 				return $res;
 			}
 		}
+		// Värvi või vesiniku rida: kulu eemaldatakse ka värvilaost, grammid tulevad lattu tagasi.
+		$wpdb->delete( self::t( 'color_moves' ), array( 'sale_id' => $id, 'kind' => 'use' ) );
 		$wpdb->delete( self::t( 'sales' ), array( 'id' => $id ) );
 		return true;
 	}
