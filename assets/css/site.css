@@ -84,6 +84,18 @@
 .sbs-card p { margin: 0 0 1.3rem; color: var(--sbs-muted); font-size: .98rem; }
 .sbs-card .sbs-btn { margin-top: auto; }
 
+/* Pop-up aken: sisselogimine */
+.sbs-modal { width: min(880px, calc(100vw - 32px)); max-height: calc(100vh - 32px); padding: 0; border: 0; border-radius: 12px; background: #fff; color: var(--sbs-ink); box-shadow: 0 24px 70px rgba(40, 36, 28, .28); overflow: auto; }
+.sbs-modal::backdrop { background: rgba(40, 36, 28, .45); }
+.sbs-modal-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 26px 22px 0 32px; }
+.sbs-modal-head .sbs-eyebrow { margin-bottom: .5rem; }
+.sbs-modal-head h2 { margin: 0; font-size: 2.1rem; line-height: 1.12; }
+.sbs-modal-close { flex: none; width: 44px; height: 44px; border: 0; border-radius: 50%; background: transparent; color: var(--sbs-ink); font-size: 1.8rem; line-height: 1; cursor: pointer; }
+.sbs-modal-close:hover { background: #f6f5f2; }
+.sbs-modal-body { padding: 8px 32px 28px; }
+.sbs-modal-body > p { margin: 0; }
+.sbs-modal .sbs-cards { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); margin: 1.4rem 0 1.2rem; }
+
 /* Sisulehed */
 .sbs-page { padding: 48px 0 80px; }
 .sbs-page h1 { margin: 0 0 1.4rem; font-size: clamp(2.1rem, 5vw, 3rem); line-height: 1.1; }
@@ -117,6 +129,12 @@
 	.sbs-login h2 { font-size: 2rem; }
 	.sbs-card .sbs-btn { width: 100%; }
 	.sbs-page { padding: 28px 0 56px; }
+	.sbs-modal-head { padding: 20px 12px 0 20px; }
+	.sbs-modal-head h2 { font-size: 1.8rem; }
+	.sbs-modal-body { padding: 6px 20px 22px; }
+	.sbs-modal .sbs-cards { gap: 12px; margin-top: 1.1rem; }
+	.sbs-modal .sbs-card { padding: 18px 18px 16px; }
+	.sbs-modal .sbs-card p { margin-bottom: .9rem; }
 }
 @media (max-width: 400px) {
 	.sbs-top .sbs-btn-small { padding: .45rem .75rem; font-size: .88rem; }

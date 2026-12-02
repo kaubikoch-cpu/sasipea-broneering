@@ -1,6 +1,6 @@
 # Sasipea Broneering
 
-Sasipea Akadeemia online-broneerimine ja päevaplaan WordPressi pluginana. Versioon 0.21.6 (1. etapp + kuu töögraafik, tasemed, tasude arvestus, veebipoe ladu, käibemaksu aruanne, oma töölaud /salong/ sidumine modellide andmebaasiga ja kassa).
+Sasipea Akadeemia online-broneerimine ja päevaplaan WordPressi pluginana. Versioon 0.21.7 (1. etapp + kuu töögraafik, tasemed, tasude arvestus, veebipoe ladu, käibemaksu aruanne, oma töölaud /salong/ sidumine modellide andmebaasiga ja kassa).
 
 **NB! Paigalda esmalt staging-keskkonda, mitte päris lehele.**
 
@@ -246,3 +246,7 @@ Vaikimisi on see välja lülitatud, et pluginat saaks kasutada ka päris koduleh
 ## 0.21.6: klientidele ainult juuksuriõpilase eesnimi
 
 Juuksuriõpilase perekonnanime võõrastele ei näidata. Avalik broneerimisvorm, kliendile minevad e-kirjad (`{praktikant}`), broneeringu haldamise leht ja kalendrifail (.ics) näitavad nime esimest sõna ("Cätlyn Tirp" → "Cätlyn"). Töölaual (/salong/) ja salongile minevates teavitustes jääb täisnimi. Kahe sama eesnimega õpilase eristamiseks kirjuta nimi nii, et esimene sõna erineb (nt "Mari-K Kask").
+
+## 0.21.7: sisselogimise pop-up
+
+Päise ja jaluse link "Sisselogimine" avab igal lehel pop-up akna, kus saab valida rolli (juuksuriõpilane, juhendaja, töötaja). Ilma JavaScriptita viib link avalehe sisselogimise jaotisse.
