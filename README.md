@@ -1,6 +1,6 @@
 # Sasipea Broneering
 
-Sasipea Akadeemia online-broneerimine ja päevaplaan WordPressi pluginana. Versioon 0.40.0 (1. etapp + kuu töögraafik, tasemed, tasude arvestus, veebipoe ladu, käibemaksu aruanne, oma töölaud /salong/ sidumine modellide andmebaasiga ja kassa).
+Sasipea Akadeemia online-broneerimine ja päevaplaan WordPressi pluginana. Versioon 0.43.0 (1. etapp + kuu töögraafik, tasemed, tasude arvestus, veebipoe ladu, käibemaksu aruanne, oma töölaud /salong/ sidumine modellide andmebaasiga ja kassa).
 
 **NB! Paigalda esmalt staging-keskkonda, mitte päris lehele.**
 
@@ -18,7 +18,7 @@ Nõuded: PHP 8.1+, WordPress 6.2+, MySQL 5.7+ või MariaDB 10.3+ (InnoDB).
 
 - **Avalik broneerimine** (`[sasipea_broneering]`): teenus → juuksuriõpilane ("Ükskõik kes" või konkreetne) → kuupäev ja kellaaeg → kontaktandmed ja nõusolekud → kinnitus koos "Lisa kalendrisse" (.ics) ja "Tühista või muuda aega" lingiga.
 - **E-kirjad**: kliendile kinnitus (.ics manusega), meeldetuletus 24 h enne, teade aja muutmise ja tühistamise kohta; salongile teade uue, muudetud ja tühistatud broneeringu kohta. Mallid on muudetavad Seadete lehel.
-- **Päevaplaan** (Broneeringud → Päevaplaan): iga juuksuriõpilane on veerg, päeva- ja nädalavaade, uue broneeringu loomine, lohistamine teisele ajale või juuksuriõpilasele, staatused, blokeeringud ühele juuksuriõpilasele või kogu salongile.
+- **Päevaplaan** (Broneeringud → Päevaplaan): iga juuksuriõpilane on veerg, päeva- ja nädalavaade, uue broneeringu loomine, lohistamine teisele ajale või juuksuriõpilasele, staatused, kinnised ajad ühele juuksuriõpilasele või kogu salongile.
 - **Kuu töögraafik** (Broneeringud → Töögraafik): juhendaja avab kuu, märgib linnukesega, kes mis päeval töötab, muudab vajadusel kellaaegu ja salvestab. Kuu on eeltäidetud iga juuksuriõpilase nädalapõhjaga. Lahtris on näha, mitu broneeringut sel päeval juba on. Seadetes saab sisse lülitada, et aegu pakutakse ainult koostatud graafikuga kuudes.
 - **Juuksuriõpilaste tasemed** (Seaded → Juuksuriõpilaste tasemed): igal tasemel on soodustus teenuse hinnast (%) ja lisaaeg teenuse kestusele (min). Vaikimisi Noorempraktikant (−10%, +30 min) ja Vanempraktikant. Juuksuriõpilasele saab määrata taseme ja vajadusel isikliku erisuse. Avalik vorm näitab iga juuksuriõpilase juures tema hinda ja kestust ning vaba aja arvutus kasutab pikemat kestust.
 - **Materjal ja tooted**: päevaplaanis saab broneeringu juurde märkida kulunud materjali (grammides, hind Seadetes) ja müüdud tooted (Broneeringud → Tooted). Toote saab müüa ka ilma broneeringuta Tasude lehel.
@@ -151,7 +151,7 @@ Admin:
 - [ ] Päevaplaanis on uus broneering õige juuksuriõpilase veerus.
 - [ ] Lohistamine teisele ajale ja teisele juuksuriõpilasele; hõivatud ajale lohistades tuleb veateade.
 - [ ] Staatused Kohal, Ei tulnud, Tühistas salong.
-- [ ] Blokeering kogu salongile: avalikus vormis sel ajal aegu ei pakuta.
+- [ ] Kinnine aeg kogu salongile: avalikus vormis sel ajal aegu ei pakuta.
 - [ ] Juuksuriõpilase päeva erand (vaba päev) eemaldab tema ajad avalikust vormist.
 - [ ] Juuksuriõpilase rolliga kasutaja näeb ainult enda veergu ega saa midagi muuta; "Juuksuriõpilase vaate" linnukesed peidavad ja näitavad telefoni, hinda ja kommentaari.
 - [ ] Töögraafik: uue kuu salvestamine, vaba päev ja lühem päev jõuavad avalikku vormi ja päevaplaani.
@@ -260,7 +260,7 @@ Päise ja jaluse link "Sisselogimine" avab igal lehel pop-up akna, kus saab vali
 ## 0.21.9: lõuna päevaplaanis, pausiga päeva sisestus eemaldatud
 
 - Kellaaja valikust (töögraafik, nädalapõhi, lahtiolekuajad) on eemaldatud pausiga päeva sisestus (kaks ajavahemikku). Varem salvestatud kahe vahemikuga päevad jäävad alles ja on tekstina muudetavad.
-- Lõuna või muu paus märgitakse päevaplaanis kinnise ajana: lohista tühjal alal soovitud vahemik ja vali avanenud aknas "Pane see aeg hoopis kinni (lõuna, paus)", või kasuta nuppu "Blokeeri aeg". Põhjuseks on kiirvalikud Lõuna, Koolitus, Puhkus.
+- Lõuna või muu paus märgitakse päevaplaanis kinnise ajana: lohista tühjal alal soovitud vahemik ja vali avanenud aknas "Pane see aeg hoopis kinni (lõuna, paus)", või kasuta nuppu "Kinnine aeg". Põhjuseks on kiirvalikud Lõuna, Koolitus, Toimetused salongis.
 - Töögraafikus on iga juuksuriõpilase nime all kuu tööaeg tundides. Kinnine aeg, mille põhjuses on "lõuna" või "paus" (selle õpilase oma või kogu salongi oma), arvatakse tööajast maha selles osas, mis jääb graafiku tundide sisse.
 
 ## 0.22.0: töötaja profiilikaart ja palgalehed
@@ -402,3 +402,8 @@ Plugin kontrollib igal ööl ise, kas kõik töötab (`Health`), ja saadab kirja
 - Töölaua avalehel näeb omanik ja administraator märki "Süsteem töötab" (roheline) või "Vajab tähelepanu" (punane) koos nimekirja ja nupuga "Kontrolli kohe".
 - Kui taustatöö ise seisab, tehakse kontroll omaniku töölaua avamisel ja kiri läheb sealt.
 - Teised pluginad lisavad oma rea filtriga `sasipea_health_checks` (Lisatööd 0.4.2 lisab muude tööde kalendri).
+
+## 0.43.0: kinnine aeg ja vaba päeva kinnitus
+
+- Päevaplaani nupp "Blokeeri aeg" on nüüd "Kinnine aeg" (aken "Lisa kinnine aeg", nupp "Pane aeg kinni"). Põhjuse kiirvalikud on Lõuna, Koolitus ja Toimetused salongis; "Puhkus" on valikust eemaldatud (käsitsi saab põhjuseks kirjutada mida tahes). Lõuna ja paus arvatakse töögraafiku tööajast maha nagu enne.
+- Kui töötaja paneb aja päevale, mil juuksuriõpilane töögraafiku järgi ei tööta (või salong on suletud), ütleb teade "Ei ole tööpäev" ja kinnitusnupp on "Salvesta ikka (ei ole tööpäev)". Enne oli seal sama tekst mis tööaja ületamisel. Kliendid vabale päevale ise broneerida ei saa.
