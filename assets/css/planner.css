@@ -68,6 +68,11 @@
 .sb-p-booking.is-dragging { z-index: 10; box-shadow: 0 10px 24px rgba(15, 17, 20, .22); cursor: grabbing; opacity: .92; }
 .sb-p-booking.is-cancelled .sb-p-b-time { color: #50575e; }
 .sb-p-booking.is-saving { opacity: .5; }
+.sb-p-b-resize { position: absolute; left: 0; right: 0; bottom: 0; height: 9px; cursor: ns-resize; touch-action: none; border-radius: 0 0 6px 6px; }
+.sb-p-b-resize::after { content: ""; position: absolute; left: 50%; bottom: 2px; width: 22px; height: 3px; margin-left: -11px; border-radius: 2px; background: currentColor; opacity: 0; transition: opacity .15s; }
+.sb-p-booking:hover .sb-p-b-resize::after, .sb-p-booking.is-resizing .sb-p-b-resize::after { opacity: .35; }
+.sb-p-b-resize[data-end]::before { content: "kuni " attr(data-end); position: absolute; right: 6px; bottom: 9px; padding: 1px 6px; border-radius: 4px; background: #0f1114; color: #fff; font-size: 11px; font-weight: 600; text-decoration: none; }
+.sb-p-booking.is-resizing { z-index: 10; box-shadow: 0 10px 24px rgba(15, 17, 20, .22); }
 .sb-p-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 10px 0; font-size: 13px; align-items: center; }
 .sb-p-legend span { display: inline-flex; align-items: center; gap: 5px; }
 .sb-p-dot { display: inline-block; width: 16px; height: 16px; border-radius: 5px; border: 1px solid #c5e3f3; background: #e3f3fb; }

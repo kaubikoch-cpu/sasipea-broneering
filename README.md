@@ -315,4 +315,6 @@ Senised kolm lehte (Töötajad, Juuksuriõpilased, Kasutajad) on üks leht **Mee
 - Teate all on valikud: **Salvesta ikka (üle tööaja)** ja **Salvesta kuni HH:MM (aeg, mis on saadaval)**. Töögraafikut muutma ei pea.
 - Teise broneeringu või kinnise ajaga kattuda ei saa; siis pakutakse ainult lühemat aega kuni järgmise broneeringuni.
 - Kliendi online-broneerimine ja kliendi enda aja muutmine on sama range kui enne.
+- **Aja venitamine hiirega**: broneeringu alumisest servast tirides saab aega 15 minuti kaupa pikemaks või lühemaks teha. Algus ja hind jäävad samaks ning kliendile kirja ei saadeta. Sama kontroll: üle tööaja küsitakse kinnitust, teise broneeringu peale ei saa.
+- Ka broneeringu teise kohta lohistamisel küsib nüüd aken sama kinnitust, kui aeg läheb üle tööaja.
 
