@@ -19,6 +19,27 @@ final class Mailer {
 		add_action( 'sb_mail_flush', array( self::class, 'flush_due' ), 10, 0 );
 		add_action( 'sb_cron_reminders', array( self::class, 'flush_due' ), 10, 0 );
 		add_action( 'sb_booking_cancelled', array( self::class, 'on_cancelled' ), 10, 2 );
+		// Kirjad, millel saatjat pole (kutse, parooli taastamine, WordPressi enda teated), läheksid muidu
+		// nimelt "WordPress <wordpress@domeen>". Asendame selle seadetes määratud saatjaga.
+		add_filter( 'wp_mail_from', array( self::class, 'default_from' ), 20 );
+		add_filter( 'wp_mail_from_name', array( self::class, 'default_from_name' ), 20 );
+	}
+
+	/** Kas aadress on WordPressi vaikimisi saatja (wordpress@...). */
+	public static function is_wp_default_from( string $email ): bool {
+		return 0 === stripos( trim( $email ), 'wordpress@' );
+	}
+
+	/** @param string $email */
+	public static function default_from( $email ) {
+		$own = (string) ( Settings::get()['from_email'] ?? '' );
+		return self::is_wp_default_from( (string) $email ) && is_email( $own ) ? $own : $email;
+	}
+
+	/** @param string $name */
+	public static function default_from_name( $name ) {
+		$own = trim( (string) ( Settings::get()['from_name'] ?? '' ) );
+		return 'WordPress' === trim( (string) $name ) && '' !== $own ? $own : $name;
 	}
 
 	public static function default_templates(): array {
