@@ -47,7 +47,19 @@
 		var grams = h('input', { id: 'sb-color-g', type: 'text', inputmode: 'decimal', placeholder: 'grammid', 'aria-label': 'Grammid', style: 'width:90px' });
 		// Vesinik: suhe tuleb värvi vaikimisi suhtest, grammid arvutatakse ise; mõlemat saab selle kliendi juures muuta.
 		var RATIOS = [[0, 'ilma'], [1, '1:1'], [1.5, '1:1,5'], [2, '1:2']];
-		var ratio = 0, oxManual = false, oxLast = '';
+		var ratio = 0, oxManual = false, oxLast = '', oxPick = '';
+		function isShine(x) { return /shine/i.test((x.name || '') + ' ' + (x.title || '')); }
+		// Shine värv käib oma aktivaatoriga, muud värvid mitte kunagi sellega.
+		function pickOx(c) {
+			var shine = isShine(c), last = null, own = null;
+			oxList().forEach(function (o) {
+				if (isShine(o) !== shine) return;
+				if (!own) own = o;
+				if (String(o.id) === oxLast) last = o;
+			});
+			if (last) return String(last.id);
+			return shine && own ? String(own.id) : '';
+		}
 		var oxSel = h('select', { id: 'sb-color-ox', 'aria-label': 'Vesinik' });
 		var oxG = h('input', { id: 'sb-color-oxg', type: 'text', inputmode: 'decimal', placeholder: 'g', 'aria-label': 'Vesiniku grammid', style: 'width:70px' });
 		var ratioRow = h('span', { class: 'sb-p-ratio', role: 'group', 'aria-label': 'Segusuhe värv : vesinik' });
@@ -58,7 +70,7 @@
 		function fillOx() {
 			oxSel.textContent = '';
 			oxSel.appendChild(h('option', { value: '' }, '— vali vesinik —'));
-			oxList().forEach(function (o) { oxSel.appendChild(h('option', { value: o.id, selected: String(o.id) === oxLast }, o.title + ' (' + where(o) + ')')); });
+			oxList().forEach(function (o) { oxSel.appendChild(h('option', { value: o.id, selected: String(o.id) === oxPick }, o.title + ' (' + where(o) + ')')); });
 		}
 		function drawRatio() {
 			ratioRow.textContent = '';
@@ -73,6 +85,7 @@
 			oxRow.hidden = !on;
 			if (!on) return;
 			ratio = c.ratio || 0; oxManual = false;
+			oxPick = pickOx(c);
 			if (RATIOS.every(function (r) { return r[0] !== ratio; })) RATIOS.push([ratio, '1:' + String(ratio).replace('.', ',')]);
 			fillOx(); calcOx(); drawRatio();
 		}
