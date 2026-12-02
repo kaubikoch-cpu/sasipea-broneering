@@ -45,6 +45,26 @@ final class KassaTest extends TestCase {
 		$this->assertSame( 11000, $s['total'] );
 	}
 
+	public function test_paevalopu_aruanne_tehingute_arv_ja_liigid(): void {
+		$r = Kassa::day_report(
+			array(
+				array( 'method' => 'card', 'total_cents' => 3350, 'card_cents' => 3350, 'service_cents' => 2000 ),
+				array( 'method' => 'mixed', 'total_cents' => 4500, 'cash_cents' => 1000, 'card_cents' => 1000, 'transfer_cents' => 2500, 'service_cents' => 0 ),
+				array( 'method' => 'cash', 'total_cents' => 2000, 'service_cents' => 2000 ), // vana makse ilma osadeta
+			),
+			array(
+				array( 'kind' => 'material', 'total_cents' => '1350' ),
+				array( 'kind' => 'product', 'total_cents' => 4500 ),
+			)
+		);
+		$this->assertSame( array( 'cash' => 3000, 'card' => 4350, 'transfer' => 2500 ), $r['methods'] );
+		$this->assertSame( array( 'cash' => 2, 'card' => 2, 'transfer' => 1 ), $r['counts'] );
+		$this->assertSame( array( 'service' => 4000, 'product' => 4500, 'material' => 1350 ), $r['kinds'] );
+		$this->assertSame( 9850, $r['total'] );
+		$this->assertSame( $r['total'], array_sum( $r['kinds'] ) );
+		$this->assertSame( 3, $r['count'] );
+	}
+
 	public function test_kviitungi_kiri_sisaldab_ridu_ja_kogusummat(): void {
 		$html = Kassa::receipt_html( array( 'Klient: Mari <Tamm>' ), array( array( 'label' => 'Juukselõikus', 'qty' => '1', 'total' => '20 €' ), array( 'label' => 'Värv', 'qty' => '45 g', 'total' => '13,50 €' ) ), '33,50 €' );
 		$this->assertSame( true, str_contains( $html, 'Juukselõikus' ) );
