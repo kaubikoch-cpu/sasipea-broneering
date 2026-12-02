@@ -421,7 +421,7 @@ final class Kassa {
 			echo '</tr>';
 		}
 		if ( ! $t['booking_id'] && ! $sales ) {
-			echo '<tr><td colspan="4">' . esc_html__( 'Arvel pole veel ühtegi rida. Lisa allpool toode või materjal.', 'sasipea-broneering' ) . '</td></tr>';
+			echo '<tr><td colspan="4">' . esc_html__( 'Arvel pole veel ühtegi rida. Lisa allpool toode.', 'sasipea-broneering' ) . '</td></tr>';
 		}
 		echo '</tbody></table>';
 
@@ -432,22 +432,22 @@ final class Kassa {
 			echo '<script src="' . esc_url( SB_URL . 'assets/js/colors.js?ver=' . SB_VERSION ) . '"></script>'; // phpcs:ignore WordPress.WP.EnqueuedResources
 		}
 		if ( $open ) {
-			echo '<h3>' . esc_html__( 'Lisa materjal või toode', 'sasipea-broneering' ) . '</h3>';
+			// Ainult toodete müük: materjal (värv, vesinik, pulber) lisatakse ülal värvide kastist grammidega.
+			echo '<h3>' . esc_html__( 'Lisa toode', 'sasipea-broneering' ) . '</h3>';
 			self::form_open( 'add', 'sb-k-add' );
 			echo '<input type="hidden" name="arve" value="' . (int) $t['id'] . '">';
-			echo '<label>' . esc_html__( 'Mida', 'sasipea-broneering' ) . '<select name="item"><option value="">' . esc_html__( '— vali —', 'sasipea-broneering' ) . '</option><optgroup label="' . esc_attr__( 'Materjal (grammides)', 'sasipea-broneering' ) . '">';
-			foreach ( (array) $set['materials'] as $mat ) {
-				printf( '<option value="material:%s">%s (%s/g)</option>', esc_attr( $mat['id'] ), esc_html( $mat['name'] ), esc_html( Settings::money( (int) $mat['cents_per_g'] ) ) );
+			$own = Repo::products();
+			if ( $own ) {
+				echo '<label>' . esc_html__( 'Toode', 'sasipea-broneering' ) . '<select name="item"><option value="">' . esc_html__( '— vali —', 'sasipea-broneering' ) . '</option>';
+				foreach ( $own as $p ) {
+					printf( '<option value="product:%d">%s (%s)</option>', (int) $p['id'], esc_html( $p['name'] ), esc_html( $p['price_label'] ) );
+				}
+				echo '</select></label>';
 			}
-			echo '</optgroup><optgroup label="' . esc_attr__( 'Tooted (tükkides)', 'sasipea-broneering' ) . '">';
-			foreach ( Repo::products() as $p ) {
-				printf( '<option value="product:%d">%s (%s)</option>', (int) $p['id'], esc_html( $p['name'] ), esc_html( $p['price_label'] ) );
-			}
-			echo '</optgroup></select></label>';
 			if ( Integrations\Woo::enabled() ) {
-				echo '<label class="sb-k-shop">' . esc_html__( 'või otsi poest: nimi, triipkood või tootekood', 'sasipea-broneering' ) . '<input id="sb-k-shop" name="shop_code" autocomplete="off" placeholder="' . esc_attr__( 'nt šampoon või 4040218838664', 'sasipea-broneering' ) . '" data-rest="' . esc_url( rest_url( 'sasipea/v1/admin/shop-search' ) ) . '" data-nonce="' . esc_attr( wp_create_nonce( 'wp_rest' ) ) . '"><input type="hidden" name="shop_key" id="sb-k-shop-key"><span id="sb-k-shop-list" class="sb-k-hits" role="listbox" aria-live="polite"></span></label>';
+				echo '<label class="sb-k-shop">' . esc_html( $own ? __( 'või otsi poest: nimi, triipkood või tootekood', 'sasipea-broneering' ) : __( 'Otsi poest: nimi, triipkood või tootekood', 'sasipea-broneering' ) ) . '<input id="sb-k-shop" name="shop_code" autocomplete="off" placeholder="' . esc_attr__( 'nt šampoon või 4040218838664', 'sasipea-broneering' ) . '" data-rest="' . esc_url( rest_url( 'sasipea/v1/admin/shop-search' ) ) . '" data-nonce="' . esc_attr( wp_create_nonce( 'wp_rest' ) ) . '"><input type="hidden" name="shop_key" id="sb-k-shop-key"><span id="sb-k-shop-list" class="sb-k-hits" role="listbox" aria-live="polite"></span></label>';
 			}
-			echo '<label>' . esc_html__( 'Kogus (g või tk)', 'sasipea-broneering' ) . '<input name="qty" inputmode="decimal" value="1" style="width:90px" required></label><button class="button" type="submit">' . esc_html__( 'Lisa arvele', 'sasipea-broneering' ) . '</button></form>';
+			echo '<label>' . esc_html__( 'Kogus (tk)', 'sasipea-broneering' ) . '<input name="qty" inputmode="decimal" value="1" style="width:90px" required></label><button class="button" type="submit">' . esc_html__( 'Lisa arvele', 'sasipea-broneering' ) . '</button></form>';
 			if ( Integrations\Woo::enabled() ) {
 				echo '<p class="description">' . esc_html__( 'Poe laost müües tehakse veebipoodi kohe tellimus ja ladu väheneb. Rea eemaldamine või arve kustutamine tühistab tellimuse ja toode tuleb lattu tagasi.', 'sasipea-broneering' ) . '</p>';
 				$i18n = array(
