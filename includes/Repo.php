@@ -715,15 +715,34 @@ final class Repo {
 	/* ---------- Kliendid ---------- */
 
 	/** Leiab kliendi e-posti või telefoni järgi või loob uue. */
+	/**
+	 * Vali ridade hulgast (uuemad eespool) see, mille eesnimi klapib; 0, kui sellist pole.
+	 * Võrdlus ei arvesta suurtähti ega tühikuid.
+	 *
+	 * @param array<int,array{id:mixed,first_name:mixed}> $rows
+	 */
+	public static function same_person( array $rows, string $first_name ): int {
+		$norm = static fn( string $s ): string => mb_strtolower( trim( (string) preg_replace( '/\s+/u', ' ', $s ) ) );
+		$want = $norm( $first_name );
+		foreach ( $rows as $r ) {
+			if ( '' !== $want && $norm( (string) $r['first_name'] ) === $want ) {
+				return (int) $r['id'];
+			}
+		}
+		return 0;
+	}
+
 	public static function upsert_client( array $c ): int {
 		global $wpdb;
 		$now = self::utc( time() );
 		$id  = 0;
+		// Sama e-post või telefon EI tähenda alati sama inimest (ema broneerib tütrele): olemasolev kliendikaart
+		// võetakse kasutusele ainult siis, kui ka eesnimi klapib. Muidu tehakse uus kaart ja vana jääb puutumata.
 		if ( $c['email'] !== '' ) {
-			$id = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM ' . self::t( 'clients' ) . ' WHERE email = %s AND anonymized_at IS NULL ORDER BY id DESC LIMIT 1', $c['email'] ) );
+			$id = self::same_person( (array) $wpdb->get_results( $wpdb->prepare( 'SELECT id, first_name FROM ' . self::t( 'clients' ) . ' WHERE email = %s AND anonymized_at IS NULL ORDER BY id DESC LIMIT 50', $c['email'] ), ARRAY_A ), (string) $c['first_name'] );
 		}
 		if ( ! $id && $c['phone'] !== '' ) {
-			$id = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM ' . self::t( 'clients' ) . ' WHERE phone = %s AND anonymized_at IS NULL ORDER BY id DESC LIMIT 1', $c['phone'] ) );
+			$id = self::same_person( (array) $wpdb->get_results( $wpdb->prepare( 'SELECT id, first_name FROM ' . self::t( 'clients' ) . ' WHERE phone = %s AND anonymized_at IS NULL ORDER BY id DESC LIMIT 50', $c['phone'] ), ARRAY_A ), (string) $c['first_name'] );
 		}
 		$data = array(
 			'first_name'      => $c['first_name'],
@@ -737,6 +756,12 @@ final class Repo {
 			$data['model_id'] = $model_id;
 		}
 		if ( $id ) {
+			// Tühi väli (nt töötaja lisas broneeringu ainult eesnimega) ei kustuta kliendikaardil olevat infot.
+			foreach ( array( 'last_name', 'phone', 'email' ) as $k ) {
+				if ( '' === (string) $data[ $k ] ) {
+					unset( $data[ $k ] );
+				}
+			}
 			$wpdb->update( self::t( 'clients' ), $data, array( 'id' => $id ) );
 			return $id;
 		}

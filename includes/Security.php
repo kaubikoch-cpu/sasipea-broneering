@@ -26,6 +26,22 @@ final class Security {
 		return true;
 	}
 
+	/** Kas piirang on täis (ilma loendurit suurendamata). */
+	public static function limited( string $bucket, int $max ): bool {
+		return (int) get_transient( 'sb_rl_' . $bucket . '_' . self::ip_hash() ) >= $max;
+	}
+
+	/** Suurenda loendurit (nt ebaõnnestunud sisselogimine). */
+	public static function hit( string $bucket, int $window ): void {
+		$key = 'sb_rl_' . $bucket . '_' . self::ip_hash();
+		set_transient( $key, (int) get_transient( $key ) + 1, $window );
+	}
+
+	/** Kas "Y-m-d" on päriselt olemasolev kuupäev (2026-02-31 ja 2026-13-01 ei ole). */
+	public static function valid_date( string $d ): bool {
+		return 1 === preg_match( '/^(\d{4})-(\d{2})-(\d{2})$/', $d, $m ) && checkdate( (int) $m[2], (int) $m[3], (int) $m[1] );
+	}
+
 	/** REST nonce kontroll avalikele POST päringutele. */
 	public static function check_nonce( \WP_REST_Request $req ): bool {
 		$nonce = $req->get_header( 'X-WP-Nonce' );

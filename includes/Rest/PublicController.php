@@ -152,6 +152,9 @@ final class PublicController {
 		if ( $staff && array_diff( Repo::ids_of( $service ), Repo::staff_service_ids( $staff ) ) ) {
 			return array();
 		}
+		if ( ! Security::valid_date( $req['month'] . '-01' ) ) {
+			return new \WP_Error( 'sb_invalid', __( 'Vigane kuupäev.', 'sasipea-broneering' ), array( 'status' => 400 ) );
+		}
 		$first = new \DateTimeImmutable( $req['month'] . '-01', Settings::tz() );
 		$out   = array();
 		for ( $d = $first; $d->format( 'm' ) === $first->format( 'm' ); $d = $d->modify( '+1 day' ) ) {
@@ -171,6 +174,9 @@ final class PublicController {
 		if ( ! $service || $service['hidden'] ) {
 			return new \WP_Error( 'sb_service', __( 'Teenust ei leitud.', 'sasipea-broneering' ), array( 'status' => 404 ) );
 		}
+		if ( ! Security::valid_date( (string) $req['date'] ) ) {
+			return new \WP_Error( 'sb_invalid', __( 'Vigane kuupäev.', 'sasipea-broneering' ), array( 'status' => 400 ) );
+		}
 		$staff   = (int) $req['staff'];
 		$exclude = 0;
 		if ( $req['exclude'] ) {
@@ -182,12 +188,18 @@ final class PublicController {
 	}
 
 	private static function str( \WP_REST_Request $req, string $k, int $max = 190 ): string {
-		return mb_substr( trim( sanitize_text_field( (string) $req->get_param( $k ) ) ), 0, $max );
+		return mb_substr( trim( sanitize_text_field( self::scalar( $req, $k ) ) ), 0, $max );
+	}
+
+	/** Parameeter tekstina; massiiv või objekt loetakse tühjaks. */
+	private static function scalar( \WP_REST_Request $req, string $k ): string {
+		$v = $req->get_param( $k );
+		return is_scalar( $v ) ? (string) $v : '';
 	}
 
 	public static function create( \WP_REST_Request $req ) {
 		// Honeypot: päris inimene välja "website" ei näe ega täida.
-		if ( '' !== (string) $req->get_param( 'website' ) ) {
+		if ( '' !== self::scalar( $req, 'website' ) ) {
 			return new \WP_Error( 'sb_spam', __( 'Broneering ebaõnnestus.', 'sasipea-broneering' ), array( 'status' => 400 ) );
 		}
 		// Liiga kiire täitmine (alla 4 sekundi) viitab robotile.
@@ -195,16 +207,11 @@ final class PublicController {
 		if ( $elapsed > 0 && $elapsed < 4 ) {
 			return new \WP_Error( 'sb_spam', __( 'Broneering ebaõnnestus.', 'sasipea-broneering' ), array( 'status' => 400 ) );
 		}
-		$rl = Security::rate_limit( 'book', 8, HOUR_IN_SECONDS );
-		if ( is_wp_error( $rl ) ) {
-			return $rl;
-		}
-
 		$client = array(
 			'first_name' => self::str( $req, 'first_name', 100 ),
 			'last_name'  => self::str( $req, 'last_name', 100 ),
 			'phone'      => Security::clean_phone( self::str( $req, 'phone', 40 ) ),
-			'email'      => sanitize_email( (string) $req->get_param( 'email' ) ),
+			'email'      => sanitize_email( self::scalar( $req, 'email' ) ),
 		);
 		$errors = array();
 		if ( '' === $client['first_name'] ) {
@@ -225,14 +232,19 @@ final class PublicController {
 		if ( $errors ) {
 			return new \WP_Error( 'sb_invalid', __( 'Palun paranda vormi vead.', 'sasipea-broneering' ), array( 'status' => 400, 'fields' => $errors ) );
 		}
+		// Piirang loeb ainult korrektselt täidetud vormi saatmisi, mitte vea parandamisi.
+		$rl = Security::rate_limit( 'book', 8, HOUR_IN_SECONDS );
+		if ( is_wp_error( $rl ) ) {
+			return $rl;
+		}
 
 		$res = BookingService::create(
 			array(
-				'service_id' => preg_match( '/^\d+(,\d+)*$/', (string) $req->get_param( 'service' ) ) ? (string) $req->get_param( 'service' ) : '',
+				'service_id' => preg_match( '/^\d+(,\d+)*$/', self::scalar( $req, 'service' ) ) ? self::scalar( $req, 'service' ) : '',
 				'staff_id'   => (int) $req->get_param( 'staff' ),
 				'start'      => (int) $req->get_param( 'start' ),
 				'client'     => $client,
-				'comment'    => mb_substr( sanitize_textarea_field( (string) $req->get_param( 'comment' ) ), 0, 1000 ),
+				'comment'    => mb_substr( sanitize_textarea_field( self::scalar( $req, 'comment' ) ), 0, 1000 ),
 				'consents'   => array(
 					'privacy' => true,
 					'models'  => rest_sanitize_boolean( $req->get_param( 'models' ) ),

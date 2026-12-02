@@ -15,6 +15,19 @@ final class UsersTest extends TestCase {
 		$this->assertSame( null, Users::managed_role( array() ) );
 	}
 
+	public function test_olemasolevale_tootaja_kontole_saab_salongi_rolli_juurde(): void {
+		$staff = array( 'sl_tootaja' );
+		// Muude tööde töötaja, kellest saab ka juhendaja: sama konto.
+		$this->assertSame( true, Users::adoptable( array( 'sl_tootaja' ), $staff ) );
+		$this->assertSame( true, Users::adoptable( array( 'subscriber' ), $staff ) );
+		$this->assertSame( true, Users::adoptable( array(), $staff ) );
+		// Adminni, muu rolliga kontot ega juba salongi rolliga kontot siit ei puututa.
+		$this->assertSame( false, Users::adoptable( array( 'administrator' ), $staff ) );
+		$this->assertSame( false, Users::adoptable( array( 'sl_tootaja', 'editor' ), $staff ) );
+		$this->assertSame( false, Users::adoptable( array( 'shop_manager' ), $staff ) );
+		$this->assertSame( false, Users::adoptable( array( 'sl_tootaja', 'sb_juhendaja' ), $staff ) );
+	}
+
 	public function test_kasutajanimi_e_posti_algusest(): void {
 		$this->assertSame( 'mari.tamm', Users::login_base( 'Mari.Tamm@example.test' ) );
 		$this->assertSame( 'marisalong', Users::login_base( 'mari+salong@example.test' ) );

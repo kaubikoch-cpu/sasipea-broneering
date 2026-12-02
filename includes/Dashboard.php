@@ -14,6 +14,7 @@ final class Dashboard {
 
 	public static function init(): void {
 		add_action( 'template_redirect', array( self::class, 'maybe_render' ), 0 );
+		add_filter( 'request', array( self::class, 'clean_query_vars' ) );
 		add_filter( 'show_admin_bar', array( self::class, 'admin_bar' ) );
 		add_action( 'admin_init', array( self::class, 'keep_out_of_admin' ) );
 		add_filter( 'login_redirect', array( self::class, 'login_redirect' ), 10, 3 );
@@ -155,6 +156,15 @@ final class Dashboard {
 			return self::url();
 		}
 		return $to;
+	}
+
+	/** Töölaua aadressi parameetrid (nt kassa ?day=2026-12-02) ei ole WordPressi postituste päringu osad. */
+	public static function clean_query_vars( $vars ) {
+		$uri = isset( $_SERVER['REQUEST_URI'] ) ? esc_url_raw( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '';
+		if ( is_array( $vars ) && self::is_dashboard_uri( $uri ) ) {
+			unset( $vars['day'], $vars['m'], $vars['year'], $vars['monthnum'] );
+		}
+		return $vars;
 	}
 
 	public static function can_view(): bool {
@@ -465,8 +475,8 @@ final class Dashboard {
 		if ( ! isset( $_POST['_sbnonce'] ) || ! wp_verify_nonce( sanitize_key( wp_unslash( $_POST['_sbnonce'] ) ), 'sb_login' ) ) {
 			return __( 'Leht aegus. Proovi uuesti.', 'sasipea-broneering' );
 		}
-		$limit = Security::rate_limit( 'login', 10, 10 * MINUTE_IN_SECONDS );
-		if ( is_wp_error( $limit ) ) {
+		// Loetakse ainult ebaõnnestunud katseid: salongis logib mitu inimest sisse samast võrgust (sama IP).
+		if ( Security::limited( 'login', 20 ) ) {
 			return __( 'Liiga palju katseid. Proovi kümne minuti pärast uuesti.', 'sasipea-broneering' );
 		}
 		$login = isset( $_POST['log'] ) ? sanitize_text_field( wp_unslash( $_POST['log'] ) ) : '';
@@ -483,6 +493,7 @@ final class Dashboard {
 			is_ssl()
 		);
 		if ( is_wp_error( $user ) ) {
+			Security::hit( 'login', 10 * MINUTE_IN_SECONDS );
 			return $bad;
 		}
 		wp_safe_redirect( self::url() );

@@ -8,7 +8,7 @@ Töötajate muude tööde (e-pood, sotsiaalmeedia, ladu, koolitused jms) ja lisa
 
 ## Paigaldamine
 
-1. WordPressi adminis: Pluginad → Lisa uus → Laadi plugin üles → `sasipea-lisatood-0.3.0.zip` → Aktiveeri.
+1. WordPressi adminis: Pluginad → Lisa uus → Laadi plugin üles → `sasipea-lisatood-0.3.1.zip` → Aktiveeri.
 2. Ava `<lehe aadress>/tood/` ja logi sisse admini kontoga.
 3. Töötajad: kontrolli nimed ja e-postid, lisa tunnihinnad, vajuta „Loo konto ja saada kutse“.
 4. Seaded: Google'i kalender (vt allpool).
@@ -47,3 +47,8 @@ Töötajatele ja endale jaga kalendreid Google'is tavalisel viisil, et need olek
 - Lehe adminil (õigus `manage_options`) on menüüs link **WordPressi töölaud**. Töötajad seda ei näe.
 - Kui inimesel on ligipääs ka salongi töölauale (nt juhendaja, kes on ühtlasi töötaja), tekib menüü ülaossa vahetaja **Broneerimine | Muud tööd**. Kumbki pool näitab ainult seda, mida tema roll seal lubab.
 - Sidumine on nõrk: plugin lisab end filtrisse `sasipea_apps` ja loeb sealt teiste ridu. Broneerimisplugina koodi ei kutsuta. Kui broneerimisplugin on väljas või katki, kaob lihtsalt vahetaja ja see plugin töötab edasi.
+
+## 0.3.1
+
+- Ainult töötaja rolliga inimene ei näe enam WordPressi töölauda (`/wp-admin/` suunab lehele `/tood/`). Varem pääses ta WordPressi profiililehele.
+- Zip ei sisalda enam testide kausta; testijooksja töötab ainult käsurealt.

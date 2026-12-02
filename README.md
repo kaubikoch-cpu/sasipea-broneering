@@ -1,6 +1,6 @@
 # Sasipea Broneering
 
-Sasipea Akadeemia online-broneerimine ja päevaplaan WordPressi pluginana. Versioon 0.20.0 (1. etapp + kuu töögraafik, tasemed, tasude arvestus, veebipoe ladu, käibemaksu aruanne, oma töölaud /salong/ sidumine modellide andmebaasiga ja kassa).
+Sasipea Akadeemia online-broneerimine ja päevaplaan WordPressi pluginana. Versioon 0.20.1 (1. etapp + kuu töögraafik, tasemed, tasude arvestus, veebipoe ladu, käibemaksu aruanne, oma töölaud /salong/ sidumine modellide andmebaasiga ja kassa).
 
 **NB! Paigalda esmalt staging-keskkonda, mitte päris lehele.**
 
@@ -220,3 +220,15 @@ Nupp töötab lehel, kuhu plugin on paigaldatud.
 - Kui inimesel on ligipääs ka teise Sasipea pluginasse (nt Sasipea Lisatööd), tekib menüü ülaossa vahetaja **Broneerimine | Muud tööd**. Ühe ligipääsuga inimene vahetajat ei näe.
 - Sidumine on nõrk: plugin lisab end filtrisse `sasipea_apps` (`label`, `url`, `order`) ainult siis, kui praegusel kasutajal on töölauale õigus. Teise plugina koodi ei kutsuta, seega töötab kumbki ka üksi.
 - Filter `sasipea_staff_roles` ütleb, millised teiste pluginate rollid ei ava WP adminni (vaikimisi `sl_tootaja`). Nii jääb juhendaja, kes on ka lisatööde töötaja, ikka töölauale.
+
+## 0.20.1: parandused enne päris kasutust
+
+Leitud põhjaliku läbitestimisega päris WordPressis (MariaDB), kõik on kontrollitud ka pärast parandust.
+
+- **Sisselogimise piirang** loeb nüüd ainult ebaõnnestunud katseid (20 tk 10 minuti jooksul ühelt IP-lt). Varem loeti ka õnnestunud sisselogimisi, nii et salongi ühisest võrgust sai 10 minuti jooksul sisse ainult 10 inimest.
+- **Kliendikaart**: sama telefon või e-post ei tähenda enam automaatselt sama inimest. Kui eesnimi erineb (ema broneerib tütrele), tehakse uus kliendikaart ja vana kliendi nimi, ajalugu ja värviretseptid jäävad puutumata. Tühi väli ei kustuta enam kliendikaardil olevat perekonnanime, telefoni ega e-posti.
+- **Kasutajad**: inimesele, kellel on juba konto teise Sasipea plugina kaudu (muude tööde töötaja), saab töölaualt salongi rolli juurde anda. Varem tuli teade "Selle e-posti aadressiga konto on juba olemas". Adminni ja muude rollidega kontosid siit endiselt ei puututa.
+- Avalik API: vigane kuupäev (nt `2026-13`) annab vea 400, mitte PHP vea 500. Massiiv tekstivälja asemel lükatakse tagasi. Broneerimise päringupiirang loeb ainult korrektselt täidetud vormi saatmisi.
+- Töölaua aadressi `?day=` ei satu enam WordPressi enda päringusse (PHP teade logis).
+- Telefonis: Tasude ja Käibemaksu vaade ei lähe enam ekraanist laiemaks, laiad tabelid on keritavad.
+- Zip ei sisalda enam testide kausta (testid sai veebist käivitada); testijooksja töötab ainult käsurealt.

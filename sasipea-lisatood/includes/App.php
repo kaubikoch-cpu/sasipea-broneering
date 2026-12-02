@@ -11,6 +11,7 @@ final class App {
 		add_filter( 'login_redirect', array( self::class, 'login_redirect' ), 30, 3 );
 		add_filter( 'show_admin_bar', array( self::class, 'admin_bar' ) );
 		add_action( 'admin_menu', array( self::class, 'admin_menu' ) );
+		add_action( 'admin_init', array( self::class, 'keep_out_of_admin' ) );
 		add_filter( 'sasipea_apps', array( self::class, 'register_app' ) );
 		add_filter( 'sasipea_staff_roles', array( self::class, 'staff_roles' ) );
 	}
@@ -85,6 +86,22 @@ final class App {
 			return self::url();
 		}
 		return $to;
+	}
+
+	/** Ainult töötaja rolliga inimene WordPressi töölauda ei näe: suuname ta oma lehele. */
+	public static function keep_out_of_admin(): void {
+		global $pagenow;
+		if ( wp_doing_ajax() || 'admin-post.php' === $pagenow ) {
+			return;
+		}
+		$u = wp_get_current_user();
+		if ( ! $u->exists() || user_can( $u, 'manage_options' ) || user_can( $u, 'sl_manage' ) ) {
+			return;
+		}
+		if ( Calc::roles_only_employee( (array) $u->roles, Install::ROLE ) ) {
+			wp_safe_redirect( self::url() );
+			exit;
+		}
 	}
 
 	public static function admin_bar( $show ) {
