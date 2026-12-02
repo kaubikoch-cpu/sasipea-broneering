@@ -277,6 +277,25 @@
 		b.phone ? h('span', null, b.phone) : null);
 		el.addEventListener('click', function (ev) { ev.stopPropagation(); if (!el._dragged) openBooking(b.id); el._dragged = false; });
 		if (C.canManage && !cancelled) { enableDrag(el, b, lo); enableResize(el, b); }
+		if (C.canDelete && cancelled) el.appendChild(trashButton(b, 'span'));
+		return el;
+	}
+
+	/* Tühistatud broneeringu päris kustutamine (ainult administraator ja omanik), alati kinnitusega. */
+	var TRASH = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>';
+	function deleteBooking(b, after) {
+		var who = (b.client || 'Broneering') + ', ' + b.date.split('-').reverse().join('.') + ' ' + b.time + ', ' + b.service;
+		if (!window.confirm('Kas kustutada see tühistatud broneering päriselt?\n\n' + who + '\n\nKustutatud broneeringut ei saa taastada.')) return;
+		api('admin/bookings/' + b.id, 'DELETE').then(function () { if (after) after(); toast('Broneering kustutatud'); load(); }).catch(function (e) { toast(e.message, true); });
+	}
+	function trashButton(b, tag, after, text) {
+		var label = 'Kustuta tühistatud broneering päriselt';
+		var el = h(tag, { class: 'sb-p-trash' + (text ? ' has-text' : ''), title: label, 'aria-label': label });
+		if (tag === 'button') el.type = 'button'; else { el.setAttribute('role', 'button'); el.tabIndex = 0; }
+		el.innerHTML = TRASH;
+		if (text) el.appendChild(h('span', null, text));
+		el.addEventListener('click', function (ev) { ev.stopPropagation(); ev.preventDefault(); deleteBooking(b, after); });
+		el.addEventListener('keydown', function (ev) { if (tag !== 'button' && (ev.key === 'Enter' || ev.key === ' ')) { ev.stopPropagation(); ev.preventDefault(); deleteBooking(b, after); } });
 		return el;
 	}
 
@@ -709,6 +728,7 @@
 				content.appendChild(statusRow);
 				if (b.email && b.status.indexOf('cancelled') !== 0) content.appendChild(h('p', { class: 'sb-p-notify' }, h('label', null, cancelNote, ' Tühistamisel teavita klienti e-kirjaga')));
 				content.appendChild(h('p', null, h('button', { type: 'button', class: 'button', onclick: function () { dlg.close(); bookingDialog(b, {}); } }, 'Muuda aega, juuksuriõpilast või teenust')));
+				if (C.canDelete && b.status.indexOf('cancelled') === 0) content.appendChild(h('p', null, trashButton(b, 'button', function () { dlg.close(); }, 'Kustuta broneering päriselt')));
 				var sales = salesBox(b);
 				content.appendChild(window.SBColors.box(b, { api: api, colorsUrl: C.colorsUrl, onChange: sales.sbDraw }));
 				content.appendChild(sales);
