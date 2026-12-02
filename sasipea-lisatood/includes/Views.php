@@ -637,6 +637,11 @@ final class Views {
 		$rates = Repo::rates();
 		$edit  = isset( $_GET['id'] ) ? (int) $_GET['id'] : 0; // phpcs:ignore
 		echo '<h1>Töötajad</h1>';
+		// Kui broneerimisplugin on sees, on kõik inimesed ühes kohas seal; see leht jääb muude tööde seadete jaoks.
+		$team = (string) apply_filters( 'sasipea_people_url', '' );
+		if ( '' !== $team ) {
+			echo '<div class="sl-note">Kogu meeskond (juuksuriõpilased, juhendajad, kontod ja palgalehed) on ühes kohas: <a href="' . esc_url( $team ) . '">Meeskond</a>. Siin on ainult muude tööde töötajad ja nende tunnihinnad.</div>';
+		}
 		foreach ( $emps + array( 0 => array( 'id' => 0, 'name' => '', 'email' => '', 'color' => 7, 'active' => 1, 'user_id' => null, 'invited_at' => null ) ) as $id => $emp ) {
 			$now = Calc::rate_for( $rates[ $id ] ?? array(), Calc::today() );
 			echo '<details class="sl-card sl-emp"' . ( ( $edit === $id && $id ) ? ' open' : '' ) . '><summary>';
@@ -666,6 +671,40 @@ final class Views {
 			}
 			echo '</details>';
 		}
+	}
+
+	/**
+	 * Jaotis "Muud tööd" inimese kaardil teises Sasipea pluginas (vt App::person_sections).
+	 *
+	 * @param ?array $emp    töötaja rida või null, kui ta ei ole veel muude tööde töötaja
+	 * @param string $return aadress, kuhu pärast salvestamist tagasi minna
+	 */
+	public static function person_section( ?array $emp, int $user_id, string $return ): string {
+		$ret = array( 'sl_return' => $return );
+		if ( ! $emp || ! (int) $emp['active'] ) {
+			return '<p>' . ( $emp ? 'On muude tööde töötaja, aga mitteaktiivne: uusi kandeid teha ei saa.' : 'Ei ole muude tööde töötaja: tunde ja lisatasu talle ei arvestata.' ) . '</p>'
+				. self::form( 'emp_quick', $ret + array( 'user_id' => $user_id, 'mode' => 'on' ) ) . '<button class="button" type="submit">' . ( $emp ? 'Tee uuesti aktiivseks' : 'Lisa muude tööde töötajaks' ) . '</button></form>';
+		}
+		$id    = (int) $emp['id'];
+		$rates = Repo::rates()[ $id ] ?? array();
+		$now   = Calc::rate_for( $rates, Calc::today() );
+		$out   = '<p><span class="sb-prof-state is-on">Aktiivne</span> Tunnihind praegu: <strong>' . self::h( null === $now ? 'määramata' : Calc::eur( $now ) . ' / h' ) . '</strong></p>';
+		if ( $rates ) {
+			$out .= '<table class="widefat striped" style="max-width:420px;margin-bottom:12px"><tbody>';
+			foreach ( $rates as $r ) {
+				$out .= '<tr><td>alates ' . self::h( gmdate( 'd.m.Y', strtotime( $r['valid_from'] ) ) ) . '</td><td style="text-align:right">' . self::h( Calc::eur( (int) $r['rate_cents'] ) ) . '</td></tr>';
+			}
+			$out .= '</tbody></table>';
+		}
+		$out .= self::form( 'rate_add', $ret + array( 'employee_id' => $id ) ) . '<p><label>Uus tunnihind (€, bruto) <input type="text" name="rate" inputmode="decimal" placeholder="12,50" required style="width:90px"></label> <label>kehtib alates <input type="date" name="valid_from" value="' . esc_attr( Calc::today() ) . '" required></label> <button class="button" type="submit">Lisa tunnihind</button></p></form>';
+		$out .= '<p class="description">Uus hind ei muuda varasemate kuupäevade arvestust.</p>';
+		$out .= '<p><a class="button" href="' . esc_url( App::url( 'tootajad', array( 'id' => $id ) ) ) . '">Ava muude tööde lehel</a> ';
+		$out .= '</p>';
+		if ( is_email( (string) $emp['email'] ) ) {
+			$out .= self::form( 'emp_invite', $ret + array( 'id' => $id ), 'onsubmit="return confirm(\'Kas saata kutse e-kiri aadressile ' . esc_attr( esc_js( (string) $emp['email'] ) ) . '?\')"' ) . '<button class="button" type="submit">Saada muude tööde kutse e-kiri</button> <span class="description">' . ( $emp['invited_at'] ? 'Viimati saadetud ' . self::h( gmdate( 'd.m.Y', strtotime( $emp['invited_at'] ) ) ) . '.' : 'Kutset ei ole saadetud.' ) . '</span></form>';
+		}
+		$out .= self::form( 'emp_quick', $ret + array( 'user_id' => $user_id, 'mode' => 'off' ) ) . '<button class="button button-small" type="submit">Eemalda muude tööde töötajate hulgast</button></form>';
+		return $out;
 	}
 
 	public static function types(): void {

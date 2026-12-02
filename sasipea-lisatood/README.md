@@ -60,3 +60,10 @@ Broneerimisplugina avalehel (0.21.0, seade "Lehe kujundus") on sisselogimise kaa
 ## 0.3.3
 
 Kuu kinnitatud lisatasu on nähtav ka broneerimisplugina töötaja kaardil (Palgalehed, Broneering 0.22.0). Sidumine on nõrk: see plugin vastab filtrile `sasipea_pay_extra` ja broneerimisplugina koodi ei kutsu.
+
+## 0.4.0
+
+- Ühine Meeskonna vaade broneerimispluginaga (0.27.0), nõrga sidumisega: see plugin annab filtritesse oma töötajad (`sasipea_people`), rolli "Muude tööde töötaja" lisamise vormi (`sasipea_person_roles`, `sasipea_person_add`) ja jaotise "Muud tööd" inimese kaardile (`sasipea_person_sections`: lisa töötajaks, tunnihind, kutse, eemalda).
+- Kaardilt tulnud vormid (`sl_return`) viivad pärast salvestamist kaardile tagasi; teade läheb kaasa.
+- Vaade Töötajad töötab endiselt ka üksi; kui broneerimisplugin on sees, on seal viide Meeskonnale.
+- Ilma kutseta loodud konto saab kutse kirjas parooli seadmise lingi.

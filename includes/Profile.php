@@ -26,18 +26,87 @@ final class Profile {
 	private const PHOTO_MAX = 8 * 1024 * 1024;
 
 	public static function init(): void {
-		add_action( 'admin_post_sb_profile_save', array( self::class, 'handle_save' ) );
+		foreach ( array( 'save' => 'handle_save', 'add' => 'handle_add', 'staff' => 'handle_make_staff' ) as $a => $fn ) {
+			add_action( 'admin_post_sb_profile_' . $a, array( self::class, $fn ) );
+		}
+		add_filter( 'sasipea_people_url', array( self::class, 'people_url' ) );
+	}
+
+	/** Teised Sasipea pluginad lingivad oma töötajate lehelt siia (ainult omanikule). */
+	public static function people_url( $url ) {
+		return current_user_can( 'sb_manage_settings' ) ? Dashboard::url( 'meeskond' ) : $url;
 	}
 
 	/** @return array<string,string> */
 	public static function tabs(): array {
 		return array(
-			'pohiandmed'  => __( 'Põhiandmed', 'sasipea-broneering' ),
-			'konto'       => __( 'Kasutajakonto', 'sasipea-broneering' ),
+			'pohiandmed'   => __( 'Põhiandmed', 'sasipea-broneering' ),
+			'rollid'       => __( 'Rollid ja konto', 'sasipea-broneering' ),
+			'broneerimine' => __( 'Broneerimine', 'sasipea-broneering' ),
 			'broneeringud' => __( 'Aktiivsed broneeringud', 'sasipea-broneering' ),
-			'palk'        => __( 'Palga andmed', 'sasipea-broneering' ),
-			'palgalehed'  => __( 'Palgalehed', 'sasipea-broneering' ),
+			'palk'         => __( 'Palga andmed', 'sasipea-broneering' ),
+			'palgalehed'   => __( 'Palgalehed', 'sasipea-broneering' ),
 		);
+	}
+
+	/**
+	 * Vahelehed, mida sellel kaardil näidatakse. Puhas funktsioon (testitav).
+	 *
+	 * @param bool $owner     vaataja on omanik
+	 * @param bool $has_staff inimene on juuksuriõpilane (broneeritav)
+	 * @return string[] vahelehtede võtmed
+	 */
+	public static function card_tabs( bool $owner, bool $has_staff ): array {
+		$out = array( 'pohiandmed', 'rollid' );
+		if ( $has_staff ) {
+			if ( $owner ) {
+				$out[] = 'broneerimine';
+			}
+			$out[] = 'broneeringud';
+		}
+		$out[] = 'palk';
+		$out[] = 'palgalehed';
+		return $out;
+	}
+
+	/**
+	 * Teiste Sasipea pluginate inimesed ühisesse nimekirja (filter `sasipea_people`): vigased read jäetakse välja.
+	 *
+	 * @param mixed $rows
+	 * @return list<array{user_id:int, name:string, email:string, label:string, active:bool, url:string}>
+	 */
+	public static function clean_people( $rows ): array {
+		$out = array();
+		foreach ( is_array( $rows ) ? $rows : array() as $r ) {
+			if ( ! is_array( $r ) || ! isset( $r['name'], $r['label'] ) || ! is_string( $r['name'] ) || ! is_string( $r['label'] ) || '' === trim( $r['name'] ) || '' === trim( $r['label'] ) ) {
+				continue;
+			}
+			$out[] = array(
+				'user_id' => max( 0, (int) ( $r['user_id'] ?? 0 ) ),
+				'name'    => trim( $r['name'] ),
+				'email'   => isset( $r['email'] ) && is_string( $r['email'] ) ? trim( $r['email'] ) : '',
+				'label'   => trim( $r['label'] ),
+				'active'  => ! isset( $r['active'] ) || (bool) $r['active'],
+				'url'     => isset( $r['url'] ) && is_string( $r['url'] ) ? $r['url'] : '',
+			);
+		}
+		return $out;
+	}
+
+	/**
+	 * Teiste pluginate jaotised töötaja kaardil (filter `sasipea_person_sections`): [ title, html ].
+	 *
+	 * @param mixed $rows
+	 * @return list<array{title:string, html:string}>
+	 */
+	public static function clean_sections( $rows ): array {
+		$out = array();
+		foreach ( is_array( $rows ) ? $rows : array() as $r ) {
+			if ( is_array( $r ) && isset( $r['title'], $r['html'] ) && is_string( $r['title'] ) && is_string( $r['html'] ) && '' !== trim( $r['title'] ) ) {
+				$out[] = array( 'title' => trim( $r['title'] ), 'html' => $r['html'] );
+			}
+		}
+		return $out;
 	}
 
 	/* ================= Puhtad funktsioonid (testitavad ilma WordPressita) ================= */
@@ -183,7 +252,15 @@ final class Profile {
 	}
 
 	private static function user_ok( ?\WP_User $u ): bool {
-		return $u instanceof \WP_User && $u->exists() && ( user_can( $u, 'sb_view_own' ) || user_can( $u, 'sb_manage_bookings' ) || user_can( $u, 'sb_manage_settings' ) );
+		if ( ! $u instanceof \WP_User || ! $u->exists() || Kiosk::is_kiosk( $u ) ) {
+			return false;
+		}
+		if ( user_can( $u, 'sb_view_own' ) || user_can( $u, 'sb_manage_bookings' ) || user_can( $u, 'sb_manage_settings' ) ) {
+			return true;
+		}
+		// Teise Sasipea plugina töötaja (nt muude tööde töötaja), kellel salongi töölauale ligipääsu ei ole.
+		$extra = array_map( 'strval', (array) apply_filters( 'sasipea_staff_roles', array( 'sl_tootaja' ) ) );
+		return (bool) array_intersect( (array) $u->roles, $extra );
 	}
 
 	/**
@@ -285,6 +362,9 @@ final class Profile {
 		if ( Users::is_disabled( (int) $u->ID ) ) {
 			return array( 'is-off', __( 'Peatatud', 'sasipea-broneering' ) );
 		}
+		if ( get_user_meta( $u->ID, Users::NO_INVITE, true ) ) {
+			return array( 'is-wait', __( 'Kutse saatmata', 'sasipea-broneering' ) );
+		}
 		$invited = (int) get_user_meta( $u->ID, Users::INVITED, true );
 		if ( $invited ) {
 			/* translators: %s: date */
@@ -357,8 +437,13 @@ final class Profile {
 .sb-prof-list td{vertical-align:middle}
 .sb-prof-list .sb-prof-photo{width:40px;height:40px;font-size:16px;display:inline-flex;vertical-align:middle;margin-right:10px}
 .sb-prof-list a.sb-prof-name{font-weight:600;text-decoration:none}
-.sb-prof-links{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 0 auto}
-@media (max-width:820px){.sb-prof-body{grid-template-columns:minmax(0,1fr);gap:8px}.sb-prof-tabs{flex-direction:row;overflow-x:auto;gap:6px;padding-bottom:6px;margin-top:0}.sb-prof-tabs a{white-space:nowrap;background:rgba(0,0,0,.04)}.sb-prof-links{margin-left:0}}
+.sb-prof-chip{display:inline-block;padding:2px 10px;margin:1px 2px 1px 0;border-radius:999px;background:#f1efe9;color:#3c3a34;font-size:13px;white-space:nowrap}
+.sb-prof-h2{margin:30px 0 8px;padding-top:18px;border-top:1px solid #e3e1da;font-size:17px}
+.sb-prof-pane>.sb-prof-h2:first-child{margin-top:0;padding-top:0;border-top:0}
+.sb-prof-ext form{margin:0 0 10px}
+.sb-prof-list .widefat{margin-top:10px}.sb-prof-list .widefat td:first-child{min-width:210px}.sb-prof-add{margin-left:10px;vertical-align:middle}.sb-prof fieldset{border:0;padding:0;margin:0}
+.sb-kiosk{margin-top:36px;padding-top:8px;border-top:1px solid #dcdcde}.sb-kiosk h3{margin-top:22px}
+@media (max-width:820px){.sb-prof-body{grid-template-columns:minmax(0,1fr);gap:8px}.sb-prof-tabs{flex-direction:row;overflow-x:auto;gap:6px;padding-bottom:6px;margin-top:0}.sb-prof-tabs a{white-space:nowrap;background:rgba(0,0,0,.04)}}
 </style>';
 	}
 
@@ -380,7 +465,72 @@ final class Profile {
 		self::card( $person, 'sb-profile' );
 	}
 
-	/** Vaade "Töötajad" (omanik): nimekiri või ühe inimese kaart. */
+	/**
+	 * Rollide märgid nimekirjas: juuksuriõpilane, töölaua roll ja teiste pluginate rollid.
+	 *
+	 * @param string[] $extra teiste pluginate sildid
+	 * @return string[]
+	 */
+	public static function role_chips( array $person, array $extra = array() ): array {
+		$out = array();
+		if ( $person['staff'] ) {
+			$out[] = __( 'Juuksuriõpilane', 'sasipea-broneering' );
+		}
+		$u = $person['user'];
+		if ( $u ) {
+			$role = Users::managed_role( (array) $u->roles );
+			if ( in_array( 'administrator', (array) $u->roles, true ) ) {
+				$out[] = __( 'Administraator', 'sasipea-broneering' );
+			} elseif ( $role && Roles::PRAKTIKANT !== $role ) {
+				$out[] = Users::roles()[ $role ];
+			} elseif ( ! $role && user_can( $u, 'sb_manage_bookings' ) ) {
+				$out[] = __( 'Juhendaja', 'sasipea-broneering' );
+			}
+		}
+		return array_values( array_unique( array_merge( $out, $extra ) ) );
+	}
+
+	/** Teiste Sasipea pluginate inimesed (nt muude tööde töötajad). Teise plugina viga ei tohi lehte maha võtta. */
+	private static function ext_people(): array {
+		try {
+			return self::clean_people( apply_filters( 'sasipea_people', array() ) );
+		} catch ( \Throwable $e ) {
+			return array();
+		}
+	}
+
+	/** Teiste pluginate rollid, mida saab uuele meeskonnaliikmele kohe anda: võti => nimi. */
+	private static function ext_roles(): array {
+		try {
+			$rows = apply_filters( 'sasipea_person_roles', array() );
+		} catch ( \Throwable $e ) {
+			return array();
+		}
+		$out = array();
+		foreach ( is_array( $rows ) ? $rows : array() as $k => $label ) {
+			if ( is_string( $label ) && '' !== trim( $label ) && '' !== sanitize_key( (string) $k ) ) {
+				$out[ sanitize_key( (string) $k ) ] = trim( $label );
+			}
+		}
+		return $out;
+	}
+
+	/** Teated, mis tulevad teise plugina vormist tagasi (sasipea_ok / sasipea_viga) või kutse saatmisest. */
+	private static function notices(): void {
+		Admin::notice();
+		// phpcs:disable WordPress.Security.NonceVerification
+		if ( isset( $_GET['sb_invited'] ) ) {
+			echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'Kutse saadetud.', 'sasipea-broneering' ) . '</p></div>';
+		}
+		foreach ( array( 'sasipea_ok' => 'notice-success is-dismissible', 'sasipea_viga' => 'notice-error' ) as $k => $cls ) {
+			if ( isset( $_GET[ $k ] ) && is_string( $_GET[ $k ] ) && '' !== $_GET[ $k ] ) {
+				echo '<div class="notice ' . esc_attr( $cls ) . '"><p>' . esc_html( mb_substr( sanitize_text_field( wp_unslash( $_GET[ $k ] ) ), 0, 300 ) ) . '</p></div>';
+			}
+		}
+		// phpcs:enable
+	}
+
+	/** Vaade "Meeskond" (omanik): kõik inimesed ühes nimekirjas või ühe inimese kaart. */
 	public static function page_people(): void {
 		if ( ! current_user_can( 'sb_manage_settings' ) ) {
 			wp_die( esc_html__( 'Sul pole selleks õigust.', 'sasipea-broneering' ), 403 );
@@ -394,9 +544,9 @@ final class Profile {
 			}
 		}
 		self::css();
-		echo '<div class="wrap sb-prof sb-prof-list"><h1>' . esc_html__( 'Töötajad', 'sasipea-broneering' ) . '</h1>';
-		Admin::notice();
-		echo '<p>' . esc_html__( 'Kõik juuksuriõpilased, juhendajad ja omanikud ühes kohas. Ava kaart, et näha põhiandmeid, kontot, broneeringuid, palga andmeid ja palgalehti.', 'sasipea-broneering' ) . '</p>';
+		echo '<div class="wrap sb-prof sb-prof-list"><h1 class="wp-heading-inline">' . esc_html__( 'Meeskond', 'sasipea-broneering' ) . '</h1> <a class="button sb-prof-add" href="#sb-lisa">' . esc_html__( 'Lisa meeskonnaliige', 'sasipea-broneering' ) . '</a><hr class="wp-header-end">';
+		self::notices();
+		echo '<p>' . esc_html__( 'Kõik inimesed ühes kohas: juuksuriõpilased, juhendajad, omanikud ja muude tööde tegijad. Ava kaart, et muuta põhiandmeid, rolle ja kontot, broneerimise seadeid ning näha palga andmeid ja palgalehti.', 'sasipea-broneering' ) . '</p>';
 
 		$people = array();
 		$seen   = array();
@@ -422,20 +572,70 @@ final class Profile {
 			}
 			$p = self::person( 'u' . (int) $u->ID );
 			if ( $p ) {
-				$people[] = $p;
+				$people[]             = $p;
+				$seen[ (int) $u->ID ] = true;
+			}
+		}
+		// Teiste pluginate inimesed: sama konto läheb samale reale, ülejäänud lisatakse nimekirja lõppu.
+		$labels = array();
+		$loose  = array();
+		foreach ( self::ext_people() as $x ) {
+			$uid = $x['user_id'];
+			if ( $uid && ! isset( $seen[ $uid ] ) ) {
+				$p = self::person( 'u' . $uid );
+				if ( $p ) {
+					$people[]     = $p;
+					$seen[ $uid ] = true;
+				}
+			}
+			if ( $uid && isset( $seen[ $uid ] ) ) {
+				$labels[ $uid ][] = $x['label'] . ( $x['active'] ? '' : ' (' . __( 'mitteaktiivne', 'sasipea-broneering' ) . ')' );
+			} else {
+				$loose[] = $x;
 			}
 		}
 
-		echo '<table class="widefat striped"><thead><tr><th>' . esc_html__( 'Nimi', 'sasipea-broneering' ) . '</th><th>' . esc_html__( 'Amet', 'sasipea-broneering' ) . '</th><th>' . esc_html__( 'Telefon', 'sasipea-broneering' ) . '</th><th>' . esc_html__( 'E-post', 'sasipea-broneering' ) . '</th><th>' . esc_html__( 'Konto', 'sasipea-broneering' ) . '</th><th></th></tr></thead><tbody>';
+		$chip = static fn( string $t ): string => '<span class="sb-prof-chip">' . esc_html( $t ) . '</span>';
+		echo '<table class="widefat striped"><thead><tr><th>' . esc_html__( 'Nimi', 'sasipea-broneering' ) . '</th><th>' . esc_html__( 'Rollid', 'sasipea-broneering' ) . '</th><th>' . esc_html__( 'Telefon', 'sasipea-broneering' ) . '</th><th>' . esc_html__( 'E-post', 'sasipea-broneering' ) . '</th><th>' . esc_html__( 'Konto', 'sasipea-broneering' ) . '</th><th></th></tr></thead><tbody>';
 		foreach ( $people as $p ) {
 			$url          = Admin::url( 'sb-people&p=' . $p['key'] );
 			[ $cls, $st ] = self::account_state( $p['user'] );
-			$job          = '' !== $p['profile']['job_title'] ? $p['profile']['job_title'] : self::role_label( $p );
-			$off          = $p['staff'] && ! $p['staff']['active'] ? ' <em>(' . esc_html__( 'mitteaktiivne', 'sasipea-broneering' ) . ')</em>' : '';
-			echo '<tr><td>' . self::avatar( $p ) . '<a class="sb-prof-name" href="' . esc_url( $url ) . '">' . esc_html( $p['name'] ) . '</a>' . $off . '</td><td>' . esc_html( $job ) . '</td><td>' . esc_html( $p['profile']['phone'] ) . '</td><td>' . esc_html( $p['profile']['email'] ) . '</td><td><span class="sb-prof-state ' . esc_attr( $cls ) . '">' . esc_html( $st ) . '</span></td><td><a class="button button-small" href="' . esc_url( $url ) . '">' . esc_html__( 'Ava kaart', 'sasipea-broneering' ) . '</a></td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput -- avatar() ja $off on escape'itud.
+			$chips        = self::role_chips( $p, $p['user'] ? ( $labels[ (int) $p['user']->ID ] ?? array() ) : array() );
+			$off          = $p['staff'] && ! $p['staff']['active'] ? ' <em>(' . esc_html__( 'ei ole broneeritav', 'sasipea-broneering' ) . ')</em>' : '';
+			echo '<tr><td>' . self::avatar( $p ) . '<a class="sb-prof-name" href="' . esc_url( $url ) . '">' . esc_html( $p['name'] ) . '</a>' . $off . '</td><td>' . implode( ' ', array_map( $chip, $chips ) ) . '</td><td>' . esc_html( $p['profile']['phone'] ) . '</td><td>' . esc_html( $p['profile']['email'] ) . '</td><td><span class="sb-prof-state ' . esc_attr( $cls ) . '">' . esc_html( $st ) . '</span></td><td><a class="button button-small" href="' . esc_url( $url ) . '">' . esc_html__( 'Ava kaart', 'sasipea-broneering' ) . '</a></td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput -- avatar(), $chip ja $off on escape'itud.
+		}
+		foreach ( $loose as $x ) {
+			// Inimene, kellel ei ole veel kontot: tema andmed on teise plugina lehel.
+			$none = self::account_state( null );
+			echo '<tr><td><span class="sb-prof-photo" aria-hidden="true">' . esc_html( mb_strtoupper( mb_substr( $x['name'], 0, 1 ) ) ) . '</span><strong>' . esc_html( $x['name'] ) . '</strong></td><td>' . $chip( $x['label'] . ( $x['active'] ? '' : ' (' . __( 'mitteaktiivne', 'sasipea-broneering' ) . ')' ) ) . '</td><td></td><td>' . esc_html( $x['email'] ) . '</td><td><span class="sb-prof-state ' . esc_attr( $none[0] ) . '">' . esc_html( $none[1] ) . '</span></td><td>' . ( '' !== $x['url'] ? '<a class="button button-small" href="' . esc_url( $x['url'] ) . '">' . esc_html__( 'Ava', 'sasipea-broneering' ) . '</a>' : '' ) . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput -- $chip escape'ib.
 		}
 		echo '</tbody></table>';
-		echo '<p class="description">' . esc_html__( 'Uue juuksuriõpilase lisad lehel Juuksuriõpilased, juhendaja või omaniku konto lehel Kasutajad. Kaart tekib siia ise.', 'sasipea-broneering' ) . '</p></div>';
+
+		self::add_form();
+		Kiosk::section();
+		echo '</div>';
+	}
+
+	private static function add_form(): void {
+		echo '<h2 id="sb-lisa" class="sb-prof-h2">' . esc_html__( 'Lisa meeskonnaliige', 'sasipea-broneering' ) . '</h2>';
+		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" autocomplete="off">';
+		wp_nonce_field( 'sb_profile_add' );
+		echo '<input type="hidden" name="action" value="sb_profile_add"><table class="form-table"><tbody>';
+		echo '<tr><th><label for="sb-add-name">' . esc_html__( 'Nimi', 'sasipea-broneering' ) . '</label></th><td><input id="sb-add-name" name="name" type="text" required maxlength="190" placeholder="' . esc_attr__( 'Ees- ja perekonnanimi', 'sasipea-broneering' ) . '"></td></tr>';
+		echo '<tr><th><label for="sb-add-email">' . esc_html__( 'E-post', 'sasipea-broneering' ) . '</label></th><td><input id="sb-add-email" name="email" type="email" maxlength="190"><p class="description">' . esc_html__( 'Sellega logib ta sisse. Võib jääda tühjaks ainult siis, kui lisad juuksuriõpilase ilma kontota.', 'sasipea-broneering' ) . '</p></td></tr>';
+		echo '<tr><th>' . esc_html__( 'Rollid', 'sasipea-broneering' ) . '</th><td><fieldset><legend class="screen-reader-text">' . esc_html__( 'Rollid', 'sasipea-broneering' ) . '</legend>';
+		$box = static function ( string $name, string $label, string $desc, string $value = '1' ): void {
+			echo '<p><label><input type="checkbox" name="' . esc_attr( $name ) . '" value="' . esc_attr( $value ) . '"> <strong>' . esc_html( $label ) . '</strong></label>' . ( '' !== $desc ? '<br><span class="description">' . esc_html( $desc ) . '</span>' : '' ) . '</p>';
+		};
+		$box( 'is_staff', __( 'Juuksuriõpilane', 'sasipea-broneering' ), __( 'Kliendid saavad tema juurde aega broneerida. Lisatakse mitteaktiivsena: taseme, teenused ja tasumäärad sead kaardil ja märgid ta siis aktiivseks.', 'sasipea-broneering' ) );
+		$box( 'is_juhendaja', __( 'Juhendaja', 'sasipea-broneering' ), __( 'Näeb kõiki broneeringuid, kassat, kliente ja töögraafikut.', 'sasipea-broneering' ) );
+		$box( 'is_omanik', __( 'Omanik', 'sasipea-broneering' ), __( 'Kõik õigused: ka seaded, meeskond, tasud ja palgalehed.', 'sasipea-broneering' ) );
+		foreach ( self::ext_roles() as $k => $label ) {
+			$box( 'ext[]', $label, '', $k );
+		}
+		echo '</fieldset></td></tr>';
+		echo '<tr><th>' . esc_html__( 'Konto', 'sasipea-broneering' ) . '</th><td><p><label><input type="checkbox" name="account" value="1" checked> ' . esc_html__( 'Loo sisselogimise konto', 'sasipea-broneering' ) . '</label></p><p><label><input type="checkbox" name="invite" value="1"> ' . esc_html__( 'Saada kutse e-kiri kohe', 'sasipea-broneering' ) . '</label></p><p class="description">' . esc_html__( 'Ilma linnukeseta kirja välja ei lähe. Kutse saad saata ka hiljem inimese kaardilt.', 'sasipea-broneering' ) . '</p></td></tr>';
+		echo '</tbody></table><p class="submit"><button class="button button-primary" type="submit">' . esc_html__( 'Lisa meeskonnaliige', 'sasipea-broneering' ) . '</button></p></form>';
 	}
 
 	/** Ühe inimese kaart. $page on Admin::url() võti, kuhu vahelehed ja salvestamine tagasi viivad. */
@@ -446,9 +646,13 @@ final class Profile {
 		$owner = current_user_can( 'sb_manage_settings' );
 		$self  = $person['user'] && (int) $person['user']->ID === get_current_user_id();
 		$list  = str_starts_with( $page, 'sb-people' );
-		$tabs  = self::tabs();
+		$names = self::tabs();
+		$tabs  = self::card_tabs( $owner && $list, (bool) $person['staff'] );
 		$tab   = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : 'pohiandmed'; // phpcs:ignore WordPress.Security.NonceVerification
-		if ( ! isset( $tabs[ $tab ] ) ) {
+		if ( 'konto' === $tab ) {
+			$tab = 'rollid'; // vana nimi (kuni 0.26)
+		}
+		if ( ! in_array( $tab, $tabs, true ) ) {
 			$tab = 'pohiandmed';
 		}
 		$pr           = $person['profile'];
@@ -458,23 +662,27 @@ final class Profile {
 		self::css();
 		echo '<div class="wrap sb-prof">';
 		if ( $list ) {
-			echo '<p><a href="' . esc_url( Admin::url( 'sb-people' ) ) . '">‹ ' . esc_html__( 'Kõik töötajad', 'sasipea-broneering' ) . '</a></p>';
+			echo '<p><a href="' . esc_url( Admin::url( 'sb-people' ) ) . '">‹ ' . esc_html__( 'Kogu meeskond', 'sasipea-broneering' ) . '</a></p>';
 		}
-		echo '<div class="sb-prof-head">' . self::avatar( $person ) . '<div><h1>' . esc_html( $list ? $person['name'] : __( 'Minu profiil', 'sasipea-broneering' ) ) . '</h1><p class="sb-prof-sub">' . esc_html( ( $list ? '' : $person['name'] . ' · ' ) . $job ) . ' <span class="sb-prof-state ' . esc_attr( $cls ) . '">' . esc_html( $st ) . '</span></p></div>'; // phpcs:ignore WordPress.Security.EscapeOutput -- avatar() escape'ib ise.
-		if ( $owner && $person['staff'] ) {
-			echo '<p class="sb-prof-links"><a class="button" href="' . esc_url( Admin::url( 'sb-staff&edit=' . (int) $person['staff']['id'] ) ) . '">' . esc_html__( 'Broneerimise seaded', 'sasipea-broneering' ) . '</a></p>';
-		}
-		echo '</div>';
-		Admin::notice();
+		echo '<div class="sb-prof-head">' . self::avatar( $person ) . '<div><h1>' . esc_html( $list ? $person['name'] : __( 'Minu profiil', 'sasipea-broneering' ) ) . '</h1><p class="sb-prof-sub">' . esc_html( ( $list ? '' : $person['name'] . ' · ' ) . $job ) . ' <span class="sb-prof-state ' . esc_attr( $cls ) . '">' . esc_html( $st ) . '</span></p></div></div>'; // phpcs:ignore WordPress.Security.EscapeOutput -- avatar() escape'ib ise.
+		self::notices();
 
 		echo '<div class="sb-prof-body"><ul class="sb-prof-tabs">';
-		foreach ( $tabs as $k => $label ) {
+		foreach ( $tabs as $k ) {
+			$label = 'rollid' === $k && ! ( $owner && $list ) ? __( 'Konto', 'sasipea-broneering' ) : $names[ $k ];
 			echo '<li><a href="' . esc_url( Admin::url( $page . '&tab=' . $k ) ) . '"' . ( $k === $tab ? ' class="is-current" aria-current="page"' : '' ) . '>' . esc_html( $label ) . '</a></li>';
 		}
 		echo '</ul><div class="sb-prof-pane">';
 		switch ( $tab ) {
-			case 'konto':
-				self::tab_account( $person, $owner, $self );
+			case 'rollid':
+				if ( $owner && $list ) {
+					self::tab_roles( $person, $page );
+				} else {
+					self::tab_account( $person, $self );
+				}
+				break;
+			case 'broneerimine':
+				self::tab_booking( $person );
 				break;
 			case 'broneeringud':
 				self::tab_bookings( $person );
@@ -507,7 +715,7 @@ final class Profile {
 		$row( 'phone', __( 'Telefon', 'sasipea-broneering' ), $in( 'phone', $pr['phone'], 'tel', 'maxlength="40"' ) );
 		$row( 'birthday', __( 'Sünnipäev', 'sasipea-broneering' ), $in( 'birthday', $pr['birthday'], 'date' ) );
 		if ( $person['user'] ) {
-			$row( 'email', __( 'E-post', 'sasipea-broneering' ), '<span id="sb-pf-email" class="sb-prof-ro">' . esc_html( $pr['email'] ) . '</span>', __( 'See on sisselogimise aadress. Seda saab muuta omanik lehel Kasutajad.', 'sasipea-broneering' ) );
+			$row( 'email', __( 'E-post', 'sasipea-broneering' ), '<span id="sb-pf-email" class="sb-prof-ro">' . esc_html( $pr['email'] ) . '</span>', $owner ? __( 'See on sisselogimise aadress. Muuda seda vahelehel Rollid ja konto.', 'sasipea-broneering' ) : __( 'See on sisselogimise aadress. Seda saab muuta salongi omanik.', 'sasipea-broneering' ) );
 		} elseif ( $owner ) {
 			$row( 'email', __( 'E-post', 'sasipea-broneering' ), $in( 'email', $pr['email'], 'email', 'maxlength="190"' ) );
 		}
@@ -548,34 +756,139 @@ final class Profile {
 		return $from . ' – ' . ( '' !== $pr['contract_to'] ? self::date_label( $pr['contract_to'] ) : __( 'tähtajatu', 'sasipea-broneering' ) );
 	}
 
-	private static function tab_account( array $person, bool $owner, bool $self ): void {
+	/** Enda konto andmed (ainult vaatamiseks; parooli muudab lehel Minu konto). */
+	private static function tab_account( array $person, bool $self ): void {
 		$u = $person['user'];
-		echo '<table class="form-table"><tbody>';
 		if ( ! $u ) {
-			echo '<tr><th>' . esc_html__( 'Konto', 'sasipea-broneering' ) . '</th><td>' . esc_html__( 'Sellel inimesel ei ole veel kasutajakontot, seega ta sisse logida ega oma profiili muuta ei saa.', 'sasipea-broneering' ) . '</td></tr></tbody></table>';
-			if ( $owner ) {
-				$args = array(
-					'uus_nimi'  => rawurlencode( $person['name'] ),
-					'uus_email' => rawurlencode( $person['profile']['email'] ),
-					'uus_staff' => (int) $person['staff']['id'],
-				);
-				echo '<p><a class="button button-primary" href="' . esc_url( add_query_arg( $args, Admin::url( 'sb-users' ) ) . '#sb-u-form' ) . '">' . esc_html__( 'Loo kasutajakonto', 'sasipea-broneering' ) . '</a></p><p class="description">' . esc_html__( 'Avaneb konto loomise vorm, kus nimi ja e-post on juba täidetud. Kutse e-kiri läheb välja alles siis, kui vajutad seal "Loo konto ja saada kutse".', 'sasipea-broneering' ) . '</p>';
-			}
+			echo '<p>' . esc_html__( 'Kasutajakontot ei ole.', 'sasipea-broneering' ) . '</p>';
 			return;
 		}
 		[ $cls, $st ] = self::account_state( $u );
+		echo '<table class="form-table"><tbody>';
 		echo '<tr><th>' . esc_html__( 'Kasutajanimi', 'sasipea-broneering' ) . '</th><td>' . esc_html( $u->user_login ) . '</td></tr>';
 		echo '<tr><th>' . esc_html__( 'E-post', 'sasipea-broneering' ) . '</th><td>' . esc_html( $u->user_email ) . '</td></tr>';
-		echo '<tr><th>' . esc_html__( 'Roll', 'sasipea-broneering' ) . '</th><td>' . esc_html( self::role_label( $person ) ) . '</td></tr>';
+		echo '<tr><th>' . esc_html__( 'Roll', 'sasipea-broneering' ) . '</th><td>' . esc_html( implode( ', ', self::role_chips( $person ) ) ?: self::role_label( $person ) ) . '</td></tr>';
 		echo '<tr><th>' . esc_html__( 'Seis', 'sasipea-broneering' ) . '</th><td><span class="sb-prof-state ' . esc_attr( $cls ) . '">' . esc_html( $st ) . '</span></td></tr>';
-		echo '</tbody></table><p>';
+		echo '</tbody></table>';
 		if ( $self && Admin::$front ) {
-			echo '<a class="button" href="' . esc_url( Dashboard::url( 'konto' ) ) . '">' . esc_html__( 'Muuda parooli', 'sasipea-broneering' ) . '</a> ';
+			echo '<p><a class="button" href="' . esc_url( Dashboard::url( 'konto' ) ) . '">' . esc_html__( 'Muuda parooli', 'sasipea-broneering' ) . '</a></p>';
 		}
-		if ( $owner && null !== Users::managed_role( (array) $u->roles ) ) {
-			echo '<a class="button" href="' . esc_url( Admin::url( 'sb-users&edit=' . (int) $u->ID ) . '#sb-u-form' ) . '">' . esc_html__( 'Halda kontot (roll, e-post, kutse)', 'sasipea-broneering' ) . '</a>';
+	}
+
+	/** Vormi algus töölaua konto toimingutele (Users::handle_*); pärast salvestamist tullakse samale kaardile tagasi. */
+	private static function account_form( string $action, array $person, array $hidden = array() ): void {
+		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" style="display:inline-block;margin:0 8px 8px 0">';
+		wp_nonce_field( $action );
+		echo '<input type="hidden" name="action" value="' . esc_attr( $action ) . '"><input type="hidden" name="back_p" value="' . esc_attr( $person['key'] ) . '">';
+		foreach ( $hidden as $k => $v ) {
+			echo '<input type="hidden" name="' . esc_attr( $k ) . '" value="' . esc_attr( (string) $v ) . '">';
 		}
-		echo '</p>';
+	}
+
+	/** Rolli valik: juuksuriõpilase rolli saab ainult see, kes on broneeritav. */
+	private static function role_select( bool $has_staff, string $current, bool $locked = false ): string {
+		$out = '<select id="sb-acc-role" name="role"' . ( $locked ? ' disabled' : '' ) . '>';
+		foreach ( Users::roles() as $r => $label ) {
+			if ( Roles::PRAKTIKANT === $r && ! $has_staff && $r !== $current ) {
+				continue;
+			}
+			$out .= '<option value="' . esc_attr( $r ) . '"' . selected( $r, $current, false ) . '>' . esc_html( $label ) . '</option>';
+		}
+		return $out . '</select>' . ( $locked ? '<input type="hidden" name="role" value="' . esc_attr( $current ) . '">' : '' );
+	}
+
+	/** Omaniku vaade: kõik rollid ja konto ühel lehel. */
+	private static function tab_roles( array $person, string $page ): void {
+		$u     = $person['user'];
+		$staff = $person['staff'];
+		$sid   = $staff ? (int) $staff['id'] : 0;
+		$me    = get_current_user_id();
+
+		// --- Juuksuriõpilane ---
+		echo '<h2 class="sb-prof-h2">' . esc_html__( 'Juuksuriõpilane', 'sasipea-broneering' ) . '</h2>';
+		if ( $staff ) {
+			$terms = Admin::terms_label( Pricing::terms( $staff, (array) Settings::get()['levels'] ) );
+			echo '<p><span class="sb-prof-state ' . ( $staff['active'] ? 'is-on' : 'is-off' ) . '">' . esc_html( $staff['active'] ? __( 'Broneeritav', 'sasipea-broneering' ) : __( 'Ei ole broneeritav', 'sasipea-broneering' ) ) . '</span> ' . esc_html( $terms ) . '</p>';
+			if ( ! $staff['active'] ) {
+				echo '<p class="description">' . esc_html__( 'Kliendid teda broneerimisel veel ei näe. Vaata tase, teenused ja tasumäärad üle ning märgi ta seal aktiivseks.', 'sasipea-broneering' ) . '</p>';
+			}
+			echo '<p><a class="button" href="' . esc_url( Admin::url( $page . '&tab=broneerimine' ) ) . '">' . esc_html__( 'Tase, teenused, tasumäärad ja nädalapõhi', 'sasipea-broneering' ) . '</a></p>';
+		} else {
+			echo '<p>' . esc_html__( 'Ei ole juuksuriõpilane: kliendid tema juurde aega broneerida ei saa.', 'sasipea-broneering' ) . '</p>';
+			echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
+			wp_nonce_field( 'sb_profile_staff' );
+			echo '<input type="hidden" name="action" value="sb_profile_staff"><input type="hidden" name="p" value="' . esc_attr( $person['key'] ) . '"><button class="button" type="submit">' . esc_html__( 'Tee juuksuriõpilaseks', 'sasipea-broneering' ) . '</button><p class="description">' . esc_html__( 'Ta lisatakse mitteaktiivsena: kliendid näevad teda alles siis, kui oled seaded üle vaadanud ja märkinud ta aktiivseks.', 'sasipea-broneering' ) . '</p></form>';
+		}
+
+		// --- Töölaua konto ---
+		echo '<h2 class="sb-prof-h2">' . esc_html__( 'Töölaua konto', 'sasipea-broneering' ) . '</h2>';
+		$invite_box = '<p><label><input type="checkbox" name="invite" value="1"> ' . esc_html__( 'Saada kutse e-kiri kohe', 'sasipea-broneering' ) . '</label></p>';
+		if ( ! $u ) {
+			echo '<p>' . esc_html__( 'Kontot ei ole, seega ta sisse logida ega oma profiili muuta ei saa.', 'sasipea-broneering' ) . '</p>';
+			self::account_form( 'sb_user_save', $person, array( 'id' => 0, 'name' => $person['name'], 'staff_id' => $sid ) );
+			echo '<table class="form-table"><tbody><tr><th><label for="sb-acc-email">' . esc_html__( 'E-post', 'sasipea-broneering' ) . '</label></th><td><input id="sb-acc-email" name="email" type="email" required maxlength="190" value="' . esc_attr( $person['profile']['email'] ) . '"></td></tr>';
+			echo '<tr><th><label for="sb-acc-role">' . esc_html__( 'Roll', 'sasipea-broneering' ) . '</label></th><td>' . self::role_select( (bool) $staff, Roles::PRAKTIKANT ) . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput
+			echo '<tr><th>' . esc_html__( 'Kutse', 'sasipea-broneering' ) . '</th><td>' . $invite_box . '<p class="description">' . esc_html__( 'Ilma linnukeseta kirja välja ei lähe. Kutse saad saata ka hiljem siit samast.', 'sasipea-broneering' ) . '</p></td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput
+			echo '</tbody></table><p><button class="button button-primary" type="submit">' . esc_html__( 'Loo konto', 'sasipea-broneering' ) . '</button></p></form>';
+		} elseif ( in_array( 'administrator', (array) $u->roles, true ) ) {
+			echo '<p>' . esc_html( sprintf( /* translators: %s: e-mail */ __( 'Administraator (%s). Seda kontot hallatakse WordPressis.', 'sasipea-broneering' ), $u->user_email ) ) . '</p>';
+		} elseif ( null === Users::managed_role( (array) $u->roles ) ) {
+			// Konto on olemas teise plugina kaudu (nt muude tööde töötaja); salongi töölauale saab ligipääsu juurde anda.
+			echo '<p>' . esc_html( sprintf( /* translators: %s: e-mail */ __( 'Konto on olemas (%s), aga salongi töölauale ligipääsu ei ole.', 'sasipea-broneering' ), $u->user_email ) ) . '</p>';
+			self::account_form( 'sb_user_save', $person, array( 'id' => 0, 'name' => $person['name'], 'email' => $u->user_email, 'staff_id' => $sid ) );
+			echo '<p><label for="sb-acc-role">' . esc_html__( 'Roll', 'sasipea-broneering' ) . '</label> ' . self::role_select( (bool) $staff, $staff ? Roles::PRAKTIKANT : Roles::JUHENDAJA ) . ' <button class="button" type="submit">' . esc_html__( 'Anna ligipääs töölauale', 'sasipea-broneering' ) . '</button></p><p class="description">' . esc_html__( 'Ta logib sisse sama e-posti ja parooliga nagu seni.', 'sasipea-broneering' ) . '</p></form>'; // phpcs:ignore WordPress.Security.EscapeOutput
+		} else {
+			$uid          = (int) $u->ID;
+			$off          = Users::is_disabled( $uid );
+			[ $cls, $st ] = self::account_state( $u );
+			$never        = (bool) get_user_meta( $uid, Users::NO_INVITE, true );
+			self::account_form( 'sb_user_save', $person, array( 'id' => $uid, 'name' => $u->display_name, 'staff_id' => $sid ) );
+			echo '<table class="form-table"><tbody><tr><th>' . esc_html__( 'Kasutajanimi', 'sasipea-broneering' ) . '</th><td>' . esc_html( $u->user_login ) . ' <span class="sb-prof-state ' . esc_attr( $cls ) . '">' . esc_html( $st ) . '</span></td></tr>';
+			echo '<tr><th><label for="sb-acc-email">' . esc_html__( 'E-post', 'sasipea-broneering' ) . '</label></th><td><input id="sb-acc-email" name="email" type="email" required maxlength="190" value="' . esc_attr( $u->user_email ) . '"><p class="description">' . esc_html__( 'Sisselogimise aadress.', 'sasipea-broneering' ) . '</p></td></tr>';
+			echo '<tr><th><label for="sb-acc-role">' . esc_html__( 'Roll', 'sasipea-broneering' ) . '</label></th><td>' . self::role_select( (bool) $staff, (string) Users::managed_role( (array) $u->roles ), $uid === $me ) . ( $uid === $me ? '<p class="description">' . esc_html__( 'Enda rolli muuta ei saa.', 'sasipea-broneering' ) . '</p>' : '' ) . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput
+			echo '</tbody></table><p><button class="button button-primary" type="submit">' . esc_html__( 'Salvesta konto', 'sasipea-broneering' ) . '</button></p></form><div>';
+			if ( ! $off ) {
+				self::account_form( 'sb_user_invite', $person, array( 'id' => $uid ) );
+				echo '<button class="button" type="submit">' . esc_html( $never ? __( 'Saada kutse', 'sasipea-broneering' ) : __( 'Saada parooli seadmise link', 'sasipea-broneering' ) ) . '</button></form>';
+			}
+			if ( $uid !== $me ) {
+				self::account_form( 'sb_user_toggle', $person, array( 'id' => $uid ) );
+				echo '<button class="button" type="submit">' . esc_html( $off ? __( 'Taasta konto', 'sasipea-broneering' ) : __( 'Peata konto', 'sasipea-broneering' ) ) . '</button></form>';
+			}
+			echo '</div><p class="description">' . esc_html__( 'Kutse on e-kiri lingiga, kust ta seab endale parooli (link kehtib 24 tundi). Peatatud konto ei saa sisse logida, andmed jäävad alles.', 'sasipea-broneering' ) . '</p>';
+		}
+
+		// --- Teiste Sasipea pluginate jaotised (nt Muud tööd) ---
+		if ( $u ) {
+			try {
+				$sections = self::clean_sections(
+					apply_filters(
+						'sasipea_person_sections',
+						array(),
+						array(
+							'user_id' => (int) $u->ID,
+							'name'    => $person['name'],
+							'email'   => (string) $u->user_email,
+							'return'  => Admin::url( $page . '&tab=rollid' ),
+						)
+					)
+				);
+			} catch ( \Throwable $e ) {
+				$sections = array();
+			}
+			foreach ( $sections as $s ) {
+				echo '<h2 class="sb-prof-h2">' . esc_html( $s['title'] ) . '</h2><div class="sb-prof-ext">' . $s['html'] . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput -- teise Sasipea plugina enda vorm, mille see ise escape'ib.
+			}
+		}
+	}
+
+	/** Broneerimise seaded (ainult omanik): tase, soodustus, tasumäärad, nädalapõhi, teenused. */
+	private static function tab_booking( array $person ): void {
+		if ( ! $person['staff'] || ! current_user_can( 'sb_manage_settings' ) ) {
+			return;
+		}
+		echo '<p class="description">' . esc_html__( 'Nime ja pilti muudad vahelehel Põhiandmed, kontot vahelehel Rollid ja konto.', 'sasipea-broneering' ) . '</p>';
+		Admin::staff_form( $person['staff'] );
 	}
 
 	private static function tab_bookings( array $person ): void {
@@ -626,7 +939,7 @@ final class Profile {
 		}
 		echo '</tbody></table><p><a class="button" href="' . esc_url( Admin::url( $page . '&tab=pohiandmed' ) ) . '">' . esc_html__( 'Muuda pangakontot ja isikukoodi', 'sasipea-broneering' ) . '</a> ';
 		if ( $owner && $person['staff'] ) {
-			echo '<a class="button" href="' . esc_url( Admin::url( 'sb-staff&edit=' . (int) $person['staff']['id'] ) ) . '">' . esc_html__( 'Muuda tasumäärasid', 'sasipea-broneering' ) . '</a>';
+			echo '<a class="button" href="' . esc_url( Admin::url( 'sb-people&p=s' . (int) $person['staff']['id'] . '&tab=broneerimine' ) ) . '">' . esc_html__( 'Muuda tasumäärasid', 'sasipea-broneering' ) . '</a>';
 		}
 		echo '</p>';
 	}
@@ -682,6 +995,147 @@ final class Profile {
 	}
 
 	/* ================= Salvestamine ================= */
+
+	/** Juuksuriõpilase rea kustutamine, kui meeskonnaliikme lisamine pooleli jäi. */
+	private static function drop_staff( int $id ): void {
+		global $wpdb;
+		$wpdb->delete( Install::table( 'staff_services' ), array( 'staff_id' => $id ) );
+		$wpdb->delete( Install::table( 'schedules' ), array( 'staff_id' => $id ) );
+		$wpdb->delete( Install::table( 'staff' ), array( 'id' => $id ) );
+	}
+
+	/**
+	 * Mis rolli uus konto saab. Puhas funktsioon.
+	 *
+	 * @return string roll või '' (kontot ei looda)
+	 */
+	public static function new_role( bool $staff, bool $juhendaja, bool $omanik, bool $account ): string {
+		if ( $omanik ) {
+			return Roles::OMANIK;
+		}
+		if ( $juhendaja ) {
+			return Roles::JUHENDAJA;
+		}
+		return $staff && $account ? Roles::PRAKTIKANT : '';
+	}
+
+	/** "Lisa meeskonnaliige": ühe vormiga juuksuriõpilane, töölaua konto ja teiste pluginate rollid. */
+	public static function handle_add(): void {
+		Admin::guard( 'sb_manage_settings', 'sb_profile_add' );
+		$fail = static function ( string $msg ): void {
+			Admin::back( 'sb-people', array( 'sb_saved' => null, 'sb_error' => $msg ) );
+		};
+		$name     = sanitize_text_field( Admin::post( 'name' ) );
+		$email    = sanitize_email( Admin::post( 'email' ) );
+		$is_staff = (bool) Admin::post( 'is_staff' );
+		$role     = self::new_role( $is_staff, (bool) Admin::post( 'is_juhendaja' ), (bool) Admin::post( 'is_omanik' ), (bool) Admin::post( 'account' ) && '' !== $email );
+		$ext      = array_values( array_intersect( array_keys( self::ext_roles() ), array_map( 'sanitize_key', (array) wp_unslash( $_POST['ext'] ?? array() ) ) ) ); // phpcs:ignore WordPress.Security.NonceVerification, WordPress.Security.ValidatedSanitizedInput -- guard() kontrollis; väärtused puhastatakse.
+		if ( '' === $name ) {
+			$fail( __( 'Sisesta nimi.', 'sasipea-broneering' ) );
+		}
+		if ( ! $is_staff && '' === $role && ! $ext ) {
+			$fail( __( 'Vali vähemalt üks roll.', 'sasipea-broneering' ) );
+		}
+		if ( ( '' !== $role || $ext ) && ! is_email( $email ) ) {
+			$fail( __( 'Konto loomiseks sisesta korrektne e-posti aadress.', 'sasipea-broneering' ) );
+		}
+		if ( '' !== Admin::post( 'email' ) && ! is_email( $email ) ) {
+			$fail( __( 'E-posti aadress ei ole korrektne.', 'sasipea-broneering' ) );
+		}
+
+		$sid = 0;
+		$uid = 0;
+		if ( $is_staff ) {
+			$sid = Admin::create_staff( $name, null, false ); // kliendid näevad teda alles siis, kui omanik on seaded üle vaadanud
+			if ( ! $sid ) {
+				$fail( __( 'Juuksuriõpilase lisamine ebaõnnestus.', 'sasipea-broneering' ) );
+			}
+		}
+		$invited = null;
+		if ( '' !== $role ) {
+			$res = Users::save_account( 0, $name, $email, $role, $sid, (bool) Admin::post( 'invite' ) );
+			if ( '' !== $res['error'] ) {
+				if ( $sid ) {
+					self::drop_staff( $sid );
+				}
+				$fail( $res['error'] );
+			}
+			$uid     = (int) $res['id'];
+			$invited = $res['invited'];
+		} elseif ( $sid && '' !== $email ) {
+			// Kontota juuksuriõpilane: e-post jääb kaardile, et konto saaks hiljem ühe nupuga luua.
+			self::store_email( $sid, $name, $email );
+		}
+		$notes = array();
+		if ( $ext ) {
+			try {
+				$r = apply_filters(
+					'sasipea_person_add',
+					array( 'user_id' => $uid, 'error' => '' ),
+					array( 'name' => $name, 'email' => $email, 'user_id' => $uid, 'roles' => $ext )
+				);
+			} catch ( \Throwable $e ) {
+				$r = array( 'error' => __( 'Teise plugina rolli lisamine ebaõnnestus.', 'sasipea-broneering' ) );
+			}
+			if ( is_array( $r ) ) {
+				$uid = $uid ?: max( 0, (int) ( $r['user_id'] ?? 0 ) );
+				if ( ! empty( $r['error'] ) && is_string( $r['error'] ) ) {
+					$notes[] = sanitize_text_field( $r['error'] );
+				}
+			}
+		}
+		if ( false === $invited ) {
+			$notes[] = __( 'Konto on loodud, aga kutse saatmine e-postiga ebaõnnestus. Proovi kaardilt nupuga "Saada kutse".', 'sasipea-broneering' );
+		}
+		$page = $sid ? 'sb-people&p=s' . $sid . '&tab=rollid' : ( $uid ? 'sb-people&p=u' . $uid . '&tab=rollid' : 'sb-people' );
+		$args = array();
+		if ( $notes ) {
+			$args['sb_error'] = implode( ' ', $notes );
+		}
+		if ( true === $invited ) {
+			$args['sb_invited'] = 1;
+		}
+		if ( ! $sid && ! $uid && $notes ) {
+			$args['sb_saved'] = null;
+		}
+		Admin::back( $page, $args );
+	}
+
+	/** Kontota juuksuriõpilase e-post profiili (kaart tekib esimesel salvestamisel). */
+	private static function store_email( int $staff_id, string $name, string $email ): void {
+		global $wpdb;
+		[ $first, $last ] = self::split_name( $name );
+		$now              = gmdate( 'Y-m-d H:i:s' );
+		$wpdb->insert(
+			Install::table( 'profiles' ),
+			array(
+				'staff_id'   => $staff_id,
+				'first_name' => $first,
+				'last_name'  => $last,
+				'email'      => $email,
+				'updated_at' => $now,
+			)
+		);
+	}
+
+	/** Olemasolev konto (juhendaja, omanik, muude tööde töötaja) saab ka juuksuriõpilaseks. */
+	public static function handle_make_staff(): void {
+		Admin::guard( 'sb_manage_settings', 'sb_profile_staff' );
+		$person = self::person( sanitize_key( Admin::post( 'p' ) ) );
+		if ( ! $person || ! $person['user'] ) {
+			Admin::back( 'sb-people', array( 'sb_saved' => null, 'sb_error' => __( 'Inimest ei leitud.', 'sasipea-broneering' ) ) );
+		}
+		if ( $person['staff'] ) {
+			Admin::back( 'sb-people&p=' . $person['key'] . '&tab=broneerimine', array( 'sb_saved' => null ) );
+		}
+		$u   = $person['user'];
+		$sid = Admin::create_staff( $person['name'], (int) $u->ID, false );
+		if ( ! $sid ) {
+			Admin::back( 'sb-people&p=' . $person['key'] . '&tab=rollid', array( 'sb_saved' => null, 'sb_error' => __( 'Juuksuriõpilase lisamine ebaõnnestus.', 'sasipea-broneering' ) ) );
+		}
+		// Profiilikaart (kui on) liigub juuksuriõpilase rea alla, et andmed ei läheks kaotsi: person() võtab selle ise üle.
+		Admin::back( 'sb-people&p=s' . $sid . '&tab=broneerimine' );
+	}
 
 	public static function handle_save(): void {
 		global $wpdb;

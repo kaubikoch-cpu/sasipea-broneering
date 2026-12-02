@@ -302,7 +302,7 @@ final class Kiosk {
 		return $m[ $e ] ?? '';
 	}
 
-	/* ================= Omaniku vaade (lehel Kasutajad) ================= */
+	/* ================= Omaniku vaade (lehe Meeskond lõpus) ================= */
 
 	private static function form_open( string $action, string $class = '' ): void {
 		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"' . ( $class ? ' class="' . esc_attr( $class ) . '"' : '' ) . ' autocomplete="off">';
@@ -364,7 +364,7 @@ final class Kiosk {
 	}
 
 	private static function fail( string $msg ): void {
-		Admin::back( 'sb-users', array( 'sb_saved' => null, 'sb_error' => $msg ) );
+		Admin::back( 'sb-people', array( 'sb_saved' => null, 'sb_error' => $msg ) );
 	}
 
 	public static function handle_config(): void {
@@ -393,7 +393,7 @@ final class Kiosk {
 		$idle         = (int) Admin::post( 'idle' );
 		$conf['idle'] = in_array( $idle, self::IDLE_STEPS, true ) ? $idle : 120;
 		update_option( self::CONFIG, $conf, false );
-		Admin::back( 'sb-users' );
+		Admin::back( 'sb-people' );
 	}
 
 	public static function handle_add(): void {
@@ -425,7 +425,7 @@ final class Kiosk {
 		);
 		self::save_devices( $devices );
 		self::set_cookie( $id . '.' . $secret, time() + YEAR_IN_SECONDS );
-		Admin::back( 'sb-users' );
+		Admin::back( 'sb-people' );
 	}
 
 	public static function handle_remove(): void {
@@ -439,6 +439,6 @@ final class Kiosk {
 			unset( $devices[ $id ] );
 			self::save_devices( $devices );
 		}
-		Admin::back( 'sb-users' );
+		Admin::back( 'sb-people' );
 	}
 }

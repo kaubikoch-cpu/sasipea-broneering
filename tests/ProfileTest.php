@@ -72,4 +72,56 @@ final class ProfileTest extends TestCase {
 		$this->assertSame( 3125 + 4000, Profile::slip_total( array( 'total_pay' => 4000 ), $out ) );
 		$this->assertSame( 3125, Profile::slip_total( null, $out ) );
 	}
+
+	/* ---------- 0.27.0: Meeskond ---------- */
+
+	public function test_kaardi_vahelehed(): void {
+		$this->assertSame( array( 'pohiandmed', 'rollid', 'broneerimine', 'broneeringud', 'palk', 'palgalehed' ), Profile::card_tabs( true, true ) );
+		$this->assertSame( array( 'pohiandmed', 'rollid', 'palk', 'palgalehed' ), Profile::card_tabs( true, false ) );
+		// Juuksuriõpilane ise broneerimise seadeid (tase, tasumäärad) ei näe.
+		$this->assertSame( array( 'pohiandmed', 'rollid', 'broneeringud', 'palk', 'palgalehed' ), Profile::card_tabs( false, true ) );
+		$this->assertSame( array(), array_diff( Profile::card_tabs( true, true ), array_keys( Profile::tabs() ) ) );
+	}
+
+	public function test_teiste_pluginate_inimesed(): void {
+		$rows = Profile::clean_people(
+			array(
+				array( 'user_id' => '7', 'name' => ' Mari Maasikas ', 'label' => 'Muud tööd', 'email' => 'mari@example.com', 'active' => 0, 'url' => 'https://x.test/tood/' ),
+				array( 'name' => 'Nimeta rollita' ),
+				array( 'name' => '', 'label' => 'Muud tööd' ),
+				'jama',
+				array( 'name' => 'Kontota', 'label' => 'Muud tööd', 'user_id' => -3 ),
+			)
+		);
+		$this->assertSame( 2, count( $rows ) );
+		$this->assertSame( array( 'user_id' => 7, 'name' => 'Mari Maasikas', 'email' => 'mari@example.com', 'label' => 'Muud tööd', 'active' => false, 'url' => 'https://x.test/tood/' ), $rows[0] );
+		$this->assertSame( 0, $rows[1]['user_id'] );
+		$this->assertSame( true, $rows[1]['active'] );
+		$this->assertSame( array(), Profile::clean_people( 'katki' ) );
+	}
+
+	public function test_teiste_pluginate_jaotised(): void {
+		$this->assertSame(
+			array( array( 'title' => 'Muud tööd', 'html' => '<p>x</p>' ) ),
+			Profile::clean_sections( array( array( 'title' => ' Muud tööd ', 'html' => '<p>x</p>' ), array( 'title' => '', 'html' => 'y' ), array( 'html' => 'z' ), 5 ) )
+		);
+		$this->assertSame( array(), Profile::clean_sections( null ) );
+	}
+
+	public function test_uue_konto_roll(): void {
+		$this->assertSame( 'sb_omanik', Profile::new_role( true, true, true, false ) );
+		$this->assertSame( 'sb_juhendaja', Profile::new_role( true, true, false, false ) );
+		$this->assertSame( 'sb_praktikant', Profile::new_role( true, false, false, true ) );
+		// Juuksuriõpilane ilma kontota on ainult broneeritav.
+		$this->assertSame( '', Profile::new_role( true, false, false, false ) );
+		$this->assertSame( '', Profile::new_role( false, false, false, true ) );
+	}
+
+	public function test_vanad_lehed_suunatakse_meeskonda(): void {
+		$this->assertSame( 'sb-people', \SB\Admin::old_page_target( 'sb-staff', array() ) );
+		$this->assertSame( 'sb-people&p=s5&tab=broneerimine', \SB\Admin::old_page_target( 'sb-staff', array( 'edit' => '5' ) ) );
+		$this->assertSame( 'sb-people&p=u12&tab=rollid', \SB\Admin::old_page_target( 'sb-users', array( 'edit' => 12 ) ) );
+		$this->assertSame( 'sb-people', \SB\Admin::old_page_target( 'sb-users', array( 'edit' => array( 1 ) ) ) );
+		$this->assertSame( null, \SB\Admin::old_page_target( 'sb-people', array() ) );
+	}
 }

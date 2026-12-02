@@ -1,6 +1,6 @@
 # Sasipea Broneering
 
-Sasipea Akadeemia online-broneerimine ja päevaplaan WordPressi pluginana. Versioon 0.26.0 (1. etapp + kuu töögraafik, tasemed, tasude arvestus, veebipoe ladu, käibemaksu aruanne, oma töölaud /salong/ sidumine modellide andmebaasiga ja kassa).
+Sasipea Akadeemia online-broneerimine ja päevaplaan WordPressi pluginana. Versioon 0.27.0 (1. etapp + kuu töögraafik, tasemed, tasude arvestus, veebipoe ladu, käibemaksu aruanne, oma töölaud /salong/ sidumine modellide andmebaasiga ja kassa).
 
 **NB! Paigalda esmalt staging-keskkonda, mitte päris lehele.**
 
@@ -297,3 +297,14 @@ Päise ja jaluse link "Sisselogimine" avab igal lehel pop-up akna, kus saab vali
 - Teenuste lisamisel või eemaldamisel muutub hind teenuste hinnavahe võrra, nii et käsitsi kokku lepitud hind jääb alles.
 - Ühel broneeringul on kuni 5 teenust. Andmebaasi versioon ei muutu (17).
 
+
+## 0.27.0: Meeskond (kõik inimesed ühes kohas)
+
+Senised kolm lehte (Töötajad, Juuksuriõpilased, Kasutajad) on üks leht **Meeskond** (`/salong/?vaade=meeskond`, WP adminis `sb-people`).
+
+- Nimekirjas on kõik inimesed koos rollide märkidega (Juuksuriõpilane, Juhendaja, Omanik, Administraator, teiste pluginate rollid nagu Muud tööd) ja konto seisuga. Lehe lõpus on salongi arvuti (ühiskonto) seaded.
+- **Lisa meeskonnaliige**: üks vorm, rollid linnukestega. Juuksuriõpilane lisatakse mitteaktiivsena (kliendid näevad teda alles siis, kui omanik märgib ta aktiivseks). Kutse e-kiri läheb välja ainult linnukesega "Saada kutse e-kiri kohe"; muidu on konto seis "Kutse saatmata" ja kutse saab saata kaardilt.
+- Kaardi vahelehed: Põhiandmed, **Rollid ja konto** (juuksuriõpilaseks tegemine, töölaua konto loomine, roll, e-post, kutse, peatamine, teiste pluginate jaotised), **Broneerimine** (endine juuksuriõpilase muutmise vorm: värv, aktiivsus, tase, erisused, tasumäärad, nädalapõhi, teenused), Aktiivsed broneeringud, Palga andmed, Palgalehed. Nimi ja pilt on ainult Põhiandmetes.
+- Vanad aadressid (`vaade=praktikandid`, `vaade=kasutajad`, `vaade=tootajad`, WP admini `sb-staff`, `sb-users`) suunatakse Meeskonda, `edit=N` õige kaardi õigele vahelehele.
+- Nõrk sidumine teiste Sasipea pluginatega (filtrid, ühtegi teise plugina funktsiooni otse ei kutsuta): `sasipea_people` (read nimekirja), `sasipea_person_roles` (rollid lisamise vormi), `sasipea_person_add` (uue inimese lisamine), `sasipea_person_sections` (jaotised kaardil; vormid tulevad tagasi parameetritega `sasipea_ok` / `sasipea_viga`), `sasipea_people_url` (Meeskonna aadress).
+- Andmebaasi versioon ei muutu. Kood: `includes/Profile.php`, `includes/Users.php` (lehte enam ei ole, ainult salvestamine), `includes/Admin.php` (`staff_form`, `create_staff`, `old_page_target`). Testid `tests/ProfileTest.php`.

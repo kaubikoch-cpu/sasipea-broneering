@@ -22,7 +22,7 @@ final class Admin {
 		'sb-vat'      => 'kaibemaks',
 		'sb-settings' => 'seaded',
 		'sb-users'    => 'kasutajad',
-		'sb-people'   => 'tootajad',
+		'sb-people'   => 'meeskond',
 		'sb-profile'  => 'profiil',
 	);
 
@@ -42,14 +42,56 @@ final class Admin {
 		}
 	}
 
+	/**
+	 * 0.27.0: eraldi lehti "Juuksuriõpilased" ja "Kasutajad" enam ei ole, kõik on lehel Meeskond.
+	 * Vana aadress (ka salvestatud järjehoidja) viib õigesse kohta.
+	 *
+	 * @param string $page vana lehe slug (sb-staff või sb-users)
+	 * @param array  $q    päringu parameetrid
+	 * @return ?string uus Admin::url() võti või null, kui see pole vana leht
+	 */
+	public static function old_page_target( string $page, array $q ): ?string {
+		if ( 'sb-staff' !== $page && 'sb-users' !== $page ) {
+			return null;
+		}
+		$id = isset( $q['edit'] ) && is_scalar( $q['edit'] ) ? (int) $q['edit'] : 0;
+		if ( $id > 0 ) {
+			return 'sb-staff' === $page ? 'sb-people&p=s' . $id . '&tab=broneerimine' : 'sb-people&p=u' . $id . '&tab=rollid';
+		}
+		return 'sb-people';
+	}
+
+	/** Teated (salvestatud, viga) käivad ümbersuunamisega kaasa. */
+	public static function old_page_redirect( string $page ): void {
+		$target = self::old_page_target( $page, $_GET ); // phpcs:ignore WordPress.Security.NonceVerification
+		if ( null === $target ) {
+			return;
+		}
+		$keep = array();
+		foreach ( array( 'sb_saved', 'sb_error', 'sb_invited' ) as $k ) {
+			if ( isset( $_GET[ $k ] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
+				$keep[ $k ] = rawurlencode( sanitize_text_field( wp_unslash( $_GET[ $k ] ) ) ); // phpcs:ignore WordPress.Security.NonceVerification
+			}
+		}
+		wp_safe_redirect( add_query_arg( $keep, self::url( $target ) ) );
+		exit;
+	}
+
+	public static function old_pages(): void {
+		global $pagenow;
+		if ( 'admin.php' === $pagenow && isset( $_GET['page'] ) && current_user_can( 'sb_manage_settings' ) ) { // phpcs:ignore WordPress.Security.NonceVerification
+			self::old_page_redirect( sanitize_key( wp_unslash( $_GET['page'] ) ) ); // phpcs:ignore WordPress.Security.NonceVerification
+		}
+	}
+
 	public static function menu(): void {
+		self::old_pages(); // enne WordPressi õiguste kontrolli, mis eemaldatud lehe puhul annaks veateate
 		add_menu_page( __( 'Broneeringud', 'sasipea-broneering' ), __( 'Broneeringud', 'sasipea-broneering' ), 'sb_view_own', 'sb-planner', array( self::class, 'page_planner' ), 'dashicons-calendar-alt', 3 );
 		add_submenu_page( 'sb-planner', __( 'Päevaplaan', 'sasipea-broneering' ), __( 'Päevaplaan', 'sasipea-broneering' ), 'sb_view_own', 'sb-planner', array( self::class, 'page_planner' ) );
 		add_submenu_page( 'sb-planner', __( 'Kassa', 'sasipea-broneering' ), __( 'Kassa', 'sasipea-broneering' ), 'sb_manage_bookings', 'sb-kassa', array( Kassa::class, 'page' ) );
 		add_submenu_page( 'sb-planner', __( 'Töögraafik', 'sasipea-broneering' ), __( 'Töögraafik', 'sasipea-broneering' ), 'sb_manage_bookings', 'sb-month', array( self::class, 'page_month' ) );
 		add_submenu_page( 'sb-planner', __( 'Kliendid', 'sasipea-broneering' ), __( 'Kliendid', 'sasipea-broneering' ), 'sb_manage_bookings', 'sb-clients', array( self::class, 'page_clients' ) );
 		add_submenu_page( 'sb-planner', __( 'Värviladu', 'sasipea-broneering' ), __( 'Värviladu', 'sasipea-broneering' ), 'sb_manage_bookings', 'sb-colors', array( Colors::class, 'page' ) );
-		add_submenu_page( 'sb-planner', __( 'Juuksuriõpilased', 'sasipea-broneering' ), __( 'Juuksuriõpilased', 'sasipea-broneering' ), 'sb_manage_settings', 'sb-staff', array( self::class, 'page_staff' ) );
 		add_submenu_page( 'sb-planner', __( 'Teenused', 'sasipea-broneering' ), __( 'Teenused', 'sasipea-broneering' ), 'sb_manage_settings', 'sb-services', array( self::class, 'page_services' ) );
 		add_submenu_page( 'sb-planner', __( 'Tooted', 'sasipea-broneering' ), __( 'Tooted', 'sasipea-broneering' ), 'sb_manage_settings', 'sb-products', array( self::class, 'page_products' ) );
 		if ( current_user_can( 'sb_manage_settings' ) ) {
@@ -59,8 +101,7 @@ final class Admin {
 		}
 		add_submenu_page( 'sb-planner', __( 'Käibemaks', 'sasipea-broneering' ), __( 'Käibemaks', 'sasipea-broneering' ), 'sb_manage_settings', 'sb-vat', array( self::class, 'page_vat' ) );
 		add_submenu_page( 'sb-planner', __( 'Seaded', 'sasipea-broneering' ), __( 'Seaded', 'sasipea-broneering' ), 'sb_manage_settings', 'sb-settings', array( self::class, 'page_settings' ) );
-		add_submenu_page( 'sb-planner', __( 'Kasutajad', 'sasipea-broneering' ), __( 'Kasutajad', 'sasipea-broneering' ), 'sb_manage_settings', 'sb-users', array( Users::class, 'page' ) );
-		add_submenu_page( 'sb-planner', __( 'Töötajad', 'sasipea-broneering' ), __( 'Töötajad', 'sasipea-broneering' ), 'sb_manage_settings', 'sb-people', array( Profile::class, 'page_people' ) );
+		add_submenu_page( 'sb-planner', __( 'Meeskond', 'sasipea-broneering' ), __( 'Meeskond', 'sasipea-broneering' ), 'sb_manage_settings', 'sb-people', array( Profile::class, 'page_people' ) );
 		add_submenu_page( 'sb-planner', __( 'Minu profiil', 'sasipea-broneering' ), __( 'Minu profiil', 'sasipea-broneering' ), 'sb_view_own', 'sb-profile', array( Profile::class, 'page_mine' ) );
 	}
 
@@ -331,67 +372,19 @@ final class Admin {
 
 	/* ================= Juuksuriõpilased ================= */
 
-	public static function page_staff(): void {
-		$staff = Repo::staff_list( false );
-		$id    = isset( $_GET['edit'] ) ? (int) $_GET['edit'] : 0; // phpcs:ignore WordPress.Security.NonceVerification
-		$edit  = $id ? Repo::staff( $id ) : null;
-		echo '<div class="wrap"><h1>' . esc_html__( 'Juuksuriõpilased', 'sasipea-broneering' ) . '</h1>';
-		self::notice();
-		echo '<table class="widefat striped" style="max-width:900px"><thead><tr><th>' . esc_html__( 'Nimi', 'sasipea-broneering' ) . '</th><th>' . esc_html__( 'Tase', 'sasipea-broneering' ) . '</th><th>' . esc_html__( 'Olek', 'sasipea-broneering' ) . '</th><th>' . esc_html__( 'Nädalapõhi', 'sasipea-broneering' ) . '</th><th></th></tr></thead><tbody>';
-		$days = array( 1 => 'E', 'T', 'K', 'N', 'R', 'L', 'P' );
-		foreach ( $staff as $s ) {
-			$sched = array();
-			foreach ( Repo::schedule( $s['id'] ) as $r ) {
-				$sched[ (int) $r['weekday'] ][] = Settings::from_min( (int) $r['start_min'] ) . '–' . Settings::from_min( (int) $r['end_min'] );
-			}
-			$txt = array();
-			foreach ( $sched as $wd => $rs ) {
-				$txt[] = $days[ $wd ] . ' ' . implode( ', ', $rs );
-			}
-			printf(
-				'<tr><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td><a href="%s">%s</a></td></tr>',
-				esc_html( $s['name'] ),
-				esc_html( self::terms_label( $s ) ),
-				$s['active'] ? esc_html__( 'aktiivne', 'sasipea-broneering' ) : '<em>' . esc_html__( 'mitteaktiivne', 'sasipea-broneering' ) . '</em>',
-				esc_html( implode( '; ', $txt ) ),
-				esc_url( self::url( 'sb-staff&edit=' . $s['id'] ) ),
-				esc_html__( 'Muuda', 'sasipea-broneering' )
-			);
-		}
-		echo '</tbody></table>';
-		echo '<p><a class="button" href="' . esc_url( self::url( 'sb-staff&edit=new' ) ) . '">' . esc_html__( 'Lisa juuksuriõpilane', 'sasipea-broneering' ) . '</a></p>';
-
-		$is_new = isset( $_GET['edit'] ) && 'new' === $_GET['edit']; // phpcs:ignore WordPress.Security.NonceVerification
-		if ( ! $edit && ! $is_new ) {
-			echo '</div>';
-			return;
-		}
-		$s        = $edit ?: array( 'id' => 0, 'name' => '', 'photo_url' => '', 'active' => true, 'user_id' => null, 'sort_order' => count( $staff ), 'level' => '', 'discount_override' => null, 'extra_override' => null );
-		$svc_ids  = $edit ? Repo::staff_service_ids( $s['id'] ) : array_column( array_merge( ...array_column( Repo::catalog( true ), 'services' ) ), 'id' );
+	/**
+	 * Juuksuriõpilase broneerimise seaded: tase, värv, tasumäärad, nädalapõhi ja teenused.
+	 * Näidatakse töötaja kaardil (Profile, vaheleht "Broneerimine"); nimi, pilt ja konto on kaardi teistel vahelehtedel.
+	 */
+	public static function staff_form( array $s ): void {
+		$svc_ids  = Repo::staff_service_ids( $s['id'] );
 		$schedule = array();
-		if ( $edit ) {
-			foreach ( Repo::schedule( $s['id'] ) as $r ) {
-				$schedule[ (int) $r['weekday'] ][] = array( (int) $r['start_min'], (int) $r['end_min'] );
-			}
-		} else {
-			foreach ( Settings::get()['opening_hours'] as $wd => $rs ) {
-				foreach ( $rs as $r ) {
-					$schedule[ (int) $wd ][] = array( Settings::to_min( $r[0] ), Settings::to_min( $r[1] ) );
-				}
-			}
+		foreach ( Repo::schedule( $s['id'] ) as $r ) {
+			$schedule[ (int) $r['weekday'] ][] = array( (int) $r['start_min'], (int) $r['end_min'] );
 		}
-
-		echo '<h2>' . ( $edit ? esc_html( $s['name'] ) : esc_html__( 'Uus juuksuriõpilane', 'sasipea-broneering' ) ) . '</h2>';
 		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
 		wp_nonce_field( 'sb_save_staff' );
 		echo '<input type="hidden" name="action" value="sb_save_staff"><input type="hidden" name="id" value="' . (int) $s['id'] . '"><table class="form-table">';
-		printf( '<tr><th><label for="sb-sn">%s</label></th><td><input id="sb-sn" name="name" class="regular-text" required value="%s"></td></tr>', esc_html__( 'Nimi', 'sasipea-broneering' ), esc_attr( $s['name'] ) );
-		printf( '<tr><th><label for="sb-sp">%s</label></th><td><input id="sb-sp" name="photo_url" type="url" class="regular-text" value="%s"><p class="description">%s</p></td></tr>', esc_html__( 'Pildi URL', 'sasipea-broneering' ), esc_attr( $s['photo_url'] ), esc_html__( 'Lae pilt meediateeki ja kopeeri selle aadress siia.', 'sasipea-broneering' ) );
-		echo '<tr><th><label for="sb-su">' . esc_html__( 'WordPressi kasutaja', 'sasipea-broneering' ) . '</label></th><td><select id="sb-su" name="user_id"><option value="0">—</option>';
-		foreach ( get_users( array( 'orderby' => 'display_name', 'fields' => array( 'ID', 'display_name' ) ) ) as $u ) {
-			printf( '<option value="%d"%s>%s</option>', (int) $u->ID, selected( (int) $u->ID, (int) $s['user_id'], false ), esc_html( $u->display_name ) );
-		}
-		echo '</select><p class="description">' . esc_html__( 'Seotud kasutaja näeb päevaplaanis oma graafikut. Talle antakse roll "Juuksuriõpilane", kui tal pole juhendaja ega admini õigusi.', 'sasipea-broneering' ) . '</p></td></tr>';
 		echo '<tr><th>' . esc_html__( 'Värv päevaplaanis', 'sasipea-broneering' ) . '</th><td><fieldset class="sb-colors"><legend class="screen-reader-text">' . esc_html__( 'Värv päevaplaanis', 'sasipea-broneering' ) . '</legend>';
 		printf( '<label><input type="radio" name="color" value=""%s> %s</label> ', checked( '' === ( $s['color'] ?? '' ), true, false ), esc_html__( 'automaatne', 'sasipea-broneering' ) );
 		foreach ( Repo::COLORS as $hex => $label ) {
@@ -459,48 +452,62 @@ final class Admin {
 		echo '</td></tr></table>';
 		submit_button();
 		echo '</form>';
+		// Päeva erandid (teised tunnid, vaba päev) tehakse töögraafikus.
+		echo '<p class="description">' . wp_kses_post( sprintf(
+			/* translators: %s: link to the month schedule */
+			__( 'Üksiku päeva teised tunnid või vaba päev märgi lehel %s.', 'sasipea-broneering' ),
+			'<a href="' . esc_url( self::url( 'sb-month' ) ) . '">' . esc_html__( 'Töögraafik', 'sasipea-broneering' ) . '</a>'
+		) ) . '</p>';
+	}
 
-		if ( $edit ) {
-			// Päeva erandid (teised tunnid, vaba päev) tehakse töögraafikus; eraldi vorm siin oli sama asja teine koht.
-			echo '<p class="description">' . wp_kses_post( sprintf(
-				/* translators: %s: link to the month schedule */
-				__( 'Üksiku päeva teised tunnid või vaba päev märgi lehel %s.', 'sasipea-broneering' ),
-				'<a href="' . esc_url( self::url( 'sb-month' ) ) . '">' . esc_html__( 'Töögraafik', 'sasipea-broneering' ) . '</a>'
-			) ) . '</p>';
+	/**
+	 * Uus juuksuriõpilase rida vaikimisi seadetega: kõik teenused ja lahtiolekuaegade järgi nädalapõhi.
+	 */
+	public static function create_staff( string $name, ?int $user_id, bool $active ): int {
+		global $wpdb;
+		$wpdb->insert(
+			Install::table( 'staff' ),
+			array(
+				'name'       => $name,
+				'user_id'    => $user_id ?: null,
+				'active'     => $active ? 1 : 0,
+				'sort_order' => count( Repo::staff_list( false ) ),
+				'ics_token'  => bin2hex( random_bytes( 16 ) ),
+			)
+		);
+		$id = (int) $wpdb->insert_id;
+		if ( ! $id ) {
+			return 0;
 		}
-		echo '</div>';
+		foreach ( array_column( array_merge( array(), ...array_column( Repo::catalog( true ), 'services' ) ), 'id' ) as $sid ) {
+			$wpdb->insert( Install::table( 'staff_services' ), array( 'staff_id' => $id, 'service_id' => (int) $sid ) );
+		}
+		foreach ( (array) Settings::get()['opening_hours'] as $wd => $rs ) {
+			foreach ( (array) $rs as $r ) {
+				$wpdb->insert( Install::table( 'schedules' ), array( 'staff_id' => $id, 'weekday' => (int) $wd, 'start_min' => Settings::to_min( $r[0] ), 'end_min' => Settings::to_min( $r[1] ) ) );
+			}
+		}
+		return $id;
 	}
 
 	public static function handle_save_staff(): void {
 		global $wpdb;
 		self::guard( 'sb_manage_settings', 'sb_save_staff' );
-		$id      = (int) self::post( 'id' );
-		$user_id = (int) self::post( 'user_id' );
-		$data    = array(
-			'name'       => self::post( 'name' ),
-			'photo_url'  => esc_url_raw( self::post( 'photo_url' ) ),
+		$id = (int) self::post( 'id' );
+		if ( ! $id || ! Repo::staff( $id ) ) {
+			self::back( 'sb-people', array( 'sb_saved' => null, 'sb_error' => __( 'Juuksuriõpilast ei leitud.', 'sasipea-broneering' ) ) );
+		}
+		// Nimi, pilt ja seotud konto on töötaja kaardi teistel vahelehtedel; siin neid ei muudeta.
+		$data = array(
 			'active'     => self::post( 'active' ) ? 1 : 0,
 			'sort_order' => (int) self::post( 'sort_order' ),
-			'user_id'    => $user_id ?: null,
 			'level'      => in_array( self::post( 'level' ), array_column( (array) Settings::get()['levels'], 'id' ), true ) ? self::post( 'level' ) : '',
 			'discount_pct' => '' === self::post( 'discount_pct' ) ? null : max( 0, min( 100, (int) self::post( 'discount_pct' ) ) ),
 			'extra_min'  => '' === self::post( 'extra_min' ) ? null : max( 0, min( 240, (int) self::post( 'extra_min' ) ) ),
 			'pay'        => wp_json_encode( self::pay_from_post() ),
 			'color'      => isset( Repo::COLORS[ strtolower( self::post( 'color' ) ) ] ) ? strtolower( self::post( 'color' ) ) : null,
 		);
-		if ( $id ) {
-			$wpdb->update( Install::table( 'staff' ), $data, array( 'id' => $id ) );
-		} else {
-			$data['ics_token'] = bin2hex( random_bytes( 16 ) );
-			$wpdb->insert( Install::table( 'staff' ), $data );
-			$id = (int) $wpdb->insert_id;
-		}
-		if ( $user_id ) {
-			$u = get_userdata( $user_id );
-			if ( $u && ! user_can( $u, 'sb_manage_bookings' ) && ! in_array( Roles::PRAKTIKANT, $u->roles, true ) ) {
-				$u->add_role( Roles::PRAKTIKANT );
-			}
-		}
+		$wpdb->update( Install::table( 'staff' ), $data, array( 'id' => $id ) );
 		$wpdb->delete( Install::table( 'staff_services' ), array( 'staff_id' => $id ) );
 		foreach ( array_map( 'intval', (array) ( $_POST['services'] ?? array() ) ) as $sid ) { // phpcs:ignore WordPress.Security.NonceVerification
 			$wpdb->insert( Install::table( 'staff_services' ), array( 'staff_id' => $id, 'service_id' => $sid ) );
@@ -512,7 +519,7 @@ final class Admin {
 				$wpdb->insert( Install::table( 'schedules' ), array( 'staff_id' => $id, 'weekday' => $wd, 'start_min' => $r[0], 'end_min' => $r[1] ) );
 			}
 		}
-		self::back( 'sb-staff', array( 'edit' => $id ) );
+		self::back( 'sb-people&p=s' . $id . '&tab=broneerimine' );
 	}
 
 	/** Tasumäärad vormist: protsent jääb protsendiks, kindel summa eurodes teisendatakse sentideks. */
@@ -533,7 +540,7 @@ final class Admin {
 		$staff = (int) self::post( 'staff_id' );
 		$day   = self::post( 'day' );
 		if ( ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $day ) ) {
-			self::back( 'sb-staff', array( 'edit' => $staff ) );
+			self::back( 'sb-people&p=s' . $staff . '&tab=broneerimine' );
 		}
 		$wpdb->delete( Install::table( 'schedule_exceptions' ), array( 'staff_id' => $staff, 'day' => $day ) );
 		$ranges = self::parse_ranges( self::post( 'ranges' ) );
@@ -544,14 +551,14 @@ final class Admin {
 				$wpdb->insert( Install::table( 'schedule_exceptions' ), array( 'staff_id' => $staff, 'day' => $day, 'start_min' => $r[0], 'end_min' => $r[1], 'is_off' => 0 ) );
 			}
 		}
-		self::back( 'sb-staff', array( 'edit' => $staff ) );
+		self::back( 'sb-people&p=s' . $staff . '&tab=broneerimine' );
 	}
 
 	public static function handle_delete_exception(): void {
 		global $wpdb;
 		self::guard( 'sb_manage_settings', 'sb_delete_exception' );
 		$wpdb->delete( Install::table( 'schedule_exceptions' ), array( 'id' => (int) self::post( 'id' ) ) );
-		self::back( 'sb-staff', array( 'edit' => (int) self::post( 'staff_id' ) ) );
+		self::back( 'sb-people&p=s' . (int) self::post( 'staff_id' ) . '&tab=broneerimine' );
 	}
 
 	/** "Noorempraktikant · −10% · +30 min" */

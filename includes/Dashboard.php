@@ -234,10 +234,8 @@ final class Dashboard {
 			$add( 'tasud', __( 'Tasud', 'sasipea-broneering' ), 'coins', 'raha', array( Admin::class, 'page_pay' ) );
 			$add( 'kaibemaks', __( 'Käibemaks', 'sasipea-broneering' ), 'percent', 'raha', array( Admin::class, 'page_vat' ) );
 			$add( 'tooted', __( 'Tooted', 'sasipea-broneering' ), 'box', 'raha', array( Admin::class, 'page_products' ) );
-			$add( 'tootajad', __( 'Töötajad', 'sasipea-broneering' ), 'users', 'seadistus', array( Profile::class, 'page_people' ) );
-			$add( 'praktikandid', __( 'Juuksuriõpilased', 'sasipea-broneering' ), 'scissors', 'seadistus', array( Admin::class, 'page_staff' ) );
+			$add( 'meeskond', __( 'Meeskond', 'sasipea-broneering' ), 'users', 'seadistus', array( Profile::class, 'page_people' ) );
 			$add( 'teenused', __( 'Teenused', 'sasipea-broneering' ), 'list', 'seadistus', array( Admin::class, 'page_services' ) );
-			$add( 'kasutajad', __( 'Kasutajad', 'sasipea-broneering' ), 'users', 'seadistus', array( Users::class, 'page' ) );
 			$add( 'seaded', __( 'Seaded', 'sasipea-broneering' ), 'gear', 'seadistus', array( Admin::class, 'page_settings' ) );
 		} elseif ( ! empty( Settings::get()['trainee_view']['pay'] ) && Roles::current_staff_id() ) {
 			$add( 'tasud', __( 'Minu tasu', 'sasipea-broneering' ), 'coins', '', array( Admin::class, 'page_pay' ) );
@@ -285,6 +283,17 @@ final class Dashboard {
 		$views = self::views();
 		$view  = isset( $_GET['vaade'] ) ? sanitize_key( wp_unslash( $_GET['vaade'] ) ) : 'avaleht'; // phpcs:ignore WordPress.Security.NonceVerification
 		$known = array_merge( array_values( Admin::VIEWS ), array( 'avaleht', 'konto', 'modellid', 'modell', 'lisa-modell', 'avaldused', 'avaldus' ) );
+		// 0.27.0: Juuksuriõpilased, Kasutajad ja Töötajad on üks leht Meeskond; vanad lingid ja järjehoidjad viivad sinna.
+		if ( isset( $views['meeskond'] ) ) {
+			if ( 'praktikandid' === $view || 'kasutajad' === $view ) {
+				Admin::$front = true;
+				Admin::old_page_redirect( 'praktikandid' === $view ? 'sb-staff' : 'sb-users' );
+			}
+			if ( 'tootajad' === $view ) {
+				wp_safe_redirect( add_query_arg( 'vaade', 'meeskond' ) );
+				exit;
+			}
+		}
 		if ( ! isset( $views[ $view ] ) ) {
 			// Tundmatu vaade viib avalehele; olemasolev, kuid keelatud vaade annab selge teate.
 			if ( ! in_array( $view, $known, true ) ) {
@@ -341,6 +350,7 @@ final class Dashboard {
 			} else {
 				reset_password( $user, $new );
 				delete_user_meta( $user->ID, Users::INVITED );
+				delete_user_meta( $user->ID, Users::NO_INVITE );
 				wp_safe_redirect( self::url() . '&sb_set=1' );
 				exit;
 			}
