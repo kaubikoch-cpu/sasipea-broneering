@@ -320,6 +320,8 @@ final class AdminController {
 				'consents'   => array(),
 				'source'     => 'admin',
 				'notify'     => self::wants_notify( $req ),
+				'allow_overtime' => rest_sanitize_boolean( $req->get_param( 'allow_overtime' ) ),
+				'shorten'        => rest_sanitize_boolean( $req->get_param( 'shorten' ) ),
 			)
 		);
 		if ( is_wp_error( $res ) ) {
@@ -354,7 +356,9 @@ final class AdminController {
 		if ( null !== $req->get_param( 'comment' ) ) {
 			$ch['comment'] = sanitize_textarea_field( (string) $req->get_param( 'comment' ) );
 		}
-		$ch['notify'] = self::wants_notify( $req );
+		$ch['notify']         = self::wants_notify( $req );
+		$ch['allow_overtime'] = rest_sanitize_boolean( $req->get_param( 'allow_overtime' ) );
+		$ch['shorten']        = rest_sanitize_boolean( $req->get_param( 'shorten' ) );
 		$res = BookingService::update( (int) $req['id'], $ch, true );
 		if ( is_wp_error( $res ) ) {
 			return $res;

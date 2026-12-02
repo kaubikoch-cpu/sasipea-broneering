@@ -1,6 +1,6 @@
 # Sasipea Broneering
 
-Sasipea Akadeemia online-broneerimine ja päevaplaan WordPressi pluginana. Versioon 0.27.0 (1. etapp + kuu töögraafik, tasemed, tasude arvestus, veebipoe ladu, käibemaksu aruanne, oma töölaud /salong/ sidumine modellide andmebaasiga ja kassa).
+Sasipea Akadeemia online-broneerimine ja päevaplaan WordPressi pluginana. Versioon 0.28.0 (1. etapp + kuu töögraafik, tasemed, tasude arvestus, veebipoe ladu, käibemaksu aruanne, oma töölaud /salong/ sidumine modellide andmebaasiga ja kassa).
 
 **NB! Paigalda esmalt staging-keskkonda, mitte päris lehele.**
 
@@ -308,3 +308,11 @@ Senised kolm lehte (Töötajad, Juuksuriõpilased, Kasutajad) on üks leht **Mee
 - Vanad aadressid (`vaade=praktikandid`, `vaade=kasutajad`, `vaade=tootajad`, WP admini `sb-staff`, `sb-users`) suunatakse Meeskonda, `edit=N` õige kaardi õigele vahelehele.
 - Nõrk sidumine teiste Sasipea pluginatega (filtrid, ühtegi teise plugina funktsiooni otse ei kutsuta): `sasipea_people` (read nimekirja), `sasipea_person_roles` (rollid lisamise vormi), `sasipea_person_add` (uue inimese lisamine), `sasipea_person_sections` (jaotised kaardil; vormid tulevad tagasi parameetritega `sasipea_ok` / `sasipea_viga`), `sasipea_people_url` (Meeskonna aadress).
 - Andmebaasi versioon ei muutu. Kood: `includes/Profile.php`, `includes/Users.php` (lehte enam ei ole, ainult salvestamine), `includes/Admin.php` (`staff_form`, `create_staff`, `old_page_target`). Testid `tests/ProfileTest.php`.
+
+## 0.28.0: päevaplaanis saab aja panna ka üle tööaja
+
+- Kui töötaja lisab või muudab päevaplaanis aega (näiteks lisab lõikusele hoolduse) ja see ei mahu ära, ütleb teade nüüd täpse põhjuse: "Läheb üle tööaja: aeg kestaks kuni 19:45, tööaeg lõpeb 19:00" või "Ei mahu ära: ... alates 14:00 on juuksuriõpilasel järgmine broneering või kinnine aeg".
+- Teate all on valikud: **Salvesta ikka (üle tööaja)** ja **Salvesta kuni HH:MM (aeg, mis on saadaval)**. Töögraafikut muutma ei pea.
+- Teise broneeringu või kinnise ajaga kattuda ei saa; siis pakutakse ainult lühemat aega kuni järgmise broneeringuni.
+- Kliendi online-broneerimine ja kliendi enda aja muutmine on sama range kui enne.
+

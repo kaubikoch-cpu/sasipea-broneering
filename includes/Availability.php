@@ -98,6 +98,55 @@ final class Availability {
 		return $free;
 	}
 
+	/**
+	 * Töötaja lisatud või muudetud aeg: kas see mahub ära ja kui ei, siis miks ja kui kaua saaks.
+	 * 'busy' = kattub teise broneeringu või kinnise ajaga (seda üle kirjutada ei saa),
+	 * 'work' = läheb üle tööaja või lahtiolekuaja (töötaja võib kinnitada).
+	 * 'limit' on hiliseim lõpp (ajatempel), kuhu aeg veel mahub; null, kui juba algus ei sobi.
+	 *
+	 * @return array{ok:bool,reason:string,limit:int|null}
+	 */
+	public static function fit( array $p, int $sid, int $s, int $minutes ): array {
+		$st = $p['staff'][ $sid ] ?? null;
+		if ( ! $st ) {
+			return array( 'ok' => false, 'reason' => 'busy', 'limit' => null );
+		}
+		$e      = $s + $minutes * 60;
+		$buffer = (int) ( $p['buffer'] ?? 0 ) * 60;
+		$hard   = PHP_INT_MAX;
+		$taken  = array_merge( $st['blocks'] ?? array(), $p['salon_blocks'] ?? array() );
+		foreach ( $st['bookings'] ?? array() as $r ) {
+			$taken[] = array( $r[0] - $buffer, $r[1] + $buffer );
+		}
+		foreach ( $taken as $r ) {
+			if ( $r[1] > $s ) {
+				$hard = min( $hard, max( $s, (int) $r[0] ) );
+			}
+		}
+		$cap = (int) ( $p['capacity'] ?? 0 );
+		if ( $cap > 0 && self::max_overlap( $s, $e, $p['salon_bookings'] ?? array() ) >= $cap ) {
+			$hard = $s;
+		}
+		$soft = $s;
+		foreach ( $st['work'] as $w ) {
+			$w0 = self::ts( $p, (int) $w[0] );
+			$w1 = self::ts( $p, (int) $w[1] );
+			foreach ( $p['opening'] as $o ) {
+				$lo = max( $w0, self::ts( $p, (int) $o[0] ) );
+				$hi = min( $w1, self::ts( $p, (int) $o[1] ) );
+				if ( $s >= $lo && $s < $hi ) {
+					$soft = max( $soft, $hi );
+				}
+			}
+		}
+		$limit = min( $hard, $soft );
+		return array(
+			'ok'     => $e <= $hard && $e <= $soft,
+			'reason' => $e > $hard ? 'busy' : ( $e > $soft ? 'work' : '' ),
+			'limit'  => $limit > $s ? $limit : null,
+		);
+	}
+
 	private static function day_allowed( array $p ): bool {
 		$tz    = $p['tz'];
 		$day   = new \DateTimeImmutable( $p['date'] . ' 00:00:00', $tz );

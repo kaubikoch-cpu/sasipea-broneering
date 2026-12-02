@@ -105,6 +105,7 @@
 .sb-p-2col { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
 .sb-p-err { color: #b32d2e; font-weight: 600; }
 .sb-p-err:empty { display: none; }
+.sb-p-overtime { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 0; font-weight: 400; }
 .sb-p-clients { margin: -6px 0 10px; }
 .sb-p-details dl { display: grid; grid-template-columns: 110px 1fr; gap: 4px 12px; margin: 0; }
 .sb-p-details dt { font-weight: 600; }

@@ -41,7 +41,7 @@
 			body: body ? JSON.stringify(body) : undefined
 		}).then(function (r) {
 			return r.json().catch(function () { return {}; }).then(function (d) {
-				if (!r.ok) throw new Error((d && d.message) || 'Viga');
+				if (!r.ok) { var er = new Error((d && d.message) || 'Viga'); er.code = d && d.code; er.data = (d && d.data) || {}; throw er; }
 				return d;
 			});
 		});
@@ -596,10 +596,25 @@
 			[].slice.call(extras.querySelectorAll('select')).forEach(function (s) { var v = +s.value; if (v && ids.indexOf(v) === -1) ids.push(v); });
 			var data = { service_id: ids[0], service_ids: ids, staff_id: +f.staff_id.value, date: f.date.value, time: f.time.value, comment: f.comment.value, notify: notify.checked };
 			if (isNew) { data.first_name = f.first_name.value; data.last_name = f.last_name.value; data.phone = f.phone.value; data.email = f.email.value; }
-			var btn = form.querySelector('[type=submit]'); btn.disabled = true;
-			api(isNew ? 'admin/bookings' : 'admin/bookings/' + b.id, isNew ? 'POST' : 'PATCH', data)
-				.then(function () { dlg.close(); toast(isNew ? 'Broneering loodud' : 'Salvestatud'); state.date = data.date; load(); })
-				.catch(function (e) { btn.disabled = false; err.textContent = e.message; });
+			var btn = form.querySelector('[type=submit]');
+			// Kui aeg ei mahu ära, ütleb server põhjuse. Üle tööaja võib töötaja kinnitada või võtta ainult
+			// selle aja, mis on saadaval; teise broneeringuga kattuda ei saa.
+			function send(extra) {
+				btn.disabled = true; err.textContent = '';
+				var body = {}; Object.keys(data).forEach(function (k) { body[k] = data[k]; });
+				if (extra) body[extra] = true;
+				api(isNew ? 'admin/bookings' : 'admin/bookings/' + b.id, isNew ? 'POST' : 'PATCH', body)
+					.then(function () { dlg.close(); toast(isNew ? 'Broneering loodud' : 'Salvestatud'); state.date = data.date; load(); })
+					.catch(function (e) {
+						btn.disabled = false; err.textContent = e.message;
+						if (e.code !== 'sb_overtime') return;
+						var opts = h('p', { class: 'sb-p-overtime' });
+						if (e.data.can_override) opts.appendChild(h('button', { type: 'button', class: 'button', onclick: function () { send('allow_overtime'); } }, 'Salvesta ikka, kuni ' + e.data.end + ' (üle tööaja)'));
+						if (e.data.limit) opts.appendChild(h('button', { type: 'button', class: 'button', onclick: function () { send('shorten'); } }, 'Salvesta kuni ' + e.data.limit + ' (aeg, mis on saadaval)'));
+						if (opts.firstChild) err.appendChild(opts);
+					});
+			}
+			send(null);
 		});
 	}
 

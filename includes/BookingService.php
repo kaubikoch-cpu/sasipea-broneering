@@ -99,12 +99,21 @@ final class BookingService {
 			function () use ( $in, $service, $admin ) {
 				global $wpdb;
 				$start = (int) $in['start'];
-				$staff = self::pick_staff( $service, (int) $in['staff_id'], $start, 0, $admin );
+				$fixed = $admin && (int) $in['staff_id'] > 0 && Repo::staff( (int) $in['staff_id'] );
+				$staff = $fixed ? (int) $in['staff_id'] : self::pick_staff( $service, (int) $in['staff_id'], $start, 0, $admin );
 				if ( is_wp_error( $staff ) ) {
 					return $staff;
 				}
 				// Kestus ja hind sõltuvad juuksuriõpilase tasemest (lisaaeg, soodustus).
 				$terms     = Repo::service_terms( $service, Repo::staff( (int) $staff ) );
+				if ( $fixed ) {
+					// Töötaja valis juuksuriõpilase ise: üle tööaja võib kinnitusega minna, teise broneeringuga kattuda ei saa.
+					$fit = self::admin_fit( $service, (int) $staff, $start, 0, $terms['duration'], $in );
+					if ( is_wp_error( $fit ) ) {
+						return $fit;
+					}
+					$terms['duration'] = (int) $fit;
+				}
 				$client_id = Repo::upsert_client( $in['client'] );
 				$token     = bin2hex( random_bytes( 32 ) );
 				$now       = Repo::utc( time() );
@@ -160,6 +169,35 @@ final class BookingService {
 		);
 	}
 
+	/**
+	 * Töötaja (päevaplaan) paneb aja kindlale juuksuriõpilasele. Kui aeg ei mahu ära, tuleb selge põhjus.
+	 * Üle tööaja minemise võib töötaja kinnitada ('allow_overtime') või võtta ainult selle aja, mis on
+	 * saadaval ('shorten'). Teise broneeringu või kinnise ajaga kattuda ei saa.
+	 *
+	 * @return int|\WP_Error kestus minutites
+	 */
+	public static function admin_fit( array $service, int $staff, int $start, int $exclude, int $duration, array $opt ) {
+		$input = Repo::availability_input( $service, array( $staff ), self::local_date( $start ), $exclude, true, $duration );
+		$fit   = Availability::fit( $input, $staff, $start, $duration );
+		if ( $fit['ok'] || ( 'work' === $fit['reason'] && ! empty( $opt['allow_overtime'] ) ) ) {
+			return $duration;
+		}
+		if ( ! empty( $opt['shorten'] ) && $fit['limit'] && $fit['limit'] - $start >= 15 * 60 ) {
+			return intdiv( $fit['limit'] - $start, 60 );
+		}
+		$hm    = static fn( int $ts ) => ( new \DateTimeImmutable( '@' . $ts ) )->setTimezone( Settings::tz() )->format( 'H:i' );
+		$end   = $hm( $start + $duration * 60 );
+		$limit = $fit['limit'] && $fit['limit'] - $start >= 15 * 60 ? $hm( $fit['limit'] ) : null;
+		if ( 'work' === $fit['reason'] ) {
+			/* translators: 1: wanted end time, 2: end of working hours */
+			$msg = $limit ? sprintf( __( 'Läheb üle tööaja: aeg kestaks kuni %1$s, tööaeg lõpeb %2$s.', 'sasipea-broneering' ), $end, $limit ) : __( 'See aeg on väljaspool juuksuriõpilase tööaega.', 'sasipea-broneering' );
+		} else {
+			/* translators: 1: wanted end time, 2: start of next booking */
+			$msg = $limit ? sprintf( __( 'Ei mahu ära: aeg kestaks kuni %1$s, aga alates %2$s on juuksuriõpilasel järgmine broneering või kinnine aeg.', 'sasipea-broneering' ), $end, $limit ) : __( 'Sel ajal on juuksuriõpilasel juba teine broneering või kinnine aeg.', 'sasipea-broneering' );
+		}
+		return new \WP_Error( 'sb_overtime', $msg, array( 'status' => 409, 'reason' => $fit['reason'], 'end' => $end, 'limit' => $limit, 'can_override' => 'work' === $fit['reason'] ) );
+	}
+
 	/** Broneeringu hind pärast teenuste muutmist: senine hind pluss uute ja vanade teenuste hinnavahe. */
 	public static function price_after_change( int $current, int $before, int $after ): int {
 		return max( 0, $current + $after - $before );
@@ -213,9 +251,12 @@ final class BookingService {
 				$duration = $reprice && ! $keep_time ? $terms['duration'] : (int) round( ( Repo::ts( $b['end_utc'] ) - Repo::ts( $b['start_utc'] ) ) / 60 );
 				$reactivated = in_array( $status, Repo::ACTIVE, true ) && ! in_array( $b['status'], Repo::ACTIVE, true );
 				if ( in_array( $status, Repo::ACTIVE, true ) && ( $moved || $reactivated ) ) {
-					$ok = self::pick_staff( $service, $staff, $start, $id, $admin, $duration );
+					$ok = $admin && $staff ? self::admin_fit( $service, $staff, $start, $id, $duration, $ch ) : self::pick_staff( $service, $staff, $start, $id, $admin, $duration );
 					if ( is_wp_error( $ok ) ) {
 						return $ok;
+					}
+					if ( $admin && $staff ) {
+						$duration = (int) $ok; // võib olla lühem, kui töötaja valis "ainult saadaval olev aeg"
 					}
 				}
 				$data = array(
