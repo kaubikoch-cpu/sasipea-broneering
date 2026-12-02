@@ -4,6 +4,7 @@ namespace SB\Rest;
 use SB\BookingService;
 use SB\Format;
 use SB\Install;
+use SB\Mailer;
 use SB\Repo;
 use SB\Roles;
 use SB\Security;
@@ -66,6 +67,16 @@ final class AdminController {
 				array( 'methods' => 'GET', 'callback' => array( self::class, 'get' ), 'permission_callback' => array( self::class, 'can_view' ) ),
 				array( 'methods' => 'PATCH', 'callback' => array( self::class, 'update' ), 'permission_callback' => array( self::class, 'can_manage' ) ),
 				array( 'methods' => 'DELETE', 'callback' => array( self::class, 'delete' ), 'permission_callback' => array( self::class, 'can_delete' ) ),
+			)
+		);
+		register_rest_route(
+			$ns,
+			'/admin/bookings/(?P<id>\d+)/mail',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( self::class, 'mail_resend' ),
+				'permission_callback' => array( self::class, 'can_manage' ),
+				'args'                => array( 'kind' => array( 'required' => true, 'type' => 'string', 'enum' => array( 'confirm', 'reminder' ) ) ),
 			)
 		);
 		register_rest_route( $ns, '/admin/sales', array( 'methods' => 'POST', 'callback' => array( self::class, 'sale_create' ), 'permission_callback' => array( self::class, 'can_manage' ) ) );
@@ -222,9 +233,11 @@ final class AdminController {
 			$bookings = array();
 			$rows     = array_values( array_filter( Repo::bookings_between( $from, $to, 0, false ), fn( $b ) => in_array( (int) $b['staff_id'], $ids, true ) ) );
 			$paid     = \SB\Kassa::paid_booking_ids( array_column( $rows, 'id' ) );
+			$failed   = self::can_manage() ? Mailer::failed_ids( array_column( $rows, 'id' ) ) : array();
 			foreach ( $rows as $b ) {
 				$item         = self::can_manage() ? self::booking_out( $b ) : self::booking_for_trainee( $b );
 				$item['paid'] = in_array( (int) $b['id'], $paid, true ); // arve tehtud ja makstud
+				$item['mail_fail'] = in_array( (int) $b['id'], $failed, true ); // kliendi kirja saatmine ebaõnnestus
 				$bookings[]   = $item;
 			}
 			$blocks = array();
@@ -279,6 +292,8 @@ final class AdminController {
 		$out['history'] = array();
 		if ( self::can_manage() ) {
 			$out          = array_merge( $out, self::color_state( $b ) );
+			$out['mails'] = Mailer::status_for( $b );
+			$out['can_mail'] = is_email( $b['email'] ) && in_array( $b['status'], Repo::ACTIVE, true ) && Repo::ts( $b['start_utc'] ) > time();
 			foreach ( array_slice( Repo::client_history( (int) $b['client_id'] ), 0, 10 ) as $h ) {
 				$out['history'][] = array(
 					'date'    => Format::local( $h['start_utc'] )->format( 'd.m.Y H:i' ),
@@ -289,6 +304,21 @@ final class AdminController {
 			}
 		}
 		return $out;
+	}
+
+	/** Töötaja saadab kinnituse või meeldetuletuse uuesti; vastuseks kirjade uus seis. */
+	public static function mail_resend( \WP_REST_Request $req ) {
+		$b = Repo::booking( (int) $req['id'] );
+		if ( ! $b ) {
+			return new \WP_Error( 'sb_404', 'Not found', array( 'status' => 404 ) );
+		}
+		$res = Mailer::resend( $b, (string) $req['kind'] );
+		$b   = Repo::booking( (int) $req['id'] );
+		return array(
+			'ok'    => true === $res,
+			'error' => is_wp_error( $res ) ? $res->get_error_message() : '',
+			'mails' => Mailer::status_for( $b ),
+		);
 	}
 
 	/** "Y-m-d" + "HH:MM" kohalikus ajas -> ajatempel. */

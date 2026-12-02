@@ -110,5 +110,6 @@ final class Cron {
 			array( 'id' => $id )
 		);
 		$wpdb->query( $wpdb->prepare( 'UPDATE ' . Install::table( 'bookings' ) . ' SET comment = NULL, token_hash = NULL WHERE client_id = %d', $id ) );
+		$wpdb->query( $wpdb->prepare( 'UPDATE ' . Install::table( 'mail_log' ) . ' SET to_email = NULL WHERE booking_id IN ( SELECT id FROM ' . Install::table( 'bookings' ) . ' WHERE client_id = %d )', $id ) );
 	}
 }

@@ -555,6 +555,7 @@ final class Repo {
 		$wpdb->delete( self::t( 'color_moves' ), array( 'booking_id' => $id, 'kind' => 'use' ) );
 		$wpdb->delete( self::t( 'payments' ), array( 'booking_id' => $id, 'status' => 'open' ) );
 		$wpdb->delete( self::t( 'booking_log' ), array( 'booking_id' => $id ) );
+		$wpdb->delete( self::t( 'mail_log' ), array( 'booking_id' => $id ) );
 		$wpdb->delete( self::t( 'bookings' ), array( 'id' => $id ) );
 		do_action( 'sb_booking_deleted', $b );
 		return true;

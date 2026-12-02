@@ -182,3 +182,14 @@
 .sb-p-booking .sb-p-trash:hover, .sb-p-booking .sb-p-trash:focus-visible { background: #fbe9e9; outline: none; border-color: #b42f2f; }
 button.sb-p-trash.has-text { padding: 6px 12px; border: 1px solid #f2cccc; border-radius: 8px; background: #fff; font: inherit; }
 button.sb-p-trash.has-text:hover, button.sb-p-trash.has-text:focus-visible { background: #fbe9e9; border-color: #b42f2f; }
+
+/* Kirjad kliendile (broneeringu kaart) */
+.sb-p-mail-list { list-style: none; margin: 0; padding: 0; font-size: 13px; }
+.sb-p-mail { display: flex; gap: 8px; align-items: baseline; padding: 3px 0; }
+.sb-p-mail-mark { flex: 0 0 18px; height: 18px; line-height: 18px; border-radius: 50%; text-align: center; font-size: 12px; font-weight: 700; background: #ececec; color: #555; }
+.sb-p-mail-ok .sb-p-mail-mark { background: #dcefdc; color: #1e6b2a; }
+.sb-p-mail-fail .sb-p-mail-mark { background: #f8d7d7; color: #a11616; }
+.sb-p-mail-fail { color: #a11616; }
+.sb-p-mail-wait .sb-p-mail-mark { background: #fbeecb; color: #7a5a00; }
+.sb-p-mail-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 0; }
+.sb-p-b-mailfail { color: #a11616; font-weight: 700; }

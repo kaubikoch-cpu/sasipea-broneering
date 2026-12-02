@@ -125,11 +125,205 @@ final class Mailer {
 		if ( str_starts_with( $key, 'admin_' ) && is_email( $b['email'] ) ) {
 			$headers[] = 'Reply-To: ' . $b['email'];
 		}
+		$err  = '';
+		$hook = static function ( $e ) use ( &$err ) {
+			$err = $e instanceof \WP_Error ? (string) $e->get_error_message() : '';
+		};
+		add_action( 'wp_mail_failed', $hook );
 		$ok = wp_mail( $to, $subj, $body, $headers, $files );
+		remove_action( 'wp_mail_failed', $hook );
 		foreach ( $files as $f ) {
 			wp_delete_file( $f );
 		}
+		if ( isset( self::KINDS[ $key ] ) && ! empty( $b['id'] ) ) {
+			self::log( (int) $b['id'], self::KINDS[ $key ], $ok ? 'sent' : 'failed', null, $to, $ok ? '' : ( $err ?: __( 'Server ei võtnud kirja vastu.', 'sasipea-broneering' ) ) );
+		}
 		return (bool) $ok;
+	}
+
+	/** Kliendi kirjad, mille saatmine jääb broneeringu juurde kirja. */
+	public const KINDS = array(
+		'client_confirm'  => 'confirm',
+		'client_reminder' => 'reminder',
+		'client_moved'    => 'moved',
+		'client_cancel'   => 'cancel',
+	);
+	/** Valik: millal kirjade arvestus algas (varasemate broneeringute kohta andmeid pole). */
+	public const SINCE = 'sb_mail_log_since';
+
+	public static function log( int $booking_id, string $kind, string $result, ?string $reason = null, string $to = '', string $error = '' ): void {
+		global $wpdb;
+		$wpdb->insert(
+			Install::table( 'mail_log' ),
+			array(
+				'booking_id' => $booking_id,
+				'kind'       => $kind,
+				'result'     => $result,
+				'reason'     => $reason,
+				'to_email'   => '' !== $to ? mb_substr( $to, 0, 190 ) : null,
+				'error'      => '' !== $error ? mb_substr( wp_strip_all_tags( $error ), 0, 255 ) : null,
+				'created_at' => Repo::utc( time() ),
+			)
+		);
+	}
+
+	/** @return array<int,array<string,mixed>> vanemad enne */
+	public static function log_for( int $booking_id ): array {
+		global $wpdb;
+		return (array) $wpdb->get_results( $wpdb->prepare( 'SELECT kind, result, reason, to_email, error, created_at FROM ' . Install::table( 'mail_log' ) . ' WHERE booking_id = %d ORDER BY id', $booking_id ), ARRAY_A );
+	}
+
+	/**
+	 * Broneeringud, mille mõne kirja viimane saatmine ebaõnnestus (päevaplaanis hüüumärk).
+	 *
+	 * @param int[] $ids
+	 * @return int[]
+	 */
+	public static function failed_ids( array $ids ): array {
+		global $wpdb;
+		$ids = array_filter( array_map( 'intval', $ids ) );
+		if ( ! $ids ) {
+			return array();
+		}
+		$t = Install::table( 'mail_log' );
+		// phpcs:ignore WordPress.DB.PreparedSQL -- ainult täisarvud.
+		return array_map( 'intval', $wpdb->get_col( "SELECT DISTINCT booking_id FROM $t WHERE id IN ( SELECT MAX(id) FROM $t WHERE booking_id IN (" . implode( ',', $ids ) . ") GROUP BY booking_id, kind ) AND result = 'failed'" ) );
+	}
+
+	/** Miks kirja ei saadetud: aadressi pole, töötaja võttis linnukese maha või aeg on juba möödas. */
+	public static function skip_reason( bool $has_email, bool $notify ): string {
+		if ( ! $has_email ) {
+			return 'no_email';
+		}
+		return $notify ? 'past' : 'notify_off';
+	}
+
+	private static function skipped( string $kind, array $b, array $ctx ): void {
+		self::log( (int) $b['id'], $kind, 'skipped', self::skip_reason( (bool) is_email( $b['email'] ), ! isset( $ctx['notify'] ) || $ctx['notify'] ) );
+	}
+
+	/**
+	 * Kirjade seis broneeringu kaardil. Puhas funktsioon (testitav): ajad on ajatemplid, $fmt teeb neist teksti.
+	 *
+	 * @param array{email:string,status:string,start:int,created:int,reminder_at:?int} $b
+	 * @param array<int,array{kind:string,result:string,reason:?string,to_email:?string,error:?string,at:int}> $log vanemad enne
+	 * @param callable(int):string $fmt
+	 * @return array<int,array{kind:string,label:string,state:string,text:string}> state: ok|fail|off|wait|unknown
+	 */
+	public static function mail_status( array $b, array $log, int $now, int $since, callable $fmt ): array {
+		$last = array();
+		foreach ( $log as $r ) {
+			$last[ $r['kind'] ] = $r;
+		}
+		$reasons = array(
+			'no_email'   => 'Ei saadetud: kliendil pole e-posti aadressi.',
+			'notify_off' => 'Ei saadetud: broneeringu lisamisel jäeti kliendi teavitamine välja.',
+			'past'       => 'Ei saadetud: aeg oli lisamise hetkel juba möödas.',
+		);
+		$line    = static function ( array $r, string $ok ) use ( $fmt, $reasons ): array {
+			if ( 'sent' === $r['result'] ) {
+				return array( 'ok', sprintf( '%s %s%s', $ok, $fmt( (int) $r['at'] ), $r['to_email'] ? ' aadressile ' . $r['to_email'] : '' ) );
+			}
+			if ( 'failed' === $r['result'] ) {
+				return array( 'fail', trim( sprintf( 'Saatmine ebaõnnestus %s. %s', $fmt( (int) $r['at'] ), (string) $r['error'] ) ) );
+			}
+			return array( 'off', $reasons[ (string) $r['reason'] ] ?? 'Ei saadetud.' );
+		};
+		$has     = '' !== trim( (string) $b['email'] );
+		$out     = array();
+
+		// Kinnituskiri.
+		if ( isset( $last['confirm'] ) ) {
+			list( $state, $text ) = $line( $last['confirm'], 'Saadetud' );
+		} elseif ( $b['created'] < $since ) {
+			list( $state, $text ) = array( 'unknown', 'Andmed puuduvad: broneering on tehtud enne, kui kirjade arvestus algas.' );
+		} else {
+			list( $state, $text ) = array( 'off', $has ? 'Ei saadetud.' : $reasons['no_email'] );
+		}
+		$out[] = array( 'kind' => 'confirm', 'label' => 'Kinnituskiri', 'state' => $state, 'text' => $text );
+
+		// Aja muutmise ja tühistamise kiri ainult siis, kui see on päriselt saadetud või ebaõnnestunud.
+		foreach ( array( 'moved' => 'Aja muutmise kiri', 'cancel' => 'Tühistamise kiri' ) as $kind => $label ) {
+			if ( isset( $last[ $kind ] ) && 'skipped' !== $last[ $kind ]['result'] ) {
+				list( $state, $text ) = $line( $last[ $kind ], 'Saadetud' );
+				$out[]                = array( 'kind' => $kind, 'label' => $label, 'state' => $state, 'text' => $text );
+			}
+		}
+
+		// Meeldetuletus.
+		$rem = $last['reminder'] ?? null;
+		$at  = $b['reminder_at'];
+		if ( null !== $at ) {
+			if ( $rem && (int) $rem['at'] >= $at - 60 ) {
+				list( $state, $text ) = $line( $rem, 'Saadetud' );
+			} elseif ( $at < $b['start'] - DAY_IN_SECONDS - HOUR_IN_SECONDS ) {
+				// Märgitud saadetuks ammu enne õiget aega: meeldetuletus on sellel broneeringul välja lülitatud.
+				list( $state, $text ) = array( 'off', 'Välja lülitatud: seda meeldetuletust siit süsteemist ei saadeta (nt Saloninfrast üle toodud broneering).' );
+			} else {
+				list( $state, $text ) = array( 'unknown', sprintf( 'Saadetud %s. Kas saatmine õnnestus, siis veel ei salvestatud.', $fmt( $at ) ) );
+			}
+		} elseif ( 'booked' !== $b['status'] ) {
+			list( $state, $text ) = array( 'off', $b['start'] > $now ? 'Ei saadeta: meeldetuletus läheb ainult staatusega "Broneeritud".' : 'Ei saadetud.' );
+		} elseif ( ! $has ) {
+			list( $state, $text ) = array( 'off', $reasons['no_email'] );
+		} elseif ( $b['start'] <= $now ) {
+			list( $state, $text ) = array( 'off', 'Ei saadetud.' );
+		} elseif ( $b['created'] > $b['start'] - DAY_IN_SECONDS ) {
+			list( $state, $text ) = array( 'off', 'Ei saadeta: broneering tehti vähem kui 24 tundi enne aega.' );
+		} elseif ( $b['start'] - DAY_IN_SECONDS <= $now ) {
+			list( $state, $text ) = array( 'wait', 'Saadetakse järgmise 15 minuti jooksul.' );
+		} else {
+			list( $state, $text ) = array( 'wait', sprintf( 'Saadetakse %s (24 tundi enne aega).', $fmt( $b['start'] - DAY_IN_SECONDS ) ) );
+		}
+		$out[] = array( 'kind' => 'reminder', 'label' => 'Meeldetuletus', 'state' => $state, 'text' => $text );
+		return $out;
+	}
+
+	/** Broneeringu kirjade seis päevaplaani kaardile. */
+	public static function status_for( array $b ): array {
+		$log = array();
+		foreach ( self::log_for( (int) $b['id'] ) as $r ) {
+			$r['at'] = Repo::ts( $r['created_at'] );
+			$log[]   = $r;
+		}
+		return self::mail_status(
+			array(
+				'email'       => (string) $b['email'],
+				'status'      => (string) $b['status'],
+				'start'       => Repo::ts( $b['start_utc'] ),
+				'created'     => Repo::ts( $b['created_at'] ),
+				'reminder_at' => $b['reminder_sent_at'] ? Repo::ts( $b['reminder_sent_at'] ) : null,
+			),
+			$log,
+			time(),
+			(int) get_option( self::SINCE, 0 ),
+			static function ( int $ts ): string {
+				$d = Format::local( Repo::utc( $ts ) );
+				return $d->format( 'd.m.Y' ) . ' kell ' . $d->format( 'H:i' );
+			}
+		);
+	}
+
+	/**
+	 * Saadab kinnituse või meeldetuletuse töötaja nupuvajutusel uuesti.
+	 *
+	 * @return true|\WP_Error
+	 */
+	public static function resend( array $b, string $kind ) {
+		if ( ! is_email( $b['email'] ) ) {
+			return new \WP_Error( 'sb_no_email', __( 'Kliendil pole e-posti aadressi.', 'sasipea-broneering' ), array( 'status' => 409 ) );
+		}
+		if ( ! in_array( $b['status'], Repo::ACTIVE, true ) || Repo::ts( $b['start_utc'] ) <= time() ) {
+			return new \WP_Error( 'sb_not_active', __( 'Kirja saab saata ainult kehtivale tulevasele broneeringule.', 'sasipea-broneering' ), array( 'status' => 409 ) );
+		}
+		if ( 'reminder' === $kind ) {
+			global $wpdb;
+			$wpdb->update( Install::table( 'bookings' ), array( 'reminder_sent_at' => Repo::utc( time() ) ), array( 'id' => (int) $b['id'] ) );
+			$ok = self::reminder( $b );
+		} else {
+			$ok = self::send( $b['email'], 'client_confirm', $b, self::fresh_token( (int) $b['id'] ), true );
+		}
+		return $ok ? true : new \WP_Error( 'sb_mail', __( 'Kirja saatmine ebaõnnestus. Vaata põhjust broneeringu kaardilt.', 'sasipea-broneering' ), array( 'status' => 502 ) );
 	}
 
 	private static function notify( string $key, array $b ): void {
@@ -229,6 +423,8 @@ final class Mailer {
 		$plan = self::plan_for( 'created', $b, $ctx );
 		if ( $plan['client'] && is_email( $b['email'] ) ) {
 			self::send( $b['email'], 'client_confirm', $b, $token, true );
+		} else {
+			self::skipped( 'confirm', $b, $ctx );
 		}
 		if ( $plan['admin'] ) {
 			self::notify( 'admin_new', $b );
@@ -266,6 +462,7 @@ final class Mailer {
 
 	public static function reminder( array $b ): bool {
 		if ( ! is_email( $b['email'] ) ) {
+			self::log( (int) $b['id'], 'reminder', 'skipped', 'no_email' );
 			return false;
 		}
 		return self::send( $b['email'], 'client_reminder', $b, self::fresh_token( (int) $b['id'] ) );

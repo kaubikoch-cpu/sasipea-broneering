@@ -13,6 +13,9 @@ final class Install {
 		Roles::install();
 		self::seed();
 		update_option( 'sb_db_version', SB_DB_VERSION );
+		if ( ! get_option( Mailer::SINCE ) ) {
+			update_option( Mailer::SINCE, time(), false );
+		}
 		Cron::schedule();
 	}
 
@@ -20,6 +23,10 @@ final class Install {
 		$old = get_option( 'sb_db_version' );
 		if ( $old !== SB_DB_VERSION ) {
 			self::activate();
+			// 0.40.0: kirjade arvestus algab siit; varasemate broneeringute kinnituskirja kohta andmeid pole.
+			if ( ! get_option( Mailer::SINCE ) ) {
+				update_option( Mailer::SINCE, time(), false );
+			}
 			// 0.9.3: aegu pakutakse ainult kuudes, mille töögraafik on koostatud. Seadetes saab selle välja lülitada.
 			if ( false !== $old && (int) $old < 9 ) {
 				$s = get_option( 'sb_settings' );
@@ -212,6 +219,20 @@ final class Install {
   user_id bigint(20) unsigned NULL,
   action varchar(30) NOT NULL,
   details text NULL,
+  created_at datetime NOT NULL,
+  PRIMARY KEY  (id),
+  KEY booking (booking_id)
+) ENGINE=InnoDB $c;";
+
+		// 0.40.0: kliendile saadetud kirjad broneeringu kaupa (kinnitus, meeldetuletus, aja muutus, tühistus).
+		$sql[] = "CREATE TABLE {$t('mail_log')} (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  booking_id bigint(20) unsigned NOT NULL,
+  kind varchar(20) NOT NULL,
+  result varchar(10) NOT NULL,
+  reason varchar(20) NULL,
+  to_email varchar(190) NULL,
+  error varchar(255) NULL,
   created_at datetime NOT NULL,
   PRIMARY KEY  (id),
   KEY booking (booking_id)
