@@ -532,6 +532,39 @@ final class Repo {
 		return $r ?: null;
 	}
 
+	/**
+	 * Kustutab tühistatud broneeringu päriselt, koos ajaloo, lahtise arve ja juurde märgitud ridadega
+	 * (värvid tulevad värvilattu tagasi, poe tellimus tühistatakse). Makstud arvega broneeringut ei kustutata:
+	 * arve tuleb enne Kassas kustutada, et päeva kassa ja tasud paigast ei läheks.
+	 *
+	 * @return true|\WP_Error
+	 */
+	public static function delete_booking( int $id ) {
+		global $wpdb;
+		$b = self::booking( $id );
+		if ( ! $b ) {
+			return new \WP_Error( 'sb_404', __( 'Broneeringut ei leitud.', 'sasipea-broneering' ), array( 'status' => 404 ) );
+		}
+		if ( ! str_starts_with( (string) $b['status'], 'cancelled' ) ) {
+			return new \WP_Error( 'sb_not_cancelled', __( 'Kustutada saab ainult tühistatud broneeringut. Tühista broneering enne.', 'sasipea-broneering' ), array( 'status' => 409 ) );
+		}
+		if ( Kassa::paid_booking_ids( array( $id ) ) ) {
+			return new \WP_Error( 'sb_paid', __( 'Selle broneeringuga on seotud makstud arve. Kustuta enne arve Kassas, siis saab ka broneeringu kustutada.', 'sasipea-broneering' ), array( 'status' => 409 ) );
+		}
+		foreach ( array_map( 'intval', $wpdb->get_col( $wpdb->prepare( 'SELECT id FROM ' . self::t( 'sales' ) . ' WHERE booking_id = %d ORDER BY id', $id ) ) ) as $sale_id ) {
+			$res = self::delete_sale( $sale_id );
+			if ( is_wp_error( $res ) ) {
+				return new \WP_Error( 'sb_shop', __( 'Broneeringut ei kustutatud, sest poe tellimuse tühistamine ebaõnnestus: ', 'sasipea-broneering' ) . $res->get_error_message(), array( 'status' => 502 ) );
+			}
+		}
+		$wpdb->delete( self::t( 'color_moves' ), array( 'booking_id' => $id, 'kind' => 'use' ) );
+		$wpdb->delete( self::t( 'payments' ), array( 'booking_id' => $id, 'status' => 'open' ) );
+		$wpdb->delete( self::t( 'booking_log' ), array( 'booking_id' => $id ) );
+		$wpdb->delete( self::t( 'bookings' ), array( 'id' => $id ) );
+		do_action( 'sb_booking_deleted', $b );
+		return true;
+	}
+
 	public static function booking_by_token( string $token ): ?array {
 		global $wpdb;
 		if ( ! preg_match( '/^[a-f0-9]{64}$/', $token ) ) {

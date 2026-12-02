@@ -28,6 +28,11 @@ final class AdminController {
 		return current_user_can( 'sb_manage_bookings' );
 	}
 
+	/** Tühistatud broneeringu päris kustutamine: ainult administraator ja salongi omanik. */
+	public static function can_delete(): bool {
+		return current_user_can( 'sb_manage_settings' ) && ! \SB\Kiosk::is_kiosk();
+	}
+
 	public static function routes(): void {
 		$ns = PublicController::NS;
 		register_rest_route(
@@ -60,6 +65,7 @@ final class AdminController {
 			array(
 				array( 'methods' => 'GET', 'callback' => array( self::class, 'get' ), 'permission_callback' => array( self::class, 'can_view' ) ),
 				array( 'methods' => 'PATCH', 'callback' => array( self::class, 'update' ), 'permission_callback' => array( self::class, 'can_manage' ) ),
+				array( 'methods' => 'DELETE', 'callback' => array( self::class, 'delete' ), 'permission_callback' => array( self::class, 'can_delete' ) ),
 			)
 		);
 		register_rest_route( $ns, '/admin/sales', array( 'methods' => 'POST', 'callback' => array( self::class, 'sale_create' ), 'permission_callback' => array( self::class, 'can_manage' ) ) );
@@ -367,6 +373,11 @@ final class AdminController {
 			return $res;
 		}
 		return self::booking_out( $res );
+	}
+
+	public static function delete( \WP_REST_Request $req ) {
+		$res = Repo::delete_booking( (int) $req['id'] );
+		return is_wp_error( $res ) ? $res : array( 'deleted' => true );
 	}
 
 	public static function block_create( \WP_REST_Request $req ) {

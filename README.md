@@ -1,6 +1,6 @@
 # Sasipea Broneering
 
-Sasipea Akadeemia online-broneerimine ja päevaplaan WordPressi pluginana. Versioon 0.34.0 (1. etapp + kuu töögraafik, tasemed, tasude arvestus, veebipoe ladu, käibemaksu aruanne, oma töölaud /salong/ sidumine modellide andmebaasiga ja kassa).
+Sasipea Akadeemia online-broneerimine ja päevaplaan WordPressi pluginana. Versioon 0.35.0 (1. etapp + kuu töögraafik, tasemed, tasude arvestus, veebipoe ladu, käibemaksu aruanne, oma töölaud /salong/ sidumine modellide andmebaasiga ja kassa).
 
 **NB! Paigalda esmalt staging-keskkonda, mitte päris lehele.**
 
@@ -360,3 +360,10 @@ Avalehelt on sisselogimise plokk (rollikaardid) eemaldatud; sama valik avaneb p�
 ## 0.34.0
 
 - Tasude lehel on juuksuriõpilase alusandmete jaotise pealkiri nüüd "Nimi: teenused ja müük ükshaaval" (enne "Nimi: read", mis nägi välja nagu ingliskeelne sõna).
+
+## 0.35.0
+
+- Tühistatud broneeringu saab päriselt kustutada: päevaplaanis on tühistatud broneeringul prügikasti ikoon ja broneeringu kaardil nupp "Kustuta broneering päriselt". Enne kustutamist küsitakse kinnitust.
+- Kustutada saab ainult administraator ja salongi omanik (juhendaja, salongi arvuti ja juuksuriõpilane prügikasti ei näe).
+- Koos broneeringuga kaovad selle ajalugu, lahtine arve ja juurde märgitud read; märgitud värvid tulevad värvilattu tagasi. Kliendikaart jääb alles.
+- Makstud arvega broneeringut ei kustutata: enne tuleb arve Kassas kustutada, et päeva kassa ja tasud paigast ei läheks.
