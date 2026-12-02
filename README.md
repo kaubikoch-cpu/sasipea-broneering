@@ -1,6 +1,6 @@
 # Sasipea Broneering
 
-Sasipea Akadeemia online-broneerimine ja päevaplaan WordPressi pluginana. Versioon 0.35.0 (1. etapp + kuu töögraafik, tasemed, tasude arvestus, veebipoe ladu, käibemaksu aruanne, oma töölaud /salong/ sidumine modellide andmebaasiga ja kassa).
+Sasipea Akadeemia online-broneerimine ja päevaplaan WordPressi pluginana. Versioon 0.36.0 (1. etapp + kuu töögraafik, tasemed, tasude arvestus, veebipoe ladu, käibemaksu aruanne, oma töölaud /salong/ sidumine modellide andmebaasiga ja kassa).
 
 **NB! Paigalda esmalt staging-keskkonda, mitte päris lehele.**
 
@@ -360,6 +360,10 @@ Avalehelt on sisselogimise plokk (rollikaardid) eemaldatud; sama valik avaneb p�
 ## 0.34.0
 
 - Tasude lehel on juuksuriõpilase alusandmete jaotise pealkiri nüüd "Nimi: teenused ja müük ükshaaval" (enne "Nimi: read", mis nägi välja nagu ingliskeelne sõna).
+
+## 0.36.0: kassa avamine pop-up aknana
+
+Kaubi soov 02.12.2026: "enne ei saa kassat teha kui loetud". Kui tänane kassa on avamata, avaneb Kassa lehel ja maksmata arve lehel pop-up "Kassa on avamata" (avaja nimi ja loetud vahetusraha). Akent ei saa kinni panna (ka Esc-iga mitte), välja saab ainult lingiga "Tagasi päevaplaani". Avamata kassaga ei saa ka serveri poolel makset lõpetada ega müüki ilma broneeringuta alustada. Varasemate päevade vaatamine, kviitungid ja päevalõpu aruanne on avatavad ka avamata kassaga. Kood: `Kassa::open_dialog()`, `Kassa::needs_opening()`.
 
 ## 0.35.0
 
