@@ -40,4 +40,11 @@ final class MailerTest extends TestCase {
 		$this->assertSame( true, Mailer::move_still_matters( '2026-12-01 10:00:00', '2026-12-01 10:30:00', true, true ) );
 		$this->assertSame( false, Mailer::move_still_matters( '2026-12-01 10:00:00', '2026-12-01 10:30:00', false, true ) );
 	}
+
+	public function test_wordpressi_vaikimisi_saatja_tuntakse_ara(): void {
+		$this->assertSame( true, \SB\Mailer::is_wp_default_from( 'wordpress@aeg.sasipea.ee' ) );
+		$this->assertSame( true, \SB\Mailer::is_wp_default_from( ' WordPress@sasipeaakadeemia.ee' ) );
+		$this->assertSame( false, \SB\Mailer::is_wp_default_from( 'info@sasipea.ee' ) );
+		$this->assertSame( false, \SB\Mailer::is_wp_default_from( 'info@oppesalong.ee' ) );
+	}
 }
