@@ -1,6 +1,6 @@
 # Sasipea Broneering
 
-Sasipea Akadeemia online-broneerimine ja päevaplaan WordPressi pluginana. Versioon 0.43.0 (1. etapp + kuu töögraafik, tasemed, tasude arvestus, veebipoe ladu, käibemaksu aruanne, oma töölaud /salong/ sidumine modellide andmebaasiga ja kassa).
+Sasipea Akadeemia online-broneerimine ja päevaplaan WordPressi pluginana. Versioon 0.44.0 (1. etapp + kuu töögraafik, tasemed, tasude arvestus, veebipoe ladu, käibemaksu aruanne, oma töölaud /salong/ sidumine modellide andmebaasiga ja kassa).
 
 **NB! Paigalda esmalt staging-keskkonda, mitte päris lehele.**
 
@@ -407,3 +407,10 @@ Plugin kontrollib igal ööl ise, kas kõik töötab (`Health`), ja saadab kirja
 
 - Päevaplaani nupp "Blokeeri aeg" on nüüd "Kinnine aeg" (aken "Lisa kinnine aeg", nupp "Pane aeg kinni"). Põhjuse kiirvalikud on Lõuna, Koolitus ja Toimetused salongis; "Puhkus" on valikust eemaldatud (käsitsi saab põhjuseks kirjutada mida tahes). Lõuna ja paus arvatakse töögraafiku tööajast maha nagu enne.
 - Kui töötaja paneb aja päevale, mil juuksuriõpilane töögraafiku järgi ei tööta (või salong on suletud), ütleb teade "Ei ole tööpäev" ja kinnitusnupp on "Salvesta ikka (ei ole tööpäev)". Enne oli seal sama tekst mis tööaja ületamisel. Kliendid vabale päevale ise broneerida ei saa.
+
+## 0.44.0: kassa kuuaruanne
+
+- Kassa lehel on omanikul nupp "Kuuaruanne" (`&kuu=2026-12`): käive liigiti (teenused, materjal, oma tooted; veebipoe laost müüdud tooted eraldi real, sest need on veebipoe tellimused), laekumine makseviiside kaupa, sularaha sisse- ja väljamaksed, tabel päevade kaupa, kassa liikumised ja sulgemised (loetud sularaha vahe).
+- Arvesse lähevad makstud arved makse kuupäeva järgi (sama alus mis päevalõpu aruandel), seega kuu päevade summa võrdub päevalõpu aruannete summaga.
+- "Laadi alla (Excel/CSV)" annab faili `kassa-kuuaruanne-2026-12.csv` (semikoolon, koma kümnenderaldajana, avaneb Excelis): rida iga päeva kohta ja KOKKU rida, lõpus kassa liikumised. "Prindi" teeb paberi või PDF-i raamatupidajale.
+- Kuuaruannet näeb ainult omanik ja administraator (`sb_manage_settings`). Andmebaasi versioon ei muutunud.

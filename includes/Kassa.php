@@ -16,7 +16,7 @@ final class Kassa {
 	);
 
 	public static function init(): void {
-		foreach ( array( 'new', 'add', 'remove', 'service', 'pay', 'reopen', 'delete', 'mail', 'open_day', 'close_day', 'reopen_day', 'move', 'move_delete' ) as $a ) {
+		foreach ( array( 'new', 'add', 'remove', 'service', 'pay', 'reopen', 'delete', 'mail', 'open_day', 'close_day', 'reopen_day', 'move', 'move_delete', 'month_csv' ) as $a ) {
 			add_action( 'admin_post_sb_kassa_' . $a, array( self::class, 'handle_' . $a ) );
 		}
 	}
@@ -73,6 +73,58 @@ final class Kassa {
 			$out['kinds'][ 'material' === ( $s['kind'] ?? '' ) ? 'material' : 'product' ] += (int) $s['total_cents'];
 		}
 		return $out;
+	}
+
+	/**
+	 * Kassa kuuaruande arvud päevade kaupa. Puhas funktsioon (testitav).
+	 * Käive jaguneb liigiti: teenused, materjal, oma tooted ja veebipoe laost müüdud tooted
+	 * (need on veebipoe tellimused ehk teise ettevõtte käive, raha laekub aga siinsesse kassasse).
+	 *
+	 * @param list<array> $payments makstud arved, igal 'id' ja 'day' (kohalik kuupäev Y-m-d)
+	 * @param list<array> $sales    nende arvete müügiread (payment_id, kind, total_cents, woo_order_id, woo_product_id)
+	 * @param list<array> $moves    kassa liikumised (day, kind in|out, amount_cents)
+	 * @return array{days: array<string,array<string,int>>, total: array<string,int>}
+	 */
+	public static function month_report( array $payments, array $sales, array $moves = array() ): array {
+		$zero = array( 'count' => 0, 'service' => 0, 'material' => 0, 'product' => 0, 'shop' => 0, 'cash' => 0, 'card' => 0, 'transfer' => 0, 'total' => 0, 'in' => 0, 'out' => 0 );
+		$days = array();
+		$of   = array();
+		foreach ( $payments as $p ) {
+			$day = (string) $p['day'];
+			$days[ $day ] ??= $zero;
+			$of[ (int) $p['id'] ] = $day;
+			++$days[ $day ]['count'];
+			$days[ $day ]['service'] += (int) ( $p['service_cents'] ?? 0 );
+			$days[ $day ]['total']   += (int) $p['total_cents'];
+			foreach ( self::split( $p ) as $m => $cents ) {
+				$days[ $day ][ $m ] += $cents;
+			}
+		}
+		foreach ( $sales as $s ) {
+			$day = $of[ (int) ( $s['payment_id'] ?? 0 ) ] ?? null;
+			if ( null === $day ) {
+				continue;
+			}
+			if ( 'material' === ( $s['kind'] ?? '' ) ) {
+				$k = 'material';
+			} else {
+				$k = ( ! empty( $s['woo_order_id'] ) || ! empty( $s['woo_product_id'] ) ) ? 'shop' : 'product';
+			}
+			$days[ $day ][ $k ] += (int) $s['total_cents'];
+		}
+		foreach ( $moves as $mv ) {
+			$day = (string) $mv['day'];
+			$days[ $day ] ??= $zero;
+			$days[ $day ][ 'out' === ( $mv['kind'] ?? '' ) ? 'out' : 'in' ] += max( 0, (int) $mv['amount_cents'] );
+		}
+		ksort( $days );
+		$total = $zero;
+		foreach ( $days as $d ) {
+			foreach ( $d as $k => $v ) {
+				$total[ $k ] += $v;
+			}
+		}
+		return array( 'days' => $days, 'total' => $total );
 	}
 
 	/**
@@ -508,6 +560,8 @@ final class Kassa {
 			if ( 'open' === $ticket['status'] && self::needs_opening() ) {
 				self::open_dialog( (int) $ticket['id'] );
 			}
+		} elseif ( isset( $_GET['kuu'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
+			self::page_month();
 		} elseif ( isset( $_GET['aruanne'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
 			self::page_report();
 		} else {
@@ -611,7 +665,7 @@ final class Kassa {
 		echo '<h1>' . esc_html__( 'Kassa', 'sasipea-broneering' ) . '</h1>';
 		Admin::notice();
 		echo '<form method="get" class="sb-k-nav sb-noprint"><input type="hidden" name="' . ( Admin::$front ? 'vaade' : 'page' ) . '" value="' . ( Admin::$front ? 'kassa' : 'sb-kassa' ) . '">';
-		echo '<a class="button" href="' . $url( 'day=' . $d->modify( '-1 day' )->format( 'Y-m-d' ) ) . '">‹</a> <label class="screen-reader-text" for="sb-k-day">' . esc_html__( 'Kuupäev', 'sasipea-broneering' ) . '</label><input id="sb-k-day" type="date" name="day" value="' . esc_attr( $day ) . '" onchange="this.form.submit()"> <a class="button" href="' . $url( 'day=' . $d->modify( '+1 day' )->format( 'Y-m-d' ) ) . '">›</a> <strong>' . esc_html( Format::date_long( $d ) ) . '</strong> <a class="button button-primary" style="margin-left:auto" href="' . $url( 'day=' . $day . '&aruanne=1' ) . '">' . esc_html__( 'Päevalõpu aruanne', 'sasipea-broneering' ) . '</a></form>';
+		echo '<a class="button" href="' . $url( 'day=' . $d->modify( '-1 day' )->format( 'Y-m-d' ) ) . '">‹</a> <label class="screen-reader-text" for="sb-k-day">' . esc_html__( 'Kuupäev', 'sasipea-broneering' ) . '</label><input id="sb-k-day" type="date" name="day" value="' . esc_attr( $day ) . '" onchange="this.form.submit()"> <a class="button" href="' . $url( 'day=' . $d->modify( '+1 day' )->format( 'Y-m-d' ) ) . '">›</a> <strong>' . esc_html( Format::date_long( $d ) ) . '</strong> <a class="button button-primary" style="margin-left:auto" href="' . $url( 'day=' . $day . '&aruanne=1' ) . '">' . esc_html__( 'Päevalõpu aruanne', 'sasipea-broneering' ) . '</a>' . ( current_user_can( 'sb_manage_settings' ) ? ' <a class="button" href="' . $url( 'kuu=' . substr( $day, 0, 7 ) ) . '">' . esc_html__( 'Kuuaruanne', 'sasipea-broneering' ) . '</a>' : '' ) . '</form>';
 
 		self::cash_box( $day );
 
@@ -821,6 +875,205 @@ JS;
 			echo '<td class="num">' . $m( $r['methods'][ $k ] ) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput
 		}
 		echo '<td class="num">' . $m( $r['total'] ) . '</td></tr></tfoot></table></div>'; // phpcs:ignore WordPress.Security.EscapeOutput
+	}
+
+	/* ================= Kuuaruanne ================= */
+
+	private static function month_param(): string {
+		$ym = '';
+		foreach ( array( 'kuu', 'month' ) as $k ) {
+			if ( isset( $_GET[ $k ] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
+				$ym = sanitize_text_field( wp_unslash( $_GET[ $k ] ) ); // phpcs:ignore WordPress.Security.NonceVerification
+				break;
+			}
+		}
+		return preg_match( '/^\d{4}-(0[1-9]|1[0-2])$/', $ym ) ? $ym : ( new \DateTimeImmutable( 'now', Settings::tz() ) )->format( 'Y-m' );
+	}
+
+	/** Kuu andmed andmebaasist: aruanne, liikumised ja kassapäevad. */
+	private static function month_data( string $ym ): array {
+		global $wpdb;
+		$first = new \DateTimeImmutable( $ym . '-01 00:00:00', Settings::tz() );
+		$next  = $first->modify( '+1 month' );
+		$paid  = (array) $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . self::t( 'payments' ) . " WHERE status = 'paid' AND paid_at >= %s AND paid_at < %s ORDER BY paid_at", Repo::utc( $first->getTimestamp() ), Repo::utc( $next->getTimestamp() ) ), ARRAY_A );
+		foreach ( $paid as $i => $p ) {
+			$paid[ $i ]['day'] = Format::local( $p['paid_at'] )->format( 'Y-m-d' );
+		}
+		$ids   = array_map( static fn( $p ) => (int) $p['id'], $paid );
+		$sales = $ids ? (array) $wpdb->get_results( 'SELECT payment_id, kind, total_cents, woo_order_id, woo_product_id FROM ' . self::t( 'sales' ) . ' WHERE payment_id IN (' . implode( ',', $ids ) . ')', ARRAY_A ) : array(); // phpcs:ignore WordPress.DB.PreparedSQL -- ainult täisarvud.
+		$range = array( $first->format( 'Y-m-d' ), $next->format( 'Y-m-d' ) );
+		$moves = (array) $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . self::t( 'cash_moves' ) . ' WHERE day >= %s AND day < %s ORDER BY day, id', ...$range ), ARRAY_A );
+		$cdays = (array) $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . self::t( 'cash_days' ) . ' WHERE day >= %s AND day < %s ORDER BY day', ...$range ), ARRAY_A );
+		$open  = (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . self::t( 'payments' ) . " WHERE status = 'open'" );
+		return array( 'first' => $first, 'report' => self::month_report( $paid, $sales, $moves ), 'moves' => $moves, 'cash_days' => $cdays, 'open' => $open );
+	}
+
+	/** Kuuaruande veerud: võti => pealkiri. Sama järjekord lehel ja CSV-failis. */
+	private static function month_cols(): array {
+		return array(
+			'count'    => __( 'Arveid', 'sasipea-broneering' ),
+			'service'  => __( 'Teenused', 'sasipea-broneering' ),
+			'material' => __( 'Materjal', 'sasipea-broneering' ),
+			'product'  => __( 'Tooted', 'sasipea-broneering' ),
+			'shop'     => __( 'Veebipoe tooted', 'sasipea-broneering' ),
+			'total'    => __( 'Kokku', 'sasipea-broneering' ),
+			'cash'     => __( 'Sularaha', 'sasipea-broneering' ),
+			'card'     => __( 'Kaart', 'sasipea-broneering' ),
+			'transfer' => __( 'Ülekanne', 'sasipea-broneering' ),
+		);
+	}
+
+	/** Kassa kuuaruanne: koond, käive liigiti, päevade kaupa ja kassa liikumised. Ainult omanikule. */
+	private static function page_month(): void {
+		if ( ! current_user_can( 'sb_manage_settings' ) ) {
+			echo '<p>' . esc_html__( 'Kuuaruannet näeb ainult omanik.', 'sasipea-broneering' ) . '</p>';
+			return;
+		}
+		$ym    = self::month_param();
+		$data  = self::month_data( $ym );
+		$first = $data['first'];
+		$r     = $data['report'];
+		$t     = $r['total'];
+		$set   = Settings::get();
+		$m     = static fn( int $c ): string => esc_html( number_format( $c / 100, 2, ',', ' ' ) . ' €' );
+		$url   = static fn( \DateTimeImmutable $d ) => esc_url( Admin::url( 'sb-kassa&kuu=' . $d->format( 'Y-m' ) ) );
+		$title = ucfirst( Format::months()[ (int) $first->format( 'n' ) ] ) . ' ' . $first->format( 'Y' );
+		$own   = $t['service'] + $t['material'] + $t['product'];
+
+		echo '<div class="sb-k-rep sb-k-month">';
+		echo '<style>.sb-kassa .sb-k-month{max-width:1080px}.sb-kassa .sb-k-month .sb-k-narrow{max-width:560px}.sb-kassa .sb-k-month .sb-k-wide{overflow-x:auto}.sb-kassa .sb-k-month .sb-k-wide th,.sb-kassa .sb-k-month .sb-k-wide td{padding-left:8px;padding-right:8px}.sb-kassa .sb-k-month .sb-k-wide td.num,.sb-kassa .sb-k-month .sb-k-wide th.num{text-align:right}.sb-kassa .sb-k-month td.is-sep,.sb-kassa .sb-k-month th.is-sep{border-left:2px solid #dcdcde}.sb-kassa .sb-k-month tr.is-sub td{font-weight:700;border-top:1px solid #1d2327}@media print{.sb-kassa .sb-k-month{max-width:none}.sb-kassa .sb-k-month table{font-size:11px}}</style>';
+		echo '<p class="sb-noprint"><a href="' . esc_url( Admin::url( 'sb-kassa' ) ) . '">‹ ' . esc_html__( 'Tagasi kassasse', 'sasipea-broneering' ) . '</a></p>';
+		echo '<h1>' . esc_html__( 'Kassa kuuaruanne', 'sasipea-broneering' ) . '</h1>';
+		echo '<div class="sb-k-nav sb-noprint"><a class="button" href="' . $url( $first->modify( '-1 month' ) ) . '">‹ ' . esc_html__( 'Eelmine kuu', 'sasipea-broneering' ) . '</a> <strong style="min-width:150px;text-align:center">' . esc_html( $title ) . '</strong> <a class="button" href="' . $url( $first->modify( '+1 month' ) ) . '">' . esc_html__( 'Järgmine kuu', 'sasipea-broneering' ) . ' ›</a> <a class="button button-primary" style="margin-left:auto" href="' . esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=sb_kassa_month_csv&month=' . $ym ), 'sb_kassa_month_csv' ) ) . '">' . esc_html__( 'Laadi alla (Excel/CSV)', 'sasipea-broneering' ) . '</a> <button class="button" type="button" onclick="window.print()">' . esc_html__( 'Prindi', 'sasipea-broneering' ) . '</button></div>'; // phpcs:ignore WordPress.Security.EscapeOutput
+		echo '<p class="sb-k-meta"><strong>' . esc_html( $title ) . '</strong><br>' . esc_html( $set['from_name'] . ' · ' . $set['salon_address'] ) . '<br>' . esc_html( sprintf( /* translators: 1: time, 2: user name */ __( 'Koostatud %1$s, %2$s', 'sasipea-broneering' ), ( new \DateTimeImmutable( 'now', Settings::tz() ) )->format( 'd.m.Y H:i' ), wp_get_current_user()->display_name ) ) . '</p>';
+		if ( $data['open'] ) {
+			echo '<p class="sb-k-warn">' . esc_html( sprintf( /* translators: %d: count */ _n( '%d arve on kassas veel maksmata.', '%d arvet on kassas veel maksmata.', $data['open'], 'sasipea-broneering' ), $data['open'] ) . ' ' . __( 'Aruanne näitab ainult makstud arveid makse kuupäeva järgi.', 'sasipea-broneering' ) ) . '</p>';
+		}
+		if ( ! $r['days'] ) {
+			echo '<p>' . esc_html__( 'Selles kuus makseid ega kassa liikumisi ei ole.', 'sasipea-broneering' ) . '</p></div>';
+			return;
+		}
+
+		// 1. Käive liigiti. Veebipoe laost müüdud tooted on eraldi, sest need on veebipoe (teise ettevõtte) tellimused.
+		echo '<div class="sb-k-narrow"><h2>' . esc_html__( 'Käive liigiti', 'sasipea-broneering' ) . '</h2><table class="widefat"><tbody>';
+		foreach ( array( 'service' => __( 'Teenused', 'sasipea-broneering' ), 'material' => __( 'Materjal (värvid, vesinik)', 'sasipea-broneering' ), 'product' => __( 'Tooted (oma ladu)', 'sasipea-broneering' ) ) as $k => $label ) {
+			echo '<tr><td>' . esc_html( $label ) . '</td><td class="num">' . $m( $t[ $k ] ) . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput
+		}
+		echo '<tr class="is-sub"><td>' . esc_html__( 'Salongi käive', 'sasipea-broneering' ) . '</td><td class="num">' . $m( $own ) . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput
+		echo '<tr><td>' . esc_html__( 'Veebipoe laost müüdud tooted (veebipoe tellimused)', 'sasipea-broneering' ) . '</td><td class="num">' . $m( $t['shop'] ) . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput
+		echo '</tbody><tfoot><tr><td>' . esc_html( sprintf( /* translators: %d: count */ _n( 'Kassasse laekus kokku (%d arve)', 'Kassasse laekus kokku (%d arvet)', $t['count'], 'sasipea-broneering' ), $t['count'] ) ) . '</td><td class="num">' . $m( $t['total'] ) . '</td></tr></tfoot></table>'; // phpcs:ignore WordPress.Security.EscapeOutput
+
+		// 2. Makseviisid.
+		echo '<h2>' . esc_html__( 'Laekumine makseviiside kaupa', 'sasipea-broneering' ) . '</h2><table class="widefat"><tbody>';
+		foreach ( self::METHODS as $k => $label ) {
+			echo '<tr><td>' . esc_html( $label ) . '</td><td class="num">' . $m( $t[ $k ] ) . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput
+		}
+		echo '</tbody><tfoot><tr><td>' . esc_html__( 'Kokku', 'sasipea-broneering' ) . '</td><td class="num">' . $m( $t['cash'] + $t['card'] + $t['transfer'] ) . '</td></tr></tfoot></table>'; // phpcs:ignore WordPress.Security.EscapeOutput
+
+		// 3. Sularaha liikumine kuus.
+		echo '<h2>' . esc_html__( 'Sularaha kassas', 'sasipea-broneering' ) . '</h2><table class="widefat"><tbody>';
+		echo '<tr><td>' . esc_html__( 'Sularahamüük', 'sasipea-broneering' ) . '</td><td class="num">+' . $m( $t['cash'] ) . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput
+		echo '<tr><td>' . esc_html__( 'Sissemaksed', 'sasipea-broneering' ) . '</td><td class="num">+' . $m( $t['in'] ) . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput
+		echo '<tr><td>' . esc_html__( 'Väljamaksed', 'sasipea-broneering' ) . '</td><td class="num">−' . $m( $t['out'] ) . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput
+		echo '</tbody><tfoot><tr><td>' . esc_html__( 'Sularaha muutus kuus', 'sasipea-broneering' ) . '</td><td class="num">' . $m( $t['cash'] + $t['in'] - $t['out'] ) . '</td></tr></tfoot></table></div>'; // phpcs:ignore WordPress.Security.EscapeOutput
+
+		// 4. Päevade kaupa.
+		$cols = self::month_cols();
+		echo '<h2>' . esc_html__( 'Päevade kaupa', 'sasipea-broneering' ) . '</h2><div class="sb-k-wide"><table class="widefat striped"><thead><tr><th>' . esc_html__( 'Kuupäev', 'sasipea-broneering' ) . '</th>';
+		foreach ( $cols as $k => $label ) {
+			echo '<th class="num' . ( 'cash' === $k ? ' is-sep' : '' ) . '">' . esc_html( $label ) . '</th>';
+		}
+		echo '</tr></thead><tbody>';
+		$cell = static fn( string $k, int $v ): string => '<td class="num' . ( 'cash' === $k ? ' is-sep' : '' ) . '">' . ( 'count' === $k ? (string) $v : ( $v ? esc_html( number_format( $v / 100, 2, ',', ' ' ) ) : '' ) ) . '</td>';
+		foreach ( $r['days'] as $day => $d ) {
+			if ( ! $d['count'] ) {
+				continue; // päev ainult kassa liikumistega on allpool liikumiste tabelis
+			}
+			echo '<tr><td><a href="' . esc_url( Admin::url( 'sb-kassa&day=' . $day . '&aruanne=1' ) ) . '">' . esc_html( ( new \DateTimeImmutable( $day ) )->format( 'd.m.Y' ) ) . '</a></td>';
+			foreach ( array_keys( $cols ) as $k ) {
+				echo $cell( $k, $d[ $k ] ); // phpcs:ignore WordPress.Security.EscapeOutput
+			}
+			echo '</tr>';
+		}
+		echo '</tbody><tfoot><tr><td>' . esc_html__( 'Kokku', 'sasipea-broneering' ) . '</td>';
+		foreach ( array_keys( $cols ) as $k ) {
+			echo $cell( $k, $t[ $k ] ); // phpcs:ignore WordPress.Security.EscapeOutput
+		}
+		echo '</tr></tfoot></table></div>';
+
+		// 5. Kassa liikumised ja päevade sulgemised.
+		if ( $data['moves'] ) {
+			echo '<h2>' . esc_html__( 'Kassa liikumised', 'sasipea-broneering' ) . '</h2><div class="sb-k-wide"><table class="widefat striped"><thead><tr><th>' . esc_html__( 'Kuupäev', 'sasipea-broneering' ) . '</th><th>' . esc_html__( 'Liik', 'sasipea-broneering' ) . '</th><th>' . esc_html__( 'Selgitus', 'sasipea-broneering' ) . '</th><th>' . esc_html__( 'Kes tegi', 'sasipea-broneering' ) . '</th><th class="num">' . esc_html__( 'Summa', 'sasipea-broneering' ) . '</th></tr></thead><tbody>';
+			foreach ( $data['moves'] as $mv ) {
+				$out = 'out' === $mv['kind'];
+				echo '<tr><td>' . esc_html( ( new \DateTimeImmutable( $mv['day'] ) )->format( 'd.m.Y' ) ) . '</td><td>' . esc_html( $out ? __( 'Väljamakse', 'sasipea-broneering' ) : __( 'Sissemakse', 'sasipea-broneering' ) ) . '</td><td>' . esc_html( $mv['reason'] ) . '</td><td>' . esc_html( $mv['name'] ) . '</td><td class="num">' . ( $out ? '−' : '+' ) . $m( (int) $mv['amount_cents'] ) . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput
+			}
+			echo '</tbody></table></div>';
+		}
+		$closed = array_filter( $data['cash_days'], static fn( $c ) => ! empty( $c['closed_at'] ) );
+		if ( $closed ) {
+			echo '<h2>' . esc_html__( 'Kassa sulgemised', 'sasipea-broneering' ) . '</h2><div class="sb-k-wide"><table class="widefat striped"><thead><tr><th>' . esc_html__( 'Kuupäev', 'sasipea-broneering' ) . '</th><th>' . esc_html__( 'Sulges', 'sasipea-broneering' ) . '</th><th class="num">' . esc_html__( 'Pidi olema', 'sasipea-broneering' ) . '</th><th class="num">' . esc_html__( 'Loetud', 'sasipea-broneering' ) . '</th><th class="num">' . esc_html__( 'Vahe', 'sasipea-broneering' ) . '</th><th>' . esc_html__( 'Märkus', 'sasipea-broneering' ) . '</th></tr></thead><tbody>';
+			foreach ( $closed as $c ) {
+				$diff = (int) $c['counted_cents'] - (int) $c['expected_cents'];
+				echo '<tr><td>' . esc_html( ( new \DateTimeImmutable( $c['day'] ) )->format( 'd.m.Y' ) ) . '</td><td>' . esc_html( (string) $c['closed_name'] ) . '</td><td class="num">' . $m( (int) $c['expected_cents'] ) . '</td><td class="num">' . $m( (int) $c['counted_cents'] ) . '</td><td class="num ' . ( 0 === $diff ? 'is-ok' : 'is-bad' ) . '">' . esc_html( self::diff_label( $diff ) ) . '</td><td>' . esc_html( (string) $c['note'] ) . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput
+			}
+			echo '</tbody></table></div>';
+		}
+		echo '<p class="description">' . esc_html__( 'Arvesse lähevad makstud arved makse kuupäeva järgi. Hinnad on lõpphinnad. Veebipoe laost müüdud tooted on veebipoe tellimused ja kuuluvad veebipoe ettevõtte käibesse, kuigi raha laekus siia kassasse. Aruanne on abimaterjal raamatupidajale.', 'sasipea-broneering' ) . '</p></div>';
+	}
+
+	/**
+	 * Kuuaruande CSV read. Puhas funktsioon (testitav). Summad komaga, ilma tuhandete eraldajata.
+	 *
+	 * @return list<list<string>>
+	 */
+	public static function month_csv_rows( string $ym, array $report, array $moves, array $cols ): array {
+		$eur  = static fn( int $c ): string => number_format( $c / 100, 2, ',', '' );
+		// Valemisüsti vältimiseks ei tohi lahter alata märgiga = + - @.
+		$safe = static fn( string $v ): string => preg_match( '/^[=+\-@\t\r]/', $v ) ? "'" . $v : $v;
+		$line = static function ( string $first, array $d ) use ( $cols, $eur ): array {
+			$row = array( $first );
+			foreach ( array_keys( $cols ) as $k ) {
+				$row[] = 'count' === $k ? (string) $d[ $k ] : $eur( $d[ $k ] );
+			}
+			$row[] = $eur( $d['in'] );
+			$row[] = $eur( $d['out'] );
+			return $row;
+		};
+		$rows   = array();
+		$rows[] = array_merge( array( 'Kuupäev' ), array_map( static fn( $l ) => 'Arveid' === $l ? $l : $l . ' (€)', array_values( $cols ) ), array( 'Sissemaksed (€)', 'Väljamaksed (€)' ) );
+		foreach ( $report['days'] as $day => $d ) {
+			$rows[] = $line( ( new \DateTimeImmutable( $day ) )->format( 'd.m.Y' ), $d );
+		}
+		$rows[] = $line( 'KOKKU ' . $ym, $report['total'] );
+		if ( $moves ) {
+			$rows[] = array();
+			$rows[] = array( 'Kassa liikumised' );
+			$rows[] = array( 'Kuupäev', 'Liik', 'Selgitus', 'Kes tegi', 'Summa (€)' );
+			foreach ( $moves as $mv ) {
+				$out    = 'out' === ( $mv['kind'] ?? '' );
+				$rows[] = array( ( new \DateTimeImmutable( $mv['day'] ) )->format( 'd.m.Y' ), $out ? 'Väljamakse' : 'Sissemakse', $safe( (string) $mv['reason'] ), $safe( (string) $mv['name'] ), $eur( ( $out ? -1 : 1 ) * (int) $mv['amount_cents'] ) );
+			}
+		}
+		return $rows;
+	}
+
+	public static function handle_month_csv(): void {
+		if ( ! current_user_can( 'sb_manage_settings' ) ) {
+			wp_die( esc_html__( 'Sul pole selleks õigust.', 'sasipea-broneering' ), 403 );
+		}
+		check_admin_referer( 'sb_kassa_month_csv' );
+		$ym   = self::month_param();
+		$data = self::month_data( $ym );
+		header( 'Content-Type: text/csv; charset=utf-8' );
+		header( 'Content-Disposition: attachment; filename="kassa-kuuaruanne-' . $ym . '.csv"' );
+		$out = fopen( 'php://output', 'w' );
+		fwrite( $out, "\xEF\xBB\xBF" ); // BOM, et Excel loeks täpitähti õigesti.
+		foreach ( self::month_csv_rows( $ym, $data['report'], $data['moves'], self::month_cols() ) as $row ) {
+			fputcsv( $out, $row, ';' );
+		}
+		fclose( $out ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+		exit;
 	}
 
 	/** Ühe arve vaade: avatud arve koostamine või makstud arve kviitung. */
