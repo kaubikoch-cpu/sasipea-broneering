@@ -29,6 +29,7 @@ require dirname( __DIR__ ) . '/includes/Security.php';
 require dirname( __DIR__ ) . '/includes/Hardening.php';
 require dirname( __DIR__ ) . '/includes/Health.php';
 require dirname( __DIR__ ) . '/includes/Site.php';
+require dirname( __DIR__ ) . '/includes/Embed.php';
 require dirname( __DIR__ ) . '/includes/Format.php';
 require dirname( __DIR__ ) . '/includes/Admin.php';
 require dirname( __DIR__ ) . '/includes/Profile.php';

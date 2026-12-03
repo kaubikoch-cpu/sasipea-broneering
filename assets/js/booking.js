@@ -681,6 +681,8 @@
 			if (remember) saveClient({ first_name: data.first_name, last_name: data.last_name, phone: data.phone, email: data.email });
 			else forgetClient();
 			state.done = true; // pop-up aknas algab järgmine avamine puhtalt lehelt
+			// Teise kodulehe sees (vt embed.js): annab teada, et järgmine avamine alustaks puhtalt lehelt.
+			try { if (window.parent !== window) window.parent.postMessage({ sasipea: 'done' }, '*'); } catch (e) { /* raami pole */ }
 			confirmation(res, 'Broneering on kinnitatud');
 		}).catch(function (e) {
 			btn.disabled = false; btn.textContent = 'Kinnita broneering';

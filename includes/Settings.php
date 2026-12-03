@@ -66,6 +66,8 @@ final class Settings {
 			'dashboard_slug'      => 'salong',
 			// Lehe oma raam: avaleht (broneerimisnupp ja sisselogimise kohad) ning sama päis ja jalus kõigil lehtedel, teema asemel.
 			'site_frame'          => false,
+			// Lehed, mis tohivad vorme oma lehe sees pop-up aknas näidata (üks rea kohta). Vt SB\Embed.
+			'embed_origins'       => "sasipeaakadeemia.ee",
 			'booking_page_url'    => '/broneeri/',
 			'privacy_url'         => '/privaatsuspoliitika/',
 			'notify_email'        => 'info@oppesalong.ee',
