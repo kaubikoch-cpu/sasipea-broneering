@@ -182,4 +182,45 @@ final class KassaTest extends TestCase {
 		// Kohe alguses tehtud arve jätab vähemalt 15 minutit.
 		$this->assertSame( $start + 900, Kassa::end_after_payment( $start, $end, $start + 60 ) );
 	}
+
+	public function test_kuuaruanne_paevade_ja_liikide_kaupa(): void {
+		$r = Kassa::month_report(
+			array(
+				array( 'id' => 1, 'day' => '2026-12-02', 'method' => 'card', 'total_cents' => 4850, 'card_cents' => 4850, 'service_cents' => 2000 ),
+				array( 'id' => 2, 'day' => '2026-12-02', 'method' => 'mixed', 'total_cents' => 3000, 'cash_cents' => 1000, 'transfer_cents' => 2000, 'service_cents' => 3000 ),
+				array( 'id' => 3, 'day' => '2026-12-01', 'method' => 'cash', 'total_cents' => 1500, 'service_cents' => 0 ),
+			),
+			array(
+				array( 'payment_id' => 1, 'kind' => 'material', 'total_cents' => '1350' ),
+				array( 'payment_id' => 1, 'kind' => 'product', 'total_cents' => 1500, 'woo_order_id' => 0, 'woo_product_id' => 77 ), // poe toode, tellimus tehtud maksel
+				array( 'payment_id' => 3, 'kind' => 'product', 'total_cents' => 1500, 'woo_order_id' => null, 'woo_product_id' => 0 ),
+				array( 'payment_id' => 99, 'kind' => 'product', 'total_cents' => 9999 ), // teise kuu arve rida ei loe
+			),
+			array(
+				array( 'day' => '2026-12-02', 'kind' => 'out', 'amount_cents' => 5000 ),
+				array( 'day' => '2026-12-05', 'kind' => 'in', 'amount_cents' => 2000 ),
+			)
+		);
+		$this->assertSame( array( '2026-12-01', '2026-12-02', '2026-12-05' ), array_keys( $r['days'] ) );
+		$d = $r['days']['2026-12-02'];
+		$this->assertSame( array( 2, 5000, 1350, 0, 1500, 7850 ), array( $d['count'], $d['service'], $d['material'], $d['product'], $d['shop'], $d['total'] ) );
+		$this->assertSame( array( 1000, 4850, 2000, 0, 5000 ), array( $d['cash'], $d['card'], $d['transfer'], $d['in'], $d['out'] ) );
+		$t = $r['total'];
+		$this->assertSame( 9350, $t['total'] );
+		// Liigid ja makseviisid annavad mõlemad sama kogusumma.
+		$this->assertSame( $t['total'], $t['service'] + $t['material'] + $t['product'] + $t['shop'] );
+		$this->assertSame( $t['total'], $t['cash'] + $t['card'] + $t['transfer'] );
+		$this->assertSame( array( 1500, 1500, 2000, 5000, 3 ), array( $t['product'], $t['shop'], $t['in'], $t['out'], $t['count'] ) );
+	}
+
+	public function test_kuuaruande_csv_read(): void {
+		$cols = array( 'count' => 'Arveid', 'service' => 'Teenused', 'total' => 'Kokku', 'cash' => 'Sularaha' );
+		$zero = array( 'count' => 0, 'service' => 0, 'total' => 0, 'cash' => 0, 'in' => 0, 'out' => 0 );
+		$day  = array( 'count' => 2, 'service' => 123450, 'total' => 123450, 'cash' => 500 ) + $zero;
+		$rows = Kassa::month_csv_rows( '2026-12', array( 'days' => array( '2026-12-02' => $day ), 'total' => $day ), array( array( 'day' => '2026-12-02', 'kind' => 'out', 'amount_cents' => 5000, 'reason' => '=SUM(A1)', 'name' => 'Kaubi' ) ), $cols );
+		$this->assertSame( array( 'Kuupäev', 'Arveid', 'Teenused (€)', 'Kokku (€)', 'Sularaha (€)', 'Sissemaksed (€)', 'Väljamaksed (€)' ), $rows[0] );
+		$this->assertSame( array( '02.12.2026', '2', '1234,50', '1234,50', '5,00', '0,00', '0,00' ), $rows[1] );
+		$this->assertSame( 'KOKKU 2026-12', $rows[2][0] );
+		$this->assertSame( array( '02.12.2026', 'Väljamakse', "'=SUM(A1)", 'Kaubi', '-50,00' ), $rows[6] );
+	}
 }
