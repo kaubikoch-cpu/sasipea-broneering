@@ -539,3 +539,7 @@ Kaubi soov: värvilao nimekiri oli väga pikk (live'is 127 rida, üle 10 000 pik
 - Nimekiri on lehtedena, 20 rida lehel, all lehe numbrid ning Eelmine/Järgmine (`&lk=`). Otsing ja "Ainult otsas või vähe" otsivad kõigilt lehtedelt (`&q=`, `&vahe=1`). Read on madalamad.
 
 Sisaldab 0.56.0/0.56.1 (kassa) ja 0.57.0 (inventuur triipkoodiga). Andmebaas ei muutu (versioon 25).
+
+## 0.58.1: värvide arve seaded lehel Seadistus
+
+Värvilao ülemiselt realt on nupp "Arve ja poe ladu" ära. Need kolm ühekordset seadet (mis materjali hinnaga kulunud värv arvele läheb, kas puuduv pakend võetakse poe laost ise, mis nimega poe tooteid otsing näitab) on nüüd lehel Seadistus kastis "Värvid arvel ja poe ladu" (`?vaade=seaded&jaotis=varvid`). Seaded ise ja nende mõju kassale ei muutu.

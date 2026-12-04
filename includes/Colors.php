@@ -744,11 +744,10 @@ final class Colors {
 			echo '<div class="notice notice-success"><p>' . esc_html( sprintf( __( 'Segusuhe muudetud %d värvil.', 'sasipea-broneering' ), (int) $_GET['sb_ratio'] ) ) . '</p></div>'; // phpcs:ignore WordPress.Security.NonceVerification
 		}
 		// Lehe osad: nimekiri (vaikimisi) ja ülemise rea nuppude taga lisamine, segusuhe ning arve seaded. Nii ei pea nimekirja lõpuni kerima.
-		$owner = current_user_can( 'sb_manage_settings' );
 		$parts = array(
 			'lisa'     => __( 'Lisa värv', 'sasipea-broneering' ),
 			'segusuhe' => __( 'Segusuhe', 'sasipea-broneering' ),
-		) + ( $owner ? array( 'arve' => __( 'Arve ja poe ladu', 'sasipea-broneering' ) ) : array() );
+		);
 		$osa   = sanitize_key( wp_unslash( $_GET['osa'] ?? '' ) ); // phpcs:ignore WordPress.Security.NonceVerification
 		$osa   = isset( $parts[ $osa ] ) ? $osa : '';
 		echo '<div class="sb-c-acts sb-noprint"><a class="button' . ( '' === $osa ? ' is-on' : '' ) . '" href="' . esc_url( Admin::url( 'sb-colors' ) ) . '">' . esc_html__( 'Nimekiri', 'sasipea-broneering' ) . '</a>';
@@ -760,7 +759,7 @@ final class Colors {
 			self::list_table( $colors );
 			return;
 		}
-		echo '<h2>' . esc_html( 'lisa' === $osa ? __( 'Lisa värve', 'sasipea-broneering' ) : ( 'segusuhe' === $osa ? __( 'Vesinik ja segusuhe', 'sasipea-broneering' ) : __( 'Kliendi arve ja poe ladu', 'sasipea-broneering' ) ) ) . '</h2>';
+		echo '<h2>' . esc_html( 'lisa' === $osa ? __( 'Lisa värve', 'sasipea-broneering' ) : __( 'Vesinik ja segusuhe', 'sasipea-broneering' ) ) . '</h2>';
 		if ( 'lisa' === $osa ) {
 			echo '<p class="description" style="max-width:900px">' . esc_html__( 'Siin on salongi värvid grammides. Tuub võetakse lattu tervena, kulu märgitakse päevaplaanis broneeringu juurde värvikoodi ja grammidega. Kulu läheb kliendikaardile ja laoseis väheneb.', 'sasipea-broneering' ) . '</p>';
 			echo '<div class="sb-c-cards">';
@@ -796,9 +795,16 @@ final class Colors {
 
 			return;
 		}
+	}
+
+	/** Värvide arve ja poe lao seaded (omanikule). Näidatakse lehel Seadistus; $back ütleb, kuhu pärast salvestamist tagasi minna. */
+	public static function bill_form( string $back = '' ): void {
+		self::styles();
+		echo '<div class="sb-colors">';
 		$mat = self::bill_material();
 		echo '<div class="sb-c-cards"><div class="sb-c-card">';
 		self::form_open( 'bill' );
+		echo '<input type="hidden" name="tagasi" value="' . esc_attr( $back ) . '">';
 		echo '<label for="sb-c-bill">' . esc_html__( 'Kulunud värv läheb kliendi arvele', 'sasipea-broneering' ) . '</label><select id="sb-c-bill" name="material"><option value="">' . esc_html__( 'ei lisa arvele (ainult ladu ja kliendikaart)', 'sasipea-broneering' ) . '</option>';
 		foreach ( (array) Settings::get()['materials'] as $m ) {
 			printf( '<option value="%s"%s>%s (%s/g)</option>', esc_attr( $m['id'] ), selected( $mat && $mat['id'] === $m['id'], true, false ), esc_html( $m['name'] ), esc_html( Settings::money( (int) $m['cents_per_g'] ) ) );
@@ -813,6 +819,7 @@ final class Colors {
 			echo '<input type="hidden" name="auto_shop" value="1"><input type="hidden" name="brand" value="' . esc_attr( (string) Settings::get()['color_brand'] ) . '">';
 		}
 		echo '<button class="button" type="submit">' . esc_html__( 'Salvesta', 'sasipea-broneering' ) . '</button></form></div></div>';
+		echo '</div>';
 	}
 
 	/** Liin värvi nime järgi (Cream, Clean, Shine, Powder ...); vesinik on omaette. */
@@ -1270,6 +1277,6 @@ final class Colors {
 		if ( $ok ) {
 			Settings::update( array( 'color_material' => $id ) );
 		}
-		Admin::back( 'sb-colors' );
+		Admin::back( 'seaded' === Admin::post( 'tagasi' ) ? 'sb-settings&jaotis=varvid' : 'sb-colors' );
 	}
 }

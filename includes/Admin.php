@@ -1331,6 +1331,7 @@ final class Admin {
 			'salong'    => array( __( 'Salongi andmed ja lingid', 'sasipea-broneering' ), __( 'Nimi, aadress, kirjade saatja, lehtede lingid', 'sasipea-broneering' ), 'home', 'sand', 'salong' ),
 			'kujundus'  => array( __( 'Lehe kujundus ja vormid', 'sasipea-broneering' ), __( 'Avaleht, lehe raam, pop-up teisel kodulehel', 'sasipea-broneering' ), 'brush', 'sand', 'salong' ),
 			'raha'      => array( __( 'Käibemaks ja materjalid', 'sasipea-broneering' ), __( 'Käibemaksu määr, materjalide hinnad', 'sasipea-broneering' ), 'percent', 'purple', 'muu' ),
+			'varvid'    => array( __( 'Värvid arvel ja poe ladu', 'sasipea-broneering' ), __( 'Mis hinnaga värv arvele läheb, uue pakendi võtmine poest', 'sasipea-broneering' ), 'drop', 'purple', 'muu' ),
 			'kirjad'    => array( __( 'Kirjad', 'sasipea-broneering' ), __( 'E-kirjade mallid ja proovikiri', 'sasipea-broneering' ), 'mail', 'amber', 'muu' ),
 			'uhendused' => array( __( 'Ühendused', 'sasipea-broneering' ), __( 'Veebipood ja Google\'iga sisselogimine', 'sasipea-broneering' ), 'link', 'green', 'muu' ),
 		);
@@ -1344,7 +1345,7 @@ final class Admin {
 		}
 		if ( '' !== $key ) {
 			// Kui jaotise pealkiri kordab lehe pealkirja, siis seda teist korda ei näidata.
-			$solo = $key === self::$sec_only && in_array( $key, array( 'lahtiolek', 'reeglid', 'salong' ), true );
+			$solo = $key === self::$sec_only && in_array( $key, array( 'lahtiolek', 'reeglid', 'salong', 'varvid' ), true );
 			echo '<div class="sb-set-sec' . ( $solo ? ' is-solo' : '' ) . '"' . ( '' !== self::$sec_only && $key !== self::$sec_only ? ' hidden' : '' ) . '>';
 			self::$sec_open = true;
 		}
@@ -1563,8 +1564,10 @@ final class Admin {
 		}
 		echo '</table>';
 		self::sec( '' );
+		// Värvide jaotisel on oma vorm ja oma nupp; üldist salvestamise nuppu seal ei näidata.
+		echo 'varvid' === $only ? '<div hidden>' : '<div>';
 		submit_button();
-		echo '</form>';
+		echo '</div></form>';
 
 		self::sec( 'kirjad' );
 		echo '<h2>' . esc_html__( 'Proovikiri', 'sasipea-broneering' ) . '</h2><p class="description">' . esc_html__( 'Saadab proovikirja teavituste aadressile ja sinu enda konto aadressile, sama saatjaga nagu päris kirjad. Klientidele midagi ei lähe. Salvesta enne muudatused.', 'sasipea-broneering' ) . '</p>';
@@ -1573,6 +1576,9 @@ final class Admin {
 		echo '<input type="hidden" name="action" value="sb_test_mail"><input type="hidden" name="jaotis" value="' . esc_attr( $only ) . '">';
 		submit_button( __( 'Saada proovikiri', 'sasipea-broneering' ), 'secondary' );
 		echo '</form>';
+		self::sec( 'varvid' );
+		echo '<h2>' . esc_html__( 'Värvid arvel ja poe ladu', 'sasipea-broneering' ) . '</h2><p class="description">' . esc_html__( 'Reeglid, mille järgi kassa ja päevaplaan värvikulu arvele panevad. Määra üks kord; igapäevatöös neid muutma ei pea.', 'sasipea-broneering' ) . '</p>';
+		Colors::bill_form( 'seaded' );
 		self::sec( '' );
 		echo '</div>';
 	}
