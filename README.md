@@ -1,6 +1,6 @@
 # Sasipea Broneering
 
-Sasipea Akadeemia online-broneerimine ja päevaplaan WordPressi pluginana. Versioon 0.45.0 (1. etapp + kuu töögraafik, tasemed, tasude arvestus, veebipoe ladu, käibemaksu aruanne, oma töölaud /salong/ sidumine modellide andmebaasiga ja kassa).
+Sasipea Akadeemia online-broneerimine ja päevaplaan WordPressi pluginana. Versioon 0.45.1 (1. etapp + kuu töögraafik, tasemed, tasude arvestus, veebipoe ladu, käibemaksu aruanne, oma töölaud /salong/ sidumine modellide andmebaasiga ja kassa).
 
 **NB! Paigalda esmalt staging-keskkonda, mitte päris lehele.**
 
@@ -425,3 +425,5 @@ Broneerimine ja modelliks registreerumine saavad avaneda pop-up aknas teise kodu
 - Aknas on raam (iframe) aadressiga `/?sb_embed=broneeri` või `/?sb_embed=modell` (`includes/Embed.php`): vorm ilma päise ja jaluseta. Küpsiseid pole vaja, seega töötab ka brauserites, mis kolmanda osapoole küpsised keelavad.
 - Raami tohivad näidata ainult seades `embed_origins` nimetatud lehed (päis `Content-Security-Policy: frame-ancestors`), vaikimisi sasipeaakadeemia.ee.
 - Pärast õnnestunud broneeringut või registreerumist algab akna järgmine avamine puhtalt lehelt.
+
+0.45.1: pop-up akna sulgemisnupp ei võta enam kaasa teise lehe teema nupukujundust.
