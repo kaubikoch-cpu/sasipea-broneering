@@ -1109,7 +1109,7 @@ JS;
 
 		echo '<div class="sb-k-grid"><div class="sb-k-card"><h2>' . esc_html__( 'Read', 'sasipea-broneering' ) . '</h2>';
 		echo '<table class="widefat"><thead><tr><th>' . esc_html__( 'Nimetus', 'sasipea-broneering' ) . '</th><th class="num">' . esc_html__( 'Kogus', 'sasipea-broneering' ) . '</th><th class="num">' . esc_html__( 'Summa', 'sasipea-broneering' ) . '</th>' . ( $open ? '<th></th>' : '' ) . '</tr></thead><tbody>';
-		if ( $t['booking_id'] ) {
+		if ( self::has_service( $t ) ) {
 			echo '<tr><td><strong>' . esc_html( (string) $t['service_label'] ) . '</strong><br><span class="description">' . esc_html__( 'teenus', 'sasipea-broneering' ) . '</span></td><td class="num">1</td><td class="num">' . esc_html( Settings::money( (int) $t['service_cents'] ) ) . '</td>' . ( $open ? '<td></td>' : '' ) . '</tr>';
 		}
 		foreach ( $sales as $s ) {
@@ -1122,12 +1122,12 @@ JS;
 			}
 			echo '</tr>';
 		}
-		if ( ! $t['booking_id'] && ! $sales ) {
-			echo '<tr><td colspan="4">' . esc_html__( 'Arvel pole veel ühtegi rida. Lisa allpool materjal (värv, vesinik) või toode.', 'sasipea-broneering' ) . '</td></tr>';
+		if ( ! self::has_service( $t ) && ! $sales ) {
+			echo '<tr><td colspan="4">' . esc_html__( 'Arvel pole veel ühtegi rida. Lisa allpool teenus, materjal (värv, vesinik) või toode.', 'sasipea-broneering' ) . '</td></tr>';
 		}
 		echo '</tbody></table>';
 
-		if ( $open && $b ) {
+		if ( $open && ( $b || ! $t['booking_id'] ) ) {
 			self::services_box( $t, $b );
 		}
 		if ( $open && ( $b || ! $t['booking_id'] ) ) {
@@ -1179,7 +1179,7 @@ JS;
 			echo '<h2>' . esc_html__( 'Makse', 'sasipea-broneering' ) . '</h2>';
 			self::form_open( 'pay' );
 			echo '<input type="hidden" name="arve" value="' . (int) $t['id'] . '">';
-			if ( $t['booking_id'] ) {
+			if ( self::has_service( $t ) ) {
 				echo '<p><label for="sb-k-price"><strong>' . esc_html__( 'Teenuse hind (€)', 'sasipea-broneering' ) . '</strong></label><br><input id="sb-k-price" name="service_price" inputmode="decimal" value="' . esc_attr( number_format( (int) $t['service_cents'] / 100, 2, ',', '' ) ) . '" style="width:120px" data-cents="' . (int) ( $total - (int) $t['service_cents'] ) . '"><span class="description"> ' . esc_html__( 'Muuda, kui teed soodustust või hind erines.', 'sasipea-broneering' ) . '</span></p>';
 			}
 			echo '<div class="sb-k-total"><span>' . esc_html__( 'Kokku maksta', 'sasipea-broneering' ) . '</span><strong id="sb-k-total">' . esc_html( Settings::money( $total ) ) . '</strong></div>';
@@ -1283,12 +1283,35 @@ JS;
 		return $ids;
 	}
 
+	/** Kas arvel on teenuse rida: broneeringuga arvel alati, broneeringuta arvel siis, kui teenus on lisatud. */
+	public static function has_service( array $t ): bool {
+		return ! empty( $t['booking_id'] ) || '' !== (string) ( $t['service_ids'] ?? '' );
+	}
+
+	/**
+	 * Broneeringuta arve teenused pärast lisamist või eemaldamist (viimase võib ka eemaldada); null = ei sobi.
+	 *
+	 * @param list<int> $ids
+	 * @return list<int>|null
+	 */
+	public static function ticket_services_after( array $ids, int $add, int $remove ): ?array {
+		$ids = array_values( array_map( 'intval', $ids ) );
+		if ( $remove > 0 ) {
+			return in_array( $remove, $ids, true ) ? array_values( array_diff( $ids, array( $remove ) ) ) : null;
+		}
+		if ( $add <= 0 || in_array( $add, $ids, true ) || count( $ids ) >= Repo::MAX_COMBO ) {
+			return null;
+		}
+		$ids[] = $add;
+		return $ids;
+	}
+
 	/** Arve all: broneeringu teenused ja lisateenuse lisamine (nt klient võttis kohapeal hoolduse juurde). */
-	private static function services_box( array $t, array $b ): void {
-		$service = Repo::booking_service( $b );
-		$ids     = $service ? Repo::ids_of( $service ) : array( (int) $b['service_id'] );
+	private static function services_box( array $t, ?array $b ): void {
+		$service = $b ? Repo::booking_service( $b ) : null;
+		$ids     = $b ? ( $service ? Repo::ids_of( $service ) : array( (int) $b['service_id'] ) ) : Repo::parse_ids( (string) ( $t['service_ids'] ?? '' ) );
 		echo '<h3>' . esc_html__( 'Lisa teenus', 'sasipea-broneering' ) . '</h3>';
-		if ( count( $ids ) > 1 ) {
+		if ( count( $ids ) > ( $b ? 1 : 0 ) ) {
 			echo '<div class="sb-k-svcs">';
 			foreach ( $ids as $sid ) {
 				$s = Repo::service( $sid );
@@ -1317,7 +1340,7 @@ JS;
 			echo '</optgroup>';
 		}
 		echo '</select></label><button class="button" type="submit">' . esc_html__( 'Lisa teenus arvele', 'sasipea-broneering' ) . '</button></form>';
-		echo '<p class="description">' . esc_html__( 'Teenus lisatakse sama juuksuriõpilase broneeringule ja läheb tema tasu arvestusse. Koos teise teenusega kehtiv soodustus arvestatakse hinnas automaatselt. Broneeringu aeg kalendris ei muutu.', 'sasipea-broneering' ) . '</p>';
+		echo '<p class="description">' . esc_html( ! $b ? __( 'Teenus läheb arvele müüja hinnaga ja tema tasu arvestusse makse kuupäevaga. Päevaplaani broneeringut ei teki. Koos teise teenusega kehtiv soodustus arvestatakse hinnas automaatselt.', 'sasipea-broneering' ) : __( 'Teenus lisatakse sama juuksuriõpilase broneeringule ja läheb tema tasu arvestusse. Koos teise teenusega kehtiv soodustus arvestatakse hinnas automaatselt. Broneeringu aeg kalendris ei muutu.', 'sasipea-broneering' ) ) . '</p>';
 	}
 
 	/** Lisab broneeringule teenuse või eemaldab selle; arve teenuse rida ja summa võetakse uuesti broneeringult. */
@@ -1328,7 +1351,23 @@ JS;
 		$args = array( 'sb_saved' => null, 'arve' => (int) $t['id'] );
 		$b    = $t['booking_id'] ? Repo::booking( (int) $t['booking_id'] ) : null;
 		if ( ! $b ) {
-			Admin::back( 'sb-kassa', $args + array( 'sb_error' => __( 'Sellel arvel ei ole broneeringut, teenust lisada ei saa.', 'sasipea-broneering' ) ) );
+			// Broneeringuta arve: teenused elavad arvel endal (service_ids), hind müüja taseme järgi.
+			$ids   = self::ticket_services_after( Repo::parse_ids( (string) ( $t['service_ids'] ?? '' ) ), (int) Admin::post( 'add' ), (int) Admin::post( 'remove' ) );
+			$combo = $ids ? Repo::combo( $ids ) : null;
+			if ( null === $ids || ( $ids && ! $combo ) ) {
+				Admin::back( 'sb-kassa', $args + array( 'sb_error' => __( 'Vali teenus, mida arvel veel ei ole.', 'sasipea-broneering' ) ) );
+			}
+			$terms = $combo ? Repo::service_terms( $combo, Repo::staff( (int) $t['staff_id'] ) ) : array( 'price_cents' => 0 );
+			$wpdb->update(
+				self::t( 'payments' ),
+				array(
+					'service_ids'   => $ids ? implode( ',', $ids ) : null,
+					'service_label' => $combo ? mb_substr( (string) $combo['name'], 0, 190 ) : '',
+					'service_cents' => (int) $terms['price_cents'],
+				),
+				array( 'id' => (int) $t['id'] )
+			);
+			Admin::back( 'sb-kassa', $args );
 		}
 		$service = Repo::booking_service( $b );
 		$ids     = self::services_after( $service ? Repo::ids_of( $service ) : array( (int) $b['service_id'] ), (int) Admin::post( 'add' ), (int) Admin::post( 'remove' ) );
@@ -1445,7 +1484,7 @@ JS;
 			Admin::back( 'sb-kassa', array( 'sb_saved' => null, 'arve' => (int) $t['id'], 'sb_error' => __( 'Kassa on tänaseks suletud. Makse tegemiseks ava kassa uuesti (Kassa lehel nupp "Ava kassa uuesti").', 'sasipea-broneering' ) ) );
 		}
 		$service = (int) $t['service_cents'];
-		if ( $t['booking_id'] ) {
+		if ( self::has_service( $t ) ) {
 			$parsed = self::parse_money( Admin::post( 'service_price' ) );
 			if ( null === $parsed ) {
 				$err = __( 'Teenuse hind ei ole korrektne summa.', 'sasipea-broneering' );
@@ -1454,7 +1493,7 @@ JS;
 			}
 		}
 		$sales = self::sales( $t );
-		if ( ! $t['booking_id'] && ! $sales ) {
+		if ( ! self::has_service( $t ) && ! $sales ) {
 			$err = __( 'Arvel pole ühtegi rida.', 'sasipea-broneering' );
 		}
 		$split = null;
@@ -1566,7 +1605,7 @@ JS;
 		$set   = Settings::get();
 		$staff = Repo::staff( (int) $t['staff_id'] );
 		$lines = array();
-		if ( $t['booking_id'] ) {
+		if ( self::has_service( $t ) ) {
 			$lines[] = array( 'label' => (string) $t['service_label'], 'qty' => '1', 'total' => Settings::money( (int) $t['service_cents'] ) );
 		}
 		foreach ( self::sales( $t ) as $s ) {

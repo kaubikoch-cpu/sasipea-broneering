@@ -279,6 +279,7 @@ final class Install {
   client_name varchar(190) NOT NULL DEFAULT '',
   service_label varchar(190) NOT NULL DEFAULT '',
   service_cents int(11) NOT NULL DEFAULT 0,
+  service_ids varchar(190) NULL,
   total_cents int(11) NOT NULL DEFAULT 0,
   method varchar(10) NULL,
   cash_cents int(11) NOT NULL DEFAULT 0,

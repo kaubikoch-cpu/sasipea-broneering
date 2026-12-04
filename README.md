@@ -543,3 +543,7 @@ Sisaldab 0.56.0/0.56.1 (kassa) ja 0.57.0 (inventuur triipkoodiga). Andmebaas ei 
 ## 0.58.1: värvide arve seaded lehel Seadistus
 
 Värvilao ülemiselt realt on nupp "Arve ja poe ladu" ära. Need kolm ühekordset seadet (mis materjali hinnaga kulunud värv arvele läheb, kas puuduv pakend võetakse poe laost ise, mis nimega poe tooteid otsing näitab) on nüüd lehel Seadistus kastis "Värvid arvel ja poe ladu" (`?vaade=seaded&jaotis=varvid`). Seaded ise ja nende mõju kassale ei muutu.
+
+## 0.59.0: teenus broneeringuta arvel
+
+Kaubi soov 04.12.2026: kassas "Müük ilma broneeringuta" arvele peab saama lisada ka teenuse. Teenused elavad arvel endal (`sb_payments.service_ids`, DB 26), hind arvutatakse müüja taseme ja koos broneerimise soodustuse järgi (`Repo::combo`, `Repo::service_terms`), hinda saab makse juures muuta. Päevaplaani broneeringut ei teki. Makstud teenus läheb müüja tasu arvestusse ja käibemaksu aruandesse makse kuupäevaga (`Repo::payroll_data`). Kood: `Kassa::handle_service()`, `Kassa::has_service()`, `Kassa::ticket_services_after()`.

@@ -223,4 +223,15 @@ final class KassaTest extends TestCase {
 		$this->assertSame( 'KOKKU 2026-12', $rows[2][0] );
 		$this->assertSame( array( '02.12.2026', 'Väljamakse', "'=SUM(A1)", 'Kaubi', '-50,00' ), $rows[6] );
 	}
+
+	public function test_broneeringuta_arve_teenused(): void {
+		$this->assertSame( array( 4 ), \SB\Kassa::ticket_services_after( array(), 4, 0 ) );
+		$this->assertSame( array( 4, 7 ), \SB\Kassa::ticket_services_after( array( 4 ), 7, 0 ) );
+		$this->assertSame( null, \SB\Kassa::ticket_services_after( array( 4 ), 4, 0 ) );
+		$this->assertSame( array(), \SB\Kassa::ticket_services_after( array( 4 ), 0, 4 ) );
+		$this->assertSame( null, \SB\Kassa::ticket_services_after( array( 4 ), 0, 9 ) );
+		$this->assertSame( true, \SB\Kassa::has_service( array( 'booking_id' => 3 ) ) );
+		$this->assertSame( true, \SB\Kassa::has_service( array( 'booking_id' => null, 'service_ids' => '4' ) ) );
+		$this->assertSame( false, \SB\Kassa::has_service( array( 'booking_id' => null, 'service_ids' => null ) ) );
+	}
 }
