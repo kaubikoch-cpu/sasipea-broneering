@@ -138,4 +138,27 @@ final class ColorsTest extends TestCase {
 		$this->assertSame( 'Shine Color CLEAR 400 ml', Colors::short_label( '', 'Shine Color CLEAR 400 ml', false ) );
 		$this->assertSame( 'Cream 11.0 30 g + vesinik 6% 45 g', Colors::formula_text( array( array( 'code' => '11.0', 'short' => 'Cream 11.0', 'grams' => 30 ), array( 'code' => '6%', 'short' => 'vesinik 6%', 'grams' => 45 ) ) ) );
 	}
+
+	public function test_nimekirja_liin_filter_ja_lehed(): void {
+		$mk = static fn( string $code, string $name, bool $ox = false, string $level = 'ok' ) => array( 'code' => $code, 'name' => $name, 'sku' => '', 'gtin' => '', 'is_ox' => $ox, 'active' => true, 'level' => $level );
+		$this->assertSame( 'Cream', Colors::line( $mk( '5.1', 'Cream Color 5.1 100 ml' ) ) );
+		$this->assertSame( 'Clean', Colors::line( $mk( '7.1', 'Fuente Clean Color 7.1 100 ml' ) ) );
+		$this->assertSame( 'Powder', Colors::line( $mk( 'T', 'Tierra Lightening Powder 500 g' ) ) );
+		$this->assertSame( 'Vesinik', Colors::line( $mk( '6%', 'Activator 2 - 6% 1000 ml', true ) ) );
+		$all = array();
+		for ( $i = 1; $i <= 45; $i++ ) {
+			$all[] = $mk( '1.' . $i, 'Cream Color 1.' . $i . ' 100 ml', false, 0 === $i % 5 ? 'out' : 'ok' );
+		}
+		$all[] = $mk( '8.0', 'Shine Color 8.0 60 ml' );
+		[ $rows, $total, $pages, $page ] = Colors::filter_list( $all, 'Cream', '', false, 3 );
+		$this->assertSame( array( 5, 45, 3, 3 ), array( count( $rows ), $total, $pages, $page ) );
+		[ $rows, $total, $pages, $page ] = Colors::filter_list( $all, 'Cream', '', false, 99 );
+		$this->assertSame( 3, $page, 'liiga suur lehe number läheb viimasele lehele' );
+		[ $rows, $total ] = Colors::filter_list( $all, '', 'shine', false, 1 );
+		$this->assertSame( array( 1, '8.0' ), array( $total, $rows[0]['code'] ) );
+		[ , $total ] = Colors::filter_list( $all, '', '', true, 1 );
+		$this->assertSame( 9, $total );
+		[ $rows, $total, $pages ] = Colors::filter_list( array(), '', '', false, 1 );
+		$this->assertSame( array( 0, 0, 1 ), array( count( $rows ), $total, $pages ) );
+	}
 }

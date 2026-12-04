@@ -346,3 +346,10 @@ body.sbd-login { display: grid; place-items: center; min-height: 100vh; padding:
 .sbd-login-card .sbd-kiosk-row input { flex: 1; min-width: 0; min-height: 48px; font-size: 20px; letter-spacing: .3em; text-align: center; }
 .sbd-login-card .sbd-kiosk-row .button-primary { width: auto; padding: 0 26px; }
 .sbd-kiosk-lock { color: #8a1f1f !important; }
+
+/* Värviladu: kompaktne nimekiri (20 rida lehel mahub ekraanile). */
+.sbd-main .sb-colors table.sb-c-list th, .sbd-main .sb-colors table.sb-c-list td { padding: 5px 16px; vertical-align: middle; }
+.sbd-main .sb-colors table.sb-c-list thead th { padding-top: 10px; padding-bottom: 10px; }
+.sbd-main .sb-colors table.sb-c-list .button.button-small { min-height: 28px; padding: 3px 12px; }
+.sbd-main .sb-colors h1 { margin-bottom: 14px; }
+.sbd-main .sb-colors .sb-c-acts .button.is-on:not(.button-primary) { box-shadow: inset 0 0 0 2px var(--sbd-ink); }

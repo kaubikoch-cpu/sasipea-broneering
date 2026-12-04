@@ -529,3 +529,13 @@ Lao lehel on kolmas valik **Inventuur** (`?vaade=inventuur`). Triipkoodilugejaga
 Tabel näitab loetud kogust, kasutuslao seisu ja vahet. "Kanna Akadeemia kasutuslao seisuks" paneb loetud kogused kasutuslattu (uued tooted lisatakse, värvid ja nimeta koodid jäävad vahele; soovi korral lähevad lugemata tooted nulli). Tabeli saab alla laadida (CSV Excelile) ja printida. Veebipoe laoseisu inventuur ei muuda.
 
 Andmebaasi versioon 25 lisab tabeli `sb_inventory_lines`. Kood: `includes/Inventory.php`, testid `tests/InventoryTest.php`. Number 0.56.0 on kassa lõime kasutuses.
+
+## 0.58.0: kompaktne värviladu
+
+Kaubi soov: värvilao nimekiri oli väga pikk (live'is 127 rida, üle 10 000 piksli).
+
+- Ülemine rida: **Nimekiri**, **+ Lisa värv**, **Segusuhe**, **Arve ja poe ladu** (viimane ainult omanikule). Varem nimekirja all olnud vormid on nende nuppude taga (`&osa=lisa|segusuhe|arve`).
+- Liini valik nimekirja kohal (Cream, Clean, Shine, Powder, Vesinik ...; liin tuleb värvi nimest, `Colors::line()`), iga liini juures värvide arv.
+- Nimekiri on lehtedena, 20 rida lehel, all lehe numbrid ning Eelmine/Järgmine (`&lk=`). Otsing ja "Ainult otsas või vähe" otsivad kõigilt lehtedelt (`&q=`, `&vahe=1`). Read on madalamad.
+
+Sisaldab 0.56.0/0.56.1 (kassa) ja 0.57.0 (inventuur triipkoodiga). Andmebaas ei muutu (versioon 25).
