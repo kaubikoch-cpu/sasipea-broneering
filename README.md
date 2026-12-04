@@ -576,3 +576,7 @@ Kaubi soov 04.12.2026: menüüst "Kassa" avaneb kohe arve (viimane tühi pooleli
 ## 0.64.0: teenused arvel eraldi ridadel
 
 Kaubi soov 04.12.2026: mitu teenust ei ole arvel enam üks koondrida. Iga teenus on eraldi real oma hinnaga (hind real muudetav), koos broneerimise soodustus on rea all kirjas ja real on nupp "Eemalda". Makstud arvel, kviitungi e-kirjas ja kliendikaardil on teenused samuti eraldi; maksmisel salvestatakse read veergu `sb_payments.service_lines` (DB 30). Kood: `Kassa::service_lines()`, `Kassa::ticket_service_lines()`.
+
+## 0.65.0: arve lehe toonid
+
+Kaubi soov 04.12.2026: arve leht oli liiga ühtlaselt valge. Iga osa on nüüd oma heleda tooniga: klient (liiv), kuupäev ja märkused (helesinine), infotekst (helelilla), lisamise rida (liivakuld), nupud Teenus (roheline), Materjal (lilla), Toode (sinine), Kinkekaart (roosa) ja nende paneelid sama tooniga, tabeli päis ja "Kokku maksta" liivakuld, makseviisid heleroheline kast. Ainult CSS.

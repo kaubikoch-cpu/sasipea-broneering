@@ -721,6 +721,35 @@ final class Kassa {
 			.sb-kassa .sb-k-confirm{min-height:44px;padding:0 22px;font-size:15px}
 			.sb-kassa .sb-k-info{margin-top:12px;padding-top:10px;border-top:1px solid #e3e1dc}
 			@media (max-width:900px){.sb-kassa .sb-k-head{grid-template-columns:1fr}}
+			/* Toonid (0.65.0): iga osa oma heleda tooniga, et oleks näha, mis kus on. */
+			.sb-kassa .sb-k-head>.sb-k-card{border-top:4px solid #d9c086;background:#fdf9ef}
+			.sb-kassa .sb-k-head>.sb-k-card.sb-k-c2{border-top-color:#a9c4d6;background:#f3f8fb}
+			.sb-kassa .sb-k-head>.sb-k-card.sb-k-c3{border-top-color:#c9b6d6;background:#f8f5fb}
+			.sb-kassa .sb-k-head>.sb-k-card input,.sb-kassa .sb-k-head>.sb-k-card textarea{background:#fff}
+			.sb-kassa .sb-k-main>.sb-k-bar{margin:-4px -4px 14px;padding:12px;border:1px solid #e6d6ac;border-radius:12px;background:#f6ecd2}
+			.sb-kassa .sb-k-main>.sb-k-bar input,.sb-kassa .sb-k-main>.sb-k-bar select{background:#fff}
+			.sb-kassa .sb-k-tabs .sb-k-tab.button{font-weight:600;border:1px solid transparent}
+			.sb-kassa .sb-k-tabs .sb-k-tab.button[data-panel="sb-k-p-service"]{background:#d5e8d6;border-color:#b5d3b7;color:#1f3d23}
+			.sb-kassa .sb-k-tabs .sb-k-tab.button[data-panel="sb-k-p-material"]{background:#e4dbf0;border-color:#cbbde0;color:#35264d}
+			.sb-kassa .sb-k-tabs .sb-k-tab.button[data-panel="sb-k-p-product"]{background:#d6e6f2;border-color:#b6cfe2;color:#1d3a50}
+			.sb-kassa .sb-k-tabs .sb-k-tab.button[data-panel="sb-k-p-gift"]{background:#f5dcdc;border-color:#e6bdbd;color:#5a2323}
+			.sb-kassa .sb-k-tabs .sb-k-tab.button.is-on{background:#0f1114;border-color:#0f1114;color:#fff}
+			.sb-kassa #sb-k-p-service.sb-k-panel{background:#eef6ee;border-color:#b5d3b7}
+			.sb-kassa #sb-k-p-material.sb-k-panel{background:#f4f0f9;border-color:#cbbde0}
+			.sb-kassa #sb-k-p-product.sb-k-panel{background:#eef5fa;border-color:#b6cfe2}
+			.sb-kassa #sb-k-p-gift.sb-k-panel{background:#fbf0f0;border-color:#e6bdbd}
+			.sb-kassa table.sb-k-lines thead th{background:#efe4c8;color:#2b2212;font-weight:700}
+			.sb-kassa table.sb-k-lines tbody tr:nth-child(even) td{background:#fcfaf4}
+			.sb-kassa .sb-k-main>.sb-k-total{margin:12px 0;padding:12px 16px;border-radius:12px;background:#f6ecd2}
+			.sb-kassa fieldset.sb-k-payrow{margin-top:12px;padding:14px 16px;border:1px solid #c9dcc9;border-radius:12px;background:#f1f7f1}
+			.sb-kassa fieldset.sb-k-payrow legend{float:left;width:100%;font-size:15px}
+			.sb-kassa fieldset.sb-k-payrow .sb-k-row label{font-weight:600}
+			.sb-kassa fieldset.sb-k-payrow input{background:#fff}
+			.sb-kassa .sb-k-foot{padding:14px 16px;border:1px solid #e3e1dc;border-radius:12px;background:#f7f7f5}
+			.sb-kassa fieldset.sb-k-payrow .sb-k-rest.button{background:#fff;border:1px solid #c9dcc9}
+			.sb-kassa fieldset.sb-k-payrow .sb-k-split{gap:10px}
+			.sb-kassa fieldset.sb-k-payrow .sb-k-giftrow{max-width:385px}
+			.sb-kassa fieldset.sb-k-payrow .sb-k-giftrow #sb-k-gift-code{width:112px}
 			.sb-kassa .sb-k-client{margin-bottom:16px}.sb-kassa .sb-k-newclient{margin-top:10px}.sb-kassa .sb-k-newclient summary{cursor:pointer;margin-bottom:8px}
 			.sb-kassa .sb-k-hits button{display:flex;justify-content:space-between;gap:10px;width:100%;margin-top:4px;padding:8px 10px;border:1px solid #c3c4c7;border-radius:6px;background:#fff;text-align:left;font:inherit;cursor:pointer}
 			.sb-kassa .sb-k-hits button:hover,.sb-kassa .sb-k-hits button:focus{border-color:#0f1114;background:#f3f4f6}
@@ -1346,12 +1375,12 @@ JS;
 			self::client_box( $t );
 		}
 		$date = (string) ( $t['invoice_date'] ?? '' ) ?: self::today();
-		echo '<div class="sb-k-card sb-noprint"><form method="post" id="sb-k-metaform" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
+		echo '<div class="sb-k-card sb-k-c2 sb-noprint"><form method="post" id="sb-k-metaform" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
 		wp_nonce_field( 'sb_kassa_meta' );
 		echo '<input type="hidden" name="action" value="sb_kassa_meta"><input type="hidden" name="arve" value="' . $id . '">';
 		echo '<label for="sb-k-date"><strong>' . esc_html__( 'Arve kuupäev', 'sasipea-broneering' ) . '</strong></label><input id="sb-k-date" type="date" name="invoice_date" value="' . esc_attr( $date ) . '" max="' . esc_attr( self::today() ) . '">';
 		echo '<label for="sb-k-notes" class="screen-reader-text">' . esc_html__( 'Märkused (ei trükita)', 'sasipea-broneering' ) . '</label><textarea id="sb-k-notes" name="notes" rows="2" placeholder="' . esc_attr__( 'Märkused (ei trükita)', 'sasipea-broneering' ) . '">' . esc_textarea( (string) ( $t['notes'] ?? '' ) ) . '</textarea>';
-		echo '</form></div><div class="sb-k-card sb-noprint"><label for="sb-k-info"><strong>' . esc_html__( 'Infotekst arvel', 'sasipea-broneering' ) . '</strong></label><textarea id="sb-k-info" form="sb-k-metaform" name="info_text" rows="3" placeholder="' . esc_attr__( 'Tekst, mis trükitakse kviitungile', 'sasipea-broneering' ) . '">' . esc_textarea( (string) ( $t['info_text'] ?? '' ) ) . '</textarea><span class="description sb-k-saved" id="sb-k-meta-state" aria-live="polite"></span>';
+		echo '</form></div><div class="sb-k-card sb-k-c3 sb-noprint"><label for="sb-k-info"><strong>' . esc_html__( 'Infotekst arvel', 'sasipea-broneering' ) . '</strong></label><textarea id="sb-k-info" form="sb-k-metaform" name="info_text" rows="3" placeholder="' . esc_attr__( 'Tekst, mis trükitakse kviitungile', 'sasipea-broneering' ) . '">' . esc_textarea( (string) ( $t['info_text'] ?? '' ) ) . '</textarea><span class="description sb-k-saved" id="sb-k-meta-state" aria-live="polite"></span>';
 		echo '</div></div>';
 
 		// --- Üks rida: teenindaja, otsing, nupud ---
