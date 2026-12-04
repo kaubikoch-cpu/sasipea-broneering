@@ -547,3 +547,7 @@ Värvilao ülemiselt realt on nupp "Arve ja poe ladu" ära. Need kolm ühekordse
 ## 0.59.0: teenus broneeringuta arvel
 
 Kaubi soov 04.12.2026: kassas "Müük ilma broneeringuta" arvele peab saama lisada ka teenuse. Teenused elavad arvel endal (`sb_payments.service_ids`, DB 26), hind arvutatakse müüja taseme ja koos broneerimise soodustuse järgi (`Repo::combo`, `Repo::service_terms`), hinda saab makse juures muuta. Päevaplaani broneeringut ei teki. Makstud teenus läheb müüja tasu arvestusse ja käibemaksu aruandesse makse kuupäevaga (`Repo::payroll_data`). Kood: `Kassa::handle_service()`, `Kassa::has_service()`, `Kassa::ticket_services_after()`.
+
+## 0.59.1: pudel ja kott, mitte tuub
+
+Kaubi parandus 04.12.2026: Activator (vesinik) ja Shine on pudelis, Powder (pulber) kotis, ainult muu värv on tuubis. Värvilaos näidatakse pakendi sõna nime järgi (`Colors::pack_kind`, `Colors::pack_word`): "≈ 1,5 pudelit", "≈ 4 kotti", "Mitu pudelit", liikumise märkus "2 pudelit". Tabeli päised on "Pakend" ja "Pakendeid". Andmebaas ei muutu.

@@ -42,6 +42,13 @@ final class ColorsTest extends TestCase {
 	public function test_laoseis_tuubides_ja_tase(): void {
 		$this->assertSame( '≈ 2,3 tuubi', Colors::packs_label( 230.0, 100.0 ) );
 		$this->assertSame( '≈ 0 tuubi', Colors::packs_label( -20.0, 100.0 ) );
+		$this->assertSame( 'pudel', Colors::pack_kind( 'Fuente Activator 6 %', true ) );
+		$this->assertSame( 'pudel', Colors::pack_kind( 'Fuente Shine Color 7.1' ) );
+		$this->assertSame( 'pudel', Colors::pack_kind( 'Fuente Shine Activator 1,5%' ) );
+		$this->assertSame( 'kott', Colors::pack_kind( 'Fuente Tierra Powder 500 g' ) );
+		$this->assertSame( 'tuub', Colors::pack_kind( 'Fuente Cream Color 5.0' ) );
+		$this->assertSame( '≈ 1,5 pudelit', Colors::packs_label( 1500.0, 1000.0, 'pudel' ) );
+		$this->assertSame( '≈ 4 kotti', Colors::packs_label( 2000.0, 500.0, 'kott' ) );
 		$this->assertSame( 'out', Colors::level( 0.0, 100.0 ) );
 		$this->assertSame( 'out', Colors::level( -15.0, 100.0 ) );
 		$this->assertSame( 'low', Colors::level( 49.0, 100.0 ) );

@@ -169,12 +169,37 @@ final class Colors {
 		return preg_match( '/pulber|powder/u', mb_strtolower( $name ) ) ? 2.0 : 1.0;
 	}
 
-	/** Mitu tuubi laoseis teeb: "≈ 2,3 tuubi". */
-	public static function packs_label( float $stock_g, float $pack_g ): string {
+	/**
+	 * Pakendi liik nime järgi: vesinik (Activator) ja Shine on pudelis, pulber kotis, muu värv tuubis
+	 * (Kaubi 04.12.2026).
+	 *
+	 * @return string tuub|pudel|kott
+	 */
+	public static function pack_kind( string $name, bool $is_ox = false ): string {
+		$n = mb_strtolower( $name );
+		if ( preg_match( '/pulber|powder/u', $n ) ) {
+			return 'kott';
+		}
+		return ( $is_ox || self::is_ox_name( $name ) || preg_match( '/shine|activator/u', $n ) ) ? 'pudel' : 'tuub';
+	}
+
+	/** Pakendi sõna: nimetav ("pudel") või osastav ("pudelit", nt "≈ 2,3 pudelit"). */
+	public static function pack_word( string $kind, bool $partitive = false ): string {
+		if ( 'pudel' === $kind ) {
+			return $partitive ? __( 'pudelit', 'sasipea-broneering' ) : __( 'pudel', 'sasipea-broneering' );
+		}
+		if ( 'kott' === $kind ) {
+			return $partitive ? __( 'kotti', 'sasipea-broneering' ) : __( 'kott', 'sasipea-broneering' );
+		}
+		return $partitive ? __( 'tuubi', 'sasipea-broneering' ) : __( 'tuub', 'sasipea-broneering' );
+	}
+
+	/** Mitu pakendit laoseis teeb: "≈ 2,3 tuubi" või "≈ 2,3 pudelit". */
+	public static function packs_label( float $stock_g, float $pack_g, string $kind = 'tuub' ): string {
 		if ( $pack_g <= 0 ) {
 			return '';
 		}
-		return '≈ ' . rtrim( rtrim( number_format( max( 0, $stock_g ) / $pack_g, 1, ',', '' ), '0' ), ',' ) . ' ' . __( 'tuubi', 'sasipea-broneering' );
+		return '≈ ' . rtrim( rtrim( number_format( max( 0, $stock_g ) / $pack_g, 1, ',', '' ), '0' ), ',' ) . ' ' . self::pack_word( $kind, true );
 	}
 
 	/** Laoseisu tase: out (otsas), low (alla poole tuubi) või ok. */
@@ -248,7 +273,8 @@ final class Colors {
 			'ratio'       => (float) ( $r['ratio'] ?? 1 ),
 			'stock_g'     => $stock,
 			'stock_label' => self::g( $stock ),
-			'packs_label' => self::packs_label( $stock, $pack ),
+			'pack_kind'   => self::pack_kind( (string) $r['name'], ! empty( $r['is_ox'] ) ),
+			'packs_label' => self::packs_label( $stock, $pack, self::pack_kind( (string) $r['name'], ! empty( $r['is_ox'] ) ) ),
 			'level'       => self::level( $stock, $pack ),
 			'title'       => trim( $r['code'] . ' – ' . $r['name'], ' –' ),
 		);
@@ -761,7 +787,7 @@ final class Colors {
 		}
 		echo '<h2>' . esc_html( 'lisa' === $osa ? __( 'Lisa värve', 'sasipea-broneering' ) : __( 'Vesinik ja segusuhe', 'sasipea-broneering' ) ) . '</h2>';
 		if ( 'lisa' === $osa ) {
-			echo '<p class="description" style="max-width:900px">' . esc_html__( 'Siin on salongi värvid grammides. Tuub võetakse lattu tervena, kulu märgitakse päevaplaanis broneeringu juurde värvikoodi ja grammidega. Kulu läheb kliendikaardile ja laoseis väheneb.', 'sasipea-broneering' ) . '</p>';
+			echo '<p class="description" style="max-width:900px">' . esc_html__( 'Siin on salongi värvid grammides. Tuub, pudel või kott võetakse lattu tervena, kulu märgitakse päevaplaanis broneeringu juurde värvikoodi ja grammidega. Kulu läheb kliendikaardile ja laoseis väheneb.', 'sasipea-broneering' ) . '</p>';
 			echo '<div class="sb-c-cards">';
 			if ( $shop ) {
 				echo '<div class="sb-c-card"><h3>' . esc_html__( 'Üks värv poest', 'sasipea-broneering' ) . '</h3>';
@@ -774,7 +800,7 @@ final class Colors {
 				echo '<div class="sb-c-card"><h3>' . esc_html__( 'Kõik korraga poe tootenimekirjast', 'sasipea-broneering' ) . '</h3>';
 				self::form_open( 'import' );
 				echo '<label for="sb-c-imp">' . esc_html__( 'Toote nimes või kategoorias peab olema', 'sasipea-broneering' ) . '</label><input type="text" id="sb-c-imp" name="q" value="Fuente" required>';
-				echo '<p class="description">' . esc_html( sprintf( /* translators: %d: products in the local copy */ __( 'Lisab kõik poe tooted, mille nimes on need sõnad (koopias on %d toodet). Olemasolevaid ei dubleerita, laoseisu ei muudeta. Kood ja tuubi suurus võetakse nimest ja neid saab hiljem parandada.', 'sasipea-broneering' ), count( $idx['items'] ) ) ) . '</p>';
+				echo '<p class="description">' . esc_html( sprintf( /* translators: %d: products in the local copy */ __( 'Lisab kõik poe tooted, mille nimes on need sõnad (koopias on %d toodet). Olemasolevaid ei dubleerita, laoseisu ei muudeta. Kood ja pakendi suurus võetakse nimest ja neid saab hiljem parandada.', 'sasipea-broneering' ), count( $idx['items'] ) ) ) . '</p>';
 				echo '<button class="button" type="submit">' . esc_html__( 'Lisa leitud värvid', 'sasipea-broneering' ) . '</button></form></div>';
 			}
 			echo '<div class="sb-c-card"><h3>' . esc_html__( 'Käsitsi', 'sasipea-broneering' ) . '</h3>';
@@ -912,7 +938,7 @@ final class Colors {
 		}
 		echo '</form>';
 
-		echo '<table class="widefat striped sb-c-list"><thead><tr><th>' . esc_html__( 'Kood', 'sasipea-broneering' ) . '</th><th>' . esc_html__( 'Nimetus', 'sasipea-broneering' ) . '</th><th class="sb-c-num">' . esc_html__( 'Tuub', 'sasipea-broneering' ) . '</th><th class="sb-c-num">' . esc_html__( 'Laos', 'sasipea-broneering' ) . '</th><th>' . esc_html__( 'Tuubides', 'sasipea-broneering' ) . '</th><th>' . esc_html__( 'Segusuhe', 'sasipea-broneering' ) . '</th><th></th></tr></thead><tbody id="sb-c-rows">';
+		echo '<table class="widefat striped sb-c-list"><thead><tr><th>' . esc_html__( 'Kood', 'sasipea-broneering' ) . '</th><th>' . esc_html__( 'Nimetus', 'sasipea-broneering' ) . '</th><th class="sb-c-num">' . esc_html__( 'Pakend', 'sasipea-broneering' ) . '</th><th class="sb-c-num">' . esc_html__( 'Laos', 'sasipea-broneering' ) . '</th><th>' . esc_html__( 'Pakendeid', 'sasipea-broneering' ) . '</th><th>' . esc_html__( 'Segusuhe', 'sasipea-broneering' ) . '</th><th></th></tr></thead><tbody id="sb-c-rows">';
 		if ( ! $colors ) {
 			echo '<tr><td colspan="7">' . esc_html__( 'Värve pole veel lisatud. Lisa need ülevalt nupust "Lisa värv".', 'sasipea-broneering' ) . '</td></tr>';
 		} elseif ( ! $rows ) {
@@ -962,7 +988,7 @@ final class Colors {
 		$n = (int) $c['id'];
 		printf( '<label for="sb-c-code%d">%s</label><input type="text" id="sb-c-code%d" name="code" value="%s" required placeholder="7.1">', $n, esc_html__( 'Värvikood', 'sasipea-broneering' ), $n, esc_attr( $c['code'] ) );
 		printf( '<label for="sb-c-name%d">%s</label><input type="text" id="sb-c-name%d" name="name" value="%s" required>', $n, esc_html__( 'Nimetus', 'sasipea-broneering' ), $n, esc_attr( $c['name'] ) );
-		printf( '<label for="sb-c-pack%d">%s</label><input type="text" id="sb-c-pack%d" name="pack_g" inputmode="decimal" value="%s" required>', $n, esc_html__( 'Tuubi või pudeli suurus (g)', 'sasipea-broneering' ), $n, esc_attr( rtrim( rtrim( number_format( (float) $c['pack_g'], 2, ',', '' ), '0' ), ',' ) ) );
+		printf( '<label for="sb-c-pack%d">%s</label><input type="text" id="sb-c-pack%d" name="pack_g" inputmode="decimal" value="%s" required>', $n, esc_html__( 'Pakendi suurus (g)', 'sasipea-broneering' ), $n, esc_attr( rtrim( rtrim( number_format( (float) $c['pack_g'], 2, ',', '' ), '0' ), ',' ) ) );
 		printf( '<label for="sb-c-sku%d">%s</label><input type="text" id="sb-c-sku%d" name="sku" value="%s">', $n, esc_html__( 'Tootekood (pole kohustuslik)', 'sasipea-broneering' ), $n, esc_attr( $c['sku'] ) );
 		printf( '<label for="sb-c-ratio%d">%s</label><select id="sb-c-ratio%d" name="ratio">', $n, esc_html__( 'Segusuhe (värv : vesinik)', 'sasipea-broneering' ), $n );
 		foreach ( self::RATIOS as $k => $r ) {
@@ -995,7 +1021,7 @@ final class Colors {
 		$linked = $c['woo_pid'] && Integrations\Woo::enabled();
 		echo '<div class="sb-c-cards">';
 
-		echo '<div class="sb-c-card"><h3>' . esc_html__( 'Laos', 'sasipea-broneering' ) . '</h3><div class="sb-c-big">' . esc_html( $c['stock_label'] ) . '</div><div>' . esc_html( $c['packs_label'] ) . ' · ' . esc_html( sprintf( /* translators: %s: grams */ __( 'tuub %s', 'sasipea-broneering' ), self::g( $c['pack_g'] ) ) ) . '</div>';
+		echo '<div class="sb-c-card"><h3>' . esc_html__( 'Laos', 'sasipea-broneering' ) . '</h3><div class="sb-c-big">' . esc_html( $c['stock_label'] ) . '</div><div>' . esc_html( $c['packs_label'] ) . ' · ' . esc_html( self::pack_word( $c['pack_kind'] ?? 'tuub' ) . ' ' . self::g( $c['pack_g'] ) ) . '</div>';
 		if ( '' !== $c['sku'] || '' !== $c['gtin'] ) {
 			echo '<p class="description">' . esc_html( implode( ' · ', array_filter( array( $c['sku'] ? __( 'Tootekood', 'sasipea-broneering' ) . ' ' . $c['sku'] : '', $c['gtin'] ? __( 'Triipkood', 'sasipea-broneering' ) . ' ' . $c['gtin'] : '' ) ) ) ) . '</p>';
 		}
@@ -1004,10 +1030,10 @@ final class Colors {
 		echo '<div class="sb-c-card"><h3>' . esc_html__( 'Võta lattu', 'sasipea-broneering' ) . '</h3>';
 		self::form_open( 'intake' );
 		echo '<input type="hidden" name="id" value="' . (int) $c['id'] . '">';
-		echo '<label for="sb-c-n">' . esc_html__( 'Mitu tuubi', 'sasipea-broneering' ) . '</label><input type="number" id="sb-c-n" name="packs" min="1" max="200" value="1" required>';
+		echo '<label for="sb-c-n">' . esc_html( sprintf( /* translators: %s: tuubi, pudelit or kotti */ __( 'Mitu %s', 'sasipea-broneering' ), self::pack_word( $c['pack_kind'] ?? 'tuub', true ) ) ) . '</label><input type="number" id="sb-c-n" name="packs" min="1" max="200" value="1" required>';
 		if ( $linked ) {
 			echo '<label class="sb-c-check"><input type="checkbox" name="from_shop" value="1"' . checked( ! empty( Settings::get()['color_from_shop'] ), true, false ) . '> ' . esc_html__( 'Kanna veebipoe laost maha', 'sasipea-broneering' ) . '</label>';
-			echo '<p class="description">' . esc_html__( 'Linnukesega tehakse veebipoodi 0 € tellimus märkega "Akadeemia sisekasutus" ja poe laoseis väheneb. Ilma linnukeseta poodi ei puudutata (nt kui tuub osteti mujalt).', 'sasipea-broneering' ) . '</p>';
+			echo '<p class="description">' . esc_html__( 'Linnukesega tehakse veebipoodi 0 € tellimus märkega "Akadeemia sisekasutus" ja poe laoseis väheneb. Ilma linnukeseta poodi ei puudutata (nt kui see osteti mujalt).', 'sasipea-broneering' ) . '</p>';
 		} elseif ( Integrations\Woo::enabled() ) {
 			echo '<p class="description">' . esc_html__( 'See värv pole veebipoe tootega seotud, seega poe laoseisu ei muudeta.', 'sasipea-broneering' ) . '</p>';
 		}
@@ -1017,7 +1043,7 @@ final class Colors {
 		self::form_open( 'adjust' );
 		echo '<input type="hidden" name="id" value="' . (int) $c['id'] . '">';
 		echo '<label for="sb-c-real">' . esc_html__( 'Tegelikult on alles (g)', 'sasipea-broneering' ) . '</label><input type="text" id="sb-c-real" name="actual" inputmode="decimal" required placeholder="' . esc_attr( rtrim( rtrim( number_format( max( 0, $c['stock_g'] ), 2, ',', '' ), '0' ), ',' ) ) . '">';
-		echo '<label for="sb-c-note">' . esc_html__( 'Märkus', 'sasipea-broneering' ) . '</label><input type="text" id="sb-c-note" name="note" maxlength="150" placeholder="' . esc_attr__( 'nt kaalutud, tuub läks kõvaks', 'sasipea-broneering' ) . '">';
+		echo '<label for="sb-c-note">' . esc_html__( 'Märkus', 'sasipea-broneering' ) . '</label><input type="text" id="sb-c-note" name="note" maxlength="150" placeholder="' . esc_attr__( 'nt kaalutud, läks kõvaks', 'sasipea-broneering' ) . '">';
 		echo '<button class="button" type="submit">' . esc_html__( 'Paranda laoseis', 'sasipea-broneering' ) . '</button></form></div>';
 
 		echo '<div class="sb-c-card"><h3>' . esc_html__( 'Andmed', 'sasipea-broneering' ) . '</h3>';
@@ -1062,7 +1088,7 @@ final class Colors {
 			echo '</td></tr>';
 		}
 		echo '</tbody></table>';
-		echo '<p class="description">' . esc_html__( 'Kulu eemaldatakse päevaplaanis broneeringu juurest. Poe laost võetud tuubi tagasivõtmine tühistab poe tellimuse ja tuub tuleb poe lattu tagasi.', 'sasipea-broneering' ) . '</p>';
+		echo '<p class="description">' . esc_html__( 'Kulu eemaldatakse päevaplaanis broneeringu juurest. Poe laost võetud pakendi tagasivõtmine tühistab poe tellimuse ja pakend tuleb poe lattu tagasi.', 'sasipea-broneering' ) . '</p>';
 	}
 
 	/* ================= Vormide käsitlejad ================= */
@@ -1087,7 +1113,7 @@ final class Colors {
 			'ratio'  => Admin::post( 'is_ox' ) ? 0 : ( self::parse_ratio( Admin::post( 'ratio' ) ) ?? 1.0 ),
 		);
 		if ( '' === $data['code'] || '' === $data['name'] || null === $pack ) {
-			self::fail( __( 'Sisesta värvikood, nimetus ja tuubi suurus grammides.', 'sasipea-broneering' ), $id ? array( 'varv' => $id ) : array() );
+			self::fail( __( 'Sisesta värvikood, nimetus ja pakendi suurus grammides.', 'sasipea-broneering' ), $id ? array( 'varv' => $id ) : array() );
 		}
 		if ( $id ) {
 			$wpdb->update( self::t( 'colors' ), $data, array( 'id' => $id ) );
@@ -1182,7 +1208,7 @@ final class Colors {
 		$c     = self::get( (int) Admin::post( 'id' ) );
 		$packs = (int) Admin::post( 'packs' );
 		if ( ! $c || $packs < 1 || $packs > 200 ) {
-			self::fail( __( 'Sisesta tuubide arv.', 'sasipea-broneering' ), $c ? array( 'varv' => $c['id'] ) : array() );
+			self::fail( __( 'Sisesta pakendite arv.', 'sasipea-broneering' ), $c ? array( 'varv' => $c['id'] ) : array() );
 		}
 		$order = null;
 		$shop  = (bool) Admin::post( 'from_shop' );
@@ -1203,8 +1229,7 @@ final class Colors {
 				'kind'         => 'in',
 				'grams'        => $packs * $c['pack_g'],
 				'woo_order_id' => $order,
-				/* translators: %d: number of tubes */
-				'note'         => sprintf( _n( '%d tuub', '%d tuubi', $packs, 'sasipea-broneering' ), $packs ) . ( $order ? ' ' . __( 'veebipoe laost', 'sasipea-broneering' ) : '' ),
+				'note'         => $packs . ' ' . self::pack_word( self::pack_kind( (string) $c['name'], ! empty( $c['is_ox'] ) ), $packs > 1 ) . ( $order ? ' ' . __( 'veebipoe laost', 'sasipea-broneering' ) : '' ),
 			)
 		);
 		Admin::back( 'sb-colors', array( 'varv' => $c['id'] ) );
