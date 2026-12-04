@@ -627,12 +627,12 @@ final class Kassa {
 			.sb-kassa .sb-k-main .sb-k-total{justify-content:flex-end;gap:24px;border-top:0;margin:10px 0 4px}
 			.sb-kassa .sb-k-payrow{border:0;padding:0;margin:8px 0 0;display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}
 			.sb-kassa .sb-k-payrow legend{padding:0;margin-bottom:6px}
-			.sb-kassa .sb-k-payrow .sb-k-split{display:flex;flex-wrap:wrap;gap:12px}
+			.sb-kassa .sb-k-payrow .sb-k-split{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start}
 			.sb-kassa .sb-k-payrow .sb-k-row{flex-direction:row;flex-wrap:wrap;margin:0;max-width:230px}
 			.sb-kassa .sb-k-payrow .sb-k-row label{flex:1 0 100%;font-weight:400;font-size:13px}
 			.sb-kassa .sb-k-payrow .sb-k-left{flex:1 1 220px;margin:0}
-			.sb-kassa .sb-k-payrow .sb-k-giftrow{max-width:370px}
-			.sb-kassa .sb-k-payrow .sb-k-giftrow #sb-k-gift-code{width:140px;text-align:left;text-transform:uppercase}
+			.sb-kassa .sb-k-payrow .sb-k-giftrow{max-width:400px}
+			.sb-kassa .sb-k-payrow .sb-k-giftrow #sb-k-gift-code{width:130px;text-align:left;text-transform:uppercase}
 			.sb-kassa .sb-k-giftnote{flex:1 0 100%;font-size:13px;color:#50575e}
 			.sb-kassa .sb-k-giftnote.is-ok{color:#1a7f37}
 			.sb-kassa .sb-k-giftnote.is-bad{color:#b32d2e}
