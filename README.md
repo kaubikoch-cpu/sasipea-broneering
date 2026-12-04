@@ -551,3 +551,7 @@ Kaubi soov 04.12.2026: kassas "Müük ilma broneeringuta" arvele peab saama lisa
 ## 0.59.1: pudel ja kott, mitte tuub
 
 Kaubi parandus 04.12.2026: Activator (vesinik) ja Shine on pudelis, Powder (pulber) kotis, ainult muu värv on tuubis. Värvilaos näidatakse pakendi sõna nime järgi (`Colors::pack_kind`, `Colors::pack_word`): "≈ 1,5 pudelit", "≈ 4 kotti", "Mitu pudelit", liikumise märkus "2 pudelit". Tabeli päised on "Pakend" ja "Pakendeid". Andmebaas ei muutu.
+
+## 0.60.0: klient broneeringuta arvel ja arved kliendikaardil
+
+Kaubi soov 04.12.2026: broneeringuta arvele peab saama kliendi panna (otsing telefoni, eesnime või perekonnanimega, või uus klient), et ost jääks kliendi ajalukku; kõik arved jäävad kliendile alles ja näha on, mida ta ostis ja mis värve kasutati. Arve lehel kast "Klient" (`Kassa::client_box()`, `Kassa::handle_client()`, `sb_payments.client_id`, DB 27). Kliendikaardil uus tabel "Arved": kõik makstud arved (broneeringuga ja ilma) ridade kaupa koos toodete, värvide ja grammidega (`Repo::client_purchases()`).

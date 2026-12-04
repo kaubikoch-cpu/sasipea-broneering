@@ -276,6 +276,7 @@ final class Install {
   id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   booking_id bigint(20) unsigned NULL,
   staff_id bigint(20) unsigned NOT NULL,
+  client_id bigint(20) unsigned NULL,
   client_name varchar(190) NOT NULL DEFAULT '',
   service_label varchar(190) NOT NULL DEFAULT '',
   service_cents int(11) NOT NULL DEFAULT 0,
@@ -295,6 +296,7 @@ final class Install {
   emailed_at datetime NULL,
   PRIMARY KEY  (id),
   KEY booking (booking_id),
+  KEY client (client_id),
   KEY status_paid (status,paid_at)
 ) ENGINE=InnoDB $c;";
 
