@@ -453,3 +453,79 @@ Plugin ise Instagrami ega Facebooki ei postita. Andmebaas: tabelid `sb_social_po
 - Vaade Sotsiaalmeedia ei ole enam salongi töölaual: see on nüüd Lisatööde pluginas (`/tood/?v=sotsiaalmeedia`, Lisatööd 0.5.0). Postitused, pildiread ja kontode ühised lõpud toob Lisatööd ise üle, midagi uuesti sisestada pole vaja.
 - Vana aadress `/salong/?vaade=sotsiaalmeedia` suunab uuele (filter `sasipea_social_url`), nii et järjehoidjad ja varem antud lingid töötavad edasi.
 - Roll Sotsiaalmeedia (`sb_sotsiaal`) ja õigus `sb_social` on eemaldatud; ligipääsu annab nüüd linnuke „Sotsiaalmeedia“ lisatööde töötaja juures. DB versioon 22.
+
+## 0.50.0: päevaplaani kellajoon liigub ise ja ühtsed joonikoonid
+
+- Punane praeguse aja joon päevaplaanis uueneb ise iga poole minuti järel (ja kohe, kui leht uuesti nähtavale tuleb); lehte ei pea uuesti laadima. Aeg arvutatakse salongi ajavööndis (WordPressi ajavöönd, Europe/Tallinn), mitte seadme kella järgi. Kellaaegade veerus on joone juures väike silt praeguse kellaajaga. Kui kesköö saab mööda, läheb „täna“ ise uuele päevale.
+- Päevaplaanis on üks joonikoonide komplekt (sama joonepaksus mis töölaua menüüs): nooled, „Broneering“, „Kinnine aeg“, staatuse märgid broneeringu kaardil (broneeritud, kohal, arve tehtud, ei tulnud, tühistatud), kinnise aja lukk, kirjade seis ja akna sulgemine. Tekstimärgid ✓ ✕ € ! × on asendatud.
+- Juuksuriõpilase ring on pastelne (hele taust, tume serif-täht) erksa täisvärvi asemel; värvi saab endiselt ringil klõpsates valida.
+
+## 0.51.0: Salongi tooted (salongi müügiladu ja kasutusele võtmine)
+
+Uus leht **Salongi tooted** (töölaual Värvilao all, WP adminis Broneeringud → Salongi tooted; näevad juhendaja, omanik ja salongi arvuti).
+
+- **Salongi müügiladu**: müügitooted salongi riiulil tükkides. Toode otsitakse veebipoest (nimi, triipkood, tootekood; nimi ja hind loetakse sealt) ja võetakse lattu soovitud arv tükke. Inventuuri jaoks saab iga toote juures tegeliku arvu sisse kirjutada. **Veebipoe laoseisu see leht ei muuda** (Kaubi otsus 04.12.2026: kasutusele võetakse salongi müügilaost).
+- **Võta kasutusele**: müügilao real nupp, mis võtab 1 tk salongi kasutusse. Kassasse ega kliendi arvele midagi ei lähe.
+- **Praegu kasutuses**: iga pakend eraldi real (kes ja millal võttis, mitu päeva kasutuses, mitu on müügilaos veel). "Sai otsa, võta uus" kannab pakendi maha ja võtab müügilaost samast tootest uue (nupp on olemas ainult siis, kui laos on); "Sai otsa" kannab maha ilma uut võtmata.
+- **Kuu kokkuvõte**: kuus kasutusele võetud tooted, tükid ja summa poe müügihinnas.
+- **Parandused**: "võeti ekslikult, võta tagasi" viib pakendi müügilattu tagasi; "ei saanudki otsa" viib maha kantud pakendi tagasi kasutusse.
+
+Andmebaasi versioon 23 lisab tabelid `sb_salon_stock`, `sb_salon_stock_moves` (laoseis = liikumiste summa) ja `sb_salon_items` (üks rida = üks kasutuses või maha kantud pakend). Kood: `includes/SalonItems.php`, testid `tests/SalonItemsTest.php`. Veebipoest ainult loetakse.
+
+Teadaolev piir: kassas müüdud toode läheb endiselt veebipoe laost maha (tellimus poodi), mitte salongi müügilaost.
+
+## 0.52.0: Salongi tooted võetakse veebipoe laost (nagu värvid)
+
+Kaubi otsus 04.12.2026 õhtul: Akadeemias müüdavad ja kasutatavad Fuente tooted lähevad maha veebipoe kaudu, nagu värvid.
+
+- Lehel **Salongi tooted** on nüüd vaikimisi töökord "veebipoe laost": "Võta toode kasutusele" otsib toote poest ja teeb 0 € tellimuse märkega "Akadeemia sisekasutus (salongi tooted)" (meta `_sb_salon_use`), poe laoseis väheneb 1 võrra. "Sai otsa, võta uus" võtab poe laost järgmise; kui poes on otsas, ei muudeta midagi. Tagasivõtmine tühistab tellimuse.
+- Kassamüük läheb nagu seni veebipoodi tasutud tellimusena (meta `_sb_salon_sale`), nii et müük ja sisekasutus on poes eristatavad.
+- 0.51.0 salongi oma müügiladu (tükid) jäi alles teise töökorrana; omanik saab lehe allosas valida "Kust tooted kasutusele võetakse". Seade `salon_source` (`shop` / `own`).
+- Andmebaasi versioon 24: tabelis `sb_salon_items` veerg `woo_order_id`.
+
+NB! See on esimene koht koos värvilao ja kassaga, mis kirjutab päris veebipoodi; vajab kirjutamisõigusega API-võtit.
+
+## 0.53.0: Akadeemia kasutusladu veebipoe kõrval
+
+- Salongi oma ladu kannab nüüd nime **Akadeemia kasutusladu** ja on lehel "Salongi tooted" näha mõlemas töökorras. Sinna lisatakse tooted, mis on salongis juba olemas (nt Saloninfra laost "Akadeemia kasutus" üle toodud kogused); veebipoe laoseisu lisamine ei muuda.
+- Kasutuslattu saab lisada ka toote, mida veebipoes pole (nimi käsitsi, nt tarvik).
+- "Sai otsa, võta uus" võtab enne Akadeemia kasutuslaost; kui see on tühi ja toode on veebipoega seotud, võetakse uus veebipoe laost (0 € sisekasutuse tellimus).
+- Andmebaas ei muutu (versioon 24).
+
+## 0.54.0: üks leht "Ladu"
+
+Menüüs on Värvilao ja Salongi toodete asemel üks punkt **Ladu**. Lehe ülaosas valitakse ladu:
+
+- **Kasutusladu**: alamlehed "Värvid" (senine värviladu, grammides) ja "Tooted ja tarvikud" (senine Salongi tooted, tükkides).
+- **Müügiladu**: müügitoodete laoseis loetakse veebipoest (ainult vaatamine, otsing nime või koodi järgi) ja kuu müük kassast toodete kaupa. Kassamüük võtab toote veebipoe laost nagu enne.
+
+Vanad aadressid (`?vaade=varviladu`, `?vaade=salongi-tooted`) töötavad edasi; uued on `?vaade=ladu` ja `?vaade=muugiladu`. Andmebaas ei muutu. Kood: `includes/Stock.php`, testid `tests/StockTest.php`.
+
+## 0.55.0: lühike menüü ja kastidega lehed
+
+Kaubi soov: vähem kerimist, silmaga peab kohe näha olema, mis kus asub.
+
+- Töölaua menüüs on üks rida vaate kohta, ikoon ees (omanikul 10 rida varasema 18 asemel). Rühmad **Raha**, **Seadistus** ja **Konto** avavad lehe, kus selle rühma vaated on kastidena (ikoon, nimi, lühike selgitus). Kasti taga oleval lehel on üleval link tagasi.
+- **Seaded** on jagatud kaheksaks lühikeseks leheks (`?vaade=seaded&jaotis=lahtiolek|reeglid|salong|kujundus|opilased|raha|kirjad|uhendused`). Vormis on endiselt kõik väljad (teised jaotised peidetuna), nii et ühe jaotise salvestamine ei muuda teisi. `?vaade=seaded` ilma jaotiseta ja WP admini leht näitavad kõike korraga nagu enne.
+- "Logi välja" on menüü all nime kõrval ja Konto lehel; "WordPressi töölaud" on Konto lehel.
+- Pop-up akna sulgemisnupp teisel kodulehel ei päri enam selle lehe teema nupukujundust (`assets/js/embed.js`).
+
+Andmebaas ei muutu. Kood: `Dashboard::hubs()`, `Dashboard::view_hub()`, `Admin::settings_sections()`.
+
+## 0.55.1: kast "Tooted" peidetud, kui pood on ühendatud
+
+Kui veebipood on ühendatud ja plugina oma tootenimekiri on tühi, siis lehel Raha kasti "Tooted" ei näidata (kõik tooted müüakse veebipoe kaudu). Aadress `?vaade=tooted` töötab edasi ja kast tuleb tagasi, kui ühendus eemaldada või oma toode lisada. Vanad müügiread ei muutu.
+
+## 0.56.0: arve ainult materjalidele
+
+Kaubi soov 04.12.2026: kassas "Müük ilma broneeringuta" peab saama müüa ka materjali (värv, vesinik grammides). Broneeringuta arve lehel on nüüd sama kast "Materjal: värvid ja vesinik" mis broneeringuga arvel. Kulu läheb värvilaost maha ja rida arvele (`Colors::add_use_ticket()`, `Colors::uses_for_ticket()`, REST `admin/tickets/{id}/colors`, `admin/color-uses` parameetriga `payment_id`). Kulurida on arvega seotud müügirea kaudu (`color_moves.sale_id`, `booking_id` on tühi); rea eemaldamine või arve kustutamine toob grammid lattu tagasi. Ilma müügihinnata (materjalita) värvi broneeringuta arvele lisada ei saa.
+
+0.56.1: hinnata materjal (nt vesinik seadega "ei lisa arvele") läheb broneeringuta arvele 0 € reana, et kulu jääks arvega seotuks; 0.56.0 andis selle peale vea.
+
+## 0.57.0: inventuur triipkoodiga
+
+Lao lehel on kolmas valik **Inventuur** (`?vaade=inventuur`). Triipkoodilugejaga skaneeritud kood lisab toote tabelisse; sama toode (sama triipkood või tootekood) liidetakse kokku. Koguse saab ette anda enne skaneerimist ("Mitu tk") või muuta tabelis. Toode leitakse koodi järgi Akadeemia kasutuslaost, värvilaost või veebipoest (ainult lugemine); tundmatule koodile saab kirjutada nime.
+
+Tabel näitab loetud kogust, kasutuslao seisu ja vahet. "Kanna Akadeemia kasutuslao seisuks" paneb loetud kogused kasutuslattu (uued tooted lisatakse, värvid ja nimeta koodid jäävad vahele; soovi korral lähevad lugemata tooted nulli). Tabeli saab alla laadida (CSV Excelile) ja printida. Veebipoe laoseisu inventuur ei muuda.
+
+Andmebaasi versioon 25 lisab tabeli `sb_inventory_lines`. Kood: `includes/Inventory.php`, testid `tests/InventoryTest.php`. Number 0.56.0 on kassa lõime kasutuses.

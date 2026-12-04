@@ -37,6 +37,15 @@ final class Views {
 			'coins'    => '<ellipse cx="12" cy="7" rx="8" ry="3.5"/><path d="M4 7v5c0 1.9 3.6 3.5 8 3.5s8-1.6 8-3.5V7"/><path d="M4 12v5c0 1.9 3.6 3.5 8 3.5s8-1.6 8-3.5v-5"/>',
 			'gear'     => '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',
 			'user'     => '<circle cx="12" cy="8" r="4"/><path d="M4 21c.8-4 4-6 8-6s7.2 2 8 6"/>',
+			'home'     => '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>',
+			'grid'     => '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+			'users'    => '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M16 4.8a3.5 3.5 0 010 6.4M18.5 14.8c1.7.8 2.7 2.5 3 5.2"/>',
+			'list'     => '<path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/>',
+			'camera'   => '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
+			'inbox'    => '<path d="M3 13l3-8h12l3 8v6H3z"/><path d="M3 13h5l1 3h6l1-3h5"/>',
+			'plus'     => '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
+			'logout'   => '<path d="M9 4H5v16h4M15 8l4 4-4 4M19 12H9"/>',
+			'wp'       => '<circle cx="12" cy="12" r="9"/><path d="M3.5 9h17M8 9l4 11 4-11"/>',
 		);
 		return '<svg class="sl-ico" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . ( $paths[ $name ] ?? '' ) . '</svg>';
 	}
@@ -77,6 +86,7 @@ final class Views {
 				'tootajad'  => 'Töötajad',
 				'liigid'    => 'Tööliigid',
 				'seaded'    => 'Seaded',
+				'seadistus' => 'Seadistus',
 			)
 			: array(
 				'avaleht' => 'Avaleht',
@@ -97,6 +107,7 @@ final class Views {
 			'tootajad'  => 'employees',
 			'liigid'    => 'types',
 			'seaded'    => 'settings',
+			'seadistus' => 'hub',
 		);
 		if ( ! isset( $map[ $view ] ) || ( ! isset( $nav[ $view ] ) && 'kanne' !== $view ) ) {
 			$view = 'avaleht';
@@ -109,16 +120,12 @@ final class Views {
 		$pending = $admin ? Repo::pending_count() : 0;
 		$user    = wp_get_current_user();
 		$title   = $nav[ $view ] ?? ( $admin ? 'Kanne' : 'Lisa töö' );
-		$groups  = $admin
-			? array(
-				'too'       => array( 'Igapäevatöö', 'calendar', array( 'avaleht', 'ootel', 'graafik', 'kanded', 'plaan', 'sotsiaalmeedia' ) ),
-				'raha'      => array( 'Lisatasu', 'coins', array( 'kokkuvote' ) ),
-				'seadistus' => array( 'Seadistus', 'gear', array( 'tootajad', 'liigid', 'seaded' ) ),
-			)
-			: array(
-				'too'  => array( 'Igapäevatöö', 'calendar', array_merge( array( 'avaleht', 'kanne', 'graafik', 'plaan' ), Social::can() ? array( 'sotsiaalmeedia' ) : array() ) ),
-				'raha' => array( 'Lisatasu', 'coins', array( 'kuu' ) ),
-			);
+		// Menüü: üks rida vaate kohta, ikoon ees. Seadistuse vaated on lehel „Seadistus“ kastidena.
+		$menu    = $admin
+			? array( 'avaleht' => 'home', 'ootel' => 'inbox', 'graafik' => 'grid', 'kanded' => 'list', 'kokkuvote' => 'coins', 'plaan' => 'calendar', 'sotsiaalmeedia' => 'camera', 'seadistus' => 'gear' )
+			: array( 'avaleht' => 'home', 'kanne' => 'plus', 'graafik' => 'grid', 'plaan' => 'calendar' ) + ( Social::can() ? array( 'sotsiaalmeedia' => 'camera' ) : array() ) + array( 'kuu' => 'coins' );
+		$in_hub  = $admin && in_array( $view, array( 'tootajad', 'liigid', 'seaded' ), true );
+		$active  = $in_hub ? 'seadistus' : $view;
 		$labels  = $nav + array( 'kanne' => 'Lisa töö' );
 		echo '<body><a class="sl-skip" href="#sl-main">Liigu sisu juurde</a>';
 		echo '<header class="sl-top"><button type="button" class="sl-burger" aria-controls="sl-nav" aria-expanded="false" aria-label="Menüü"><span></span><span></span><span></span></button><span class="sl-top-title">' . self::h( $title ) . '</span></header>';
@@ -132,27 +139,40 @@ final class Views {
 			}
 			echo '</div>';
 		}
-		foreach ( $groups as $gk => $g ) {
-			echo '<p class="sl-group is-' . esc_attr( $gk ) . '">' . self::icon( $g[1] ) . '<span>' . self::h( $g[0] ) . '</span></p><ul>'; // phpcs:ignore WordPress.Security.EscapeOutput -- staatiline SVG.
-			foreach ( $g[2] as $k ) {
-				$n = ( 'ootel' === $k && $pending ) ? ' <span class="sl-count">' . $pending . '</span>' : '';
-				echo '<li><a href="' . esc_url( App::url( $k ) ) . '"' . ( ( $k === $view && ( 'kanne' !== $k || empty( $_GET['id'] ) ) ) ? ' class="on" aria-current="page"' : '' ) . '>' . self::h( $labels[ $k ] ) . $n . '</a></li>'; // phpcs:ignore WordPress.Security.NonceVerification
-			}
-			echo '</ul>';
+		echo '<ul class="sl-menu">';
+		foreach ( $menu as $k => $ico ) {
+			$n = ( 'ootel' === $k && $pending ) ? ' <span class="sl-count">' . $pending . '</span>' : '';
+			echo '<li><a href="' . esc_url( App::url( $k ) ) . '"' . ( ( $k === $active && ( 'kanne' !== $k || empty( $_GET['id'] ) ) ) ? ' class="on" aria-current="page"' : '' ) . '>' . self::icon( $ico ) . '<span>' . self::h( $labels[ $k ] ) . '</span>' . $n . '</a></li>'; // phpcs:ignore WordPress.Security.NonceVerification, WordPress.Security.EscapeOutput -- staatiline SVG.
 		}
-		echo '<p class="sl-group is-konto">' . self::icon( 'user' ) . '<span>Konto</span></p><ul>'; // phpcs:ignore WordPress.Security.EscapeOutput
-		// Tagasitee WordPressi ainult lehe adminile.
-		if ( current_user_can( 'manage_options' ) ) {
-			echo '<li><a href="' . esc_url( admin_url() ) . '">WordPressi töölaud</a></li>';
-		}
-		echo '<li><a href="' . esc_url( wp_logout_url( App::url() ) ) . '">Logi välja</a></li></ul>';
-		echo '<div class="sl-who"><span class="sl-avatar" aria-hidden="true">' . self::h( mb_strtoupper( mb_substr( (string) $user->display_name, 0, 1 ) ) ) . '</span><span><strong>' . self::h( $user->display_name ) . '</strong><small>' . ( $admin ? 'Admin' : 'Töötaja' ) . '</small></span></div>';
+		echo '</ul>';
+		echo '<div class="sl-who"><span class="sl-avatar" aria-hidden="true">' . self::h( mb_strtoupper( mb_substr( (string) $user->display_name, 0, 1 ) ) ) . '</span><span><strong>' . self::h( $user->display_name ) . '</strong><small>' . ( $admin ? 'Admin' : 'Töötaja' ) . '</small></span><a class="sl-out" href="' . esc_url( wp_logout_url( App::url() ) ) . '" title="Logi välja" aria-label="Logi välja">' . self::icon( 'logout' ) . '</a></div>'; // phpcs:ignore WordPress.Security.EscapeOutput -- staatiline SVG.
 		echo '</nav><div class="sl-shade"></div><main id="sl-main" class="sl-main">';
 		foreach ( App::take_flash() as $f ) {
 			echo '<div class="sl-note ' . ( 'err' === $f[0] ? 'sl-err' : 'sl-ok' ) . '" role="' . ( 'err' === $f[0] ? 'alert' : 'status' ) . '">' . self::h( $f[1] ) . '</div>';
 		}
+		if ( $in_hub ) {
+			echo '<a class="sl-back" href="' . esc_url( App::url( 'seadistus' ) ) . '">‹ Seadistus</a>';
+		}
 		echo $body; // phpcs:ignore WordPress.Security.EscapeOutput -- vaated escape'ivad ise.
 		echo '</main><script src="' . esc_url( SL_URL . 'assets/app.js?v=' . SL_VERSION ) . '"></script></body></html>';
+	}
+
+	/** Leht „Seadistus“: seadistuse vaated kastidena, et kõik oleks ühe pilguga näha. */
+	public static function hub(): void {
+		$tiles = array(
+			array( App::url( 'tootajad' ), 'users', 'blue', 'Töötajad', 'Töötajad, tunnihinnad ja kontod' ),
+			array( App::url( 'liigid' ), 'list', 'purple', 'Tööliigid', 'Mis liiki lisatöid saab kirja panna' ),
+			array( App::url( 'seaded' ), 'calendar', 'green', 'Seaded', 'Google\'i kalendri ühendus ja aastaplaani kalendrid' ),
+		);
+		if ( current_user_can( 'manage_options' ) ) {
+			// Tagasitee WordPressi ainult lehe adminile.
+			$tiles[] = array( admin_url(), 'wp', 'amber', 'WordPressi töölaud', 'Lehe haldus, pluginad ja uuendused' );
+		}
+		echo '<h1>Seadistus</h1><div class="sl-tiles">';
+		foreach ( $tiles as $t ) {
+			echo '<a class="sl-tile" href="' . esc_url( $t[0] ) . '"><span class="sl-tile-ico is-' . esc_attr( $t[2] ) . '">' . self::icon( $t[1] ) . '</span><span><strong>' . self::h( $t[3] ) . '</strong><small>' . self::h( $t[4] ) . '</small></span></a>'; // phpcs:ignore WordPress.Security.EscapeOutput -- staatiline SVG.
+		}
+		echo '</div>';
 	}
 
 	public static function social(): void {

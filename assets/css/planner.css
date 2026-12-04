@@ -1,4 +1,14 @@
 /* Sasipea broneering – päevaplaan */
+@font-face {
+	font-family: "SB Cormorant"; font-style: normal; font-weight: 600; font-display: swap;
+	src: url(../fonts/cormorant-garamond-latin-ext-600-normal.woff2) format("woff2");
+	unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+	font-family: "SB Cormorant"; font-style: normal; font-weight: 600; font-display: swap;
+	src: url(../fonts/cormorant-garamond-latin-600-normal.woff2) format("woff2");
+	unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
 #sb-planner {
 	--sbp-line: #e8eaed; --sbp-off: #f6f7f8; --sbp-work: #ffffff; --sbp-ink: #0f1114; --sbp-muted: #6b7178;
 	--sb-c: #0f1114; --sb-c-soft: #f3f4f6; --sb-c-ink: #0f1114; max-width: 100%; color: var(--sbp-ink);
@@ -18,7 +28,7 @@
 .sb-p-head { display: flex; align-items: center; justify-content: center; gap: 8px; border-left: 1px solid var(--sbp-line); border-bottom: 2px solid var(--sb-c); background: #fff; text-align: left; }
 .sb-p-head-text { min-width: 0; }
 .sb-p-head-sub { display: block; font-weight: 400; font-size: 12px; color: var(--sbp-muted); }
-.sb-p-avatar { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 50%; background: var(--sb-c); color: #fff; font-size: 13px; font-weight: 700; letter-spacing: .02em; }
+.sb-p-avatar { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 50%; background: var(--sb-c-soft); color: var(--sb-c-ink); border: 1px solid color-mix(in srgb, var(--sb-c) 38%, #fff); font-family: "SB Cormorant", Georgia, "Times New Roman", serif; font-size: 16px; font-weight: 600; letter-spacing: .03em; line-height: 1; }
 .sb-p-times { position: relative; }
 .sb-p-hour { position: absolute; right: 6px; font-size: 14px; font-weight: 700; color: var(--sbp-ink); transform: translateY(-2px); }
 .sb-p-min { position: absolute; right: 6px; font-size: 10.5px; color: #9aa0a7; transform: translateY(-2px); }
@@ -38,8 +48,11 @@
 .sb-p-work { position: absolute; left: 0; right: 0; background: rgba(255, 255, 255, .82); cursor: crosshair; }
 .sb-p-ghost { position: absolute; left: 4px; right: 4px; z-index: 5; padding: 2px 8px; border: 2px dashed var(--sb-c); border-radius: 10px; background: color-mix(in srgb, var(--sb-c-soft) 80%, transparent); color: var(--sb-c-ink); font-size: 12px; font-weight: 700; pointer-events: none; }
 .sb-p-work:hover { background: rgba(255, 255, 255, .6); }
-.sb-p-now { position: absolute; left: 0; right: 0; z-index: 4; height: 0; border-top: 2px solid #f03e3e; pointer-events: none; }
-.sb-p-col:first-of-type .sb-p-now::before, .sb-p-times + .sb-p-col .sb-p-now::before { content: ""; position: absolute; left: -5px; top: -6px; width: 10px; height: 10px; border-radius: 50%; background: #f03e3e; }
+.sb-p-now { position: absolute; left: 0; right: 0; z-index: 4; height: 0; border-top: 2px solid #e5484d; pointer-events: none; transition: top .6s ease; }
+.sb-p-now[hidden] { display: none; }
+.sb-p-times + .sb-p-col .sb-p-now::before { content: ""; position: absolute; left: -4px; top: -5px; width: 8px; height: 8px; border-radius: 50%; background: #e5484d; }
+.sb-p-now.is-gutter { border-top-color: transparent; }
+.sb-p-now-label { position: absolute; right: 4px; top: -10px; padding: 1px 6px; border-radius: 999px; background: #e5484d; color: #fff; font-size: 11px; font-weight: 600; line-height: 16px; font-variant-numeric: tabular-nums; }
 .sb-p-block {
 	position: absolute; left: 0; right: 0; border: none; padding: 2px 8px; text-align: left; font-size: 12px; color: #4b5057; cursor: pointer; z-index: 1;
 	background: repeating-linear-gradient(45deg, #eef0f2, #eef0f2 6px, #e3e6e9 6px, #e3e6e9 12px);
@@ -56,14 +69,18 @@
 .sb-p-booking:focus-visible { outline: 2px solid #0f1114; outline-offset: 1px; }
 .sb-p-booking strong { font-size: 13px; }
 .sb-p-b-time { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; color: var(--st-ink); font-weight: 600; }
-.sb-p-b-status { padding: 0 7px; border-radius: 999px; background: rgba(255, 255, 255, .8); font-size: 11px; font-weight: 600; }
+.sb-p-b-status { display: inline-flex; align-items: center; gap: 4px; padding: 0 8px 0 6px; border-radius: 999px; background: rgba(255, 255, 255, .8); font-size: 11px; font-weight: 600; }
+/* Joonikoonid: üks komplekt kogu päevaplaanis. */
+.sb-p-ico-wrap { display: inline-flex; flex: none; line-height: 0; }
+.sb-p-ico { display: block; }
+.sb-p-bar .button { display: inline-flex; align-items: center; gap: 6px; }
+.sb-p-block { display: flex; align-items: flex-start; gap: 5px; }
+.sb-p-block .sb-p-ico-wrap { margin-top: 2px; opacity: .7; }
+.sb-p-b-mailfail { display: inline-flex; align-items: center; gap: 4px; }
 .sb-p-booking.is-arrived { --st-bg: #e2f5ea; --st-line: #bfe6cd; --st-ink: #1a7a43; }
-.sb-p-booking.is-arrived .sb-p-b-status::before { content: "✓ "; }
 .sb-p-booking.is-no_show { --st-bg: #fbe9e9; --st-line: #f2cccc; --st-ink: #b42f2f; }
-.sb-p-booking.is-no_show .sb-p-b-status::before { content: "✕ "; }
 /* Arve tehtud: töö on lõpetatud, kaart on matim ja vähem erk. */
 .sb-p-booking.is-paid { --st-bg: #f1f2f4; --st-line: #e1e4e8; --st-ink: #6b7178; color: #6b7178; border-left-color: color-mix(in srgb, var(--sb-c) 45%, #d5d8dd); box-shadow: none; }
-.sb-p-booking.is-paid .sb-p-b-status::before { content: "€ "; }
 .sb-p-booking.is-cancelled { --st-bg: #f8f9fa; --st-line: #d5d8dd; --st-ink: #6b7178; border-left-color: #aab0b7; color: #6b7178; opacity: .8; text-decoration: line-through; cursor: pointer; left: 55%; z-index: 1; box-shadow: none; }
 .sb-p-booking.is-dragging { z-index: 10; box-shadow: 0 10px 24px rgba(15, 17, 20, .22); cursor: grabbing; opacity: .92; }
 .sb-p-booking.is-cancelled .sb-p-b-time { color: #50575e; }
@@ -162,8 +179,8 @@
 .sb-p-w-none { font-size: 12px; color: #8c8f94; }
 
 /* Värvi valik */
-#sb-planner .sb-p-avatar-btn { border: 0; padding: 0; cursor: pointer; min-height: 0; background: var(--sb-c); color: #fff; }
-#sb-planner .sb-p-avatar-btn:hover, #sb-planner .sb-p-avatar-btn:focus-visible { box-shadow: 0 0 0 3px var(--sb-c-soft), 0 0 0 5px var(--sb-c); color: #fff; }
+#sb-planner .sb-p-avatar-btn { border: 1px solid color-mix(in srgb, var(--sb-c) 38%, #fff); padding: 0; cursor: pointer; min-height: 0; background: var(--sb-c-soft); color: var(--sb-c-ink); }
+#sb-planner .sb-p-avatar-btn:hover, #sb-planner .sb-p-avatar-btn:focus-visible { box-shadow: 0 0 0 3px #fff, 0 0 0 4px var(--sb-c); background: var(--sb-c-soft); color: var(--sb-c-ink); }
 .sb-p-colorpop { position: fixed; z-index: 100000; display: grid; gap: 10px; width: 232px; padding: 12px; background: #fff; border: 1px solid #e8eaed; border-radius: 18px; box-shadow: 0 12px 32px rgba(15, 17, 20, .16); font-size: 13px; }
 .sb-p-swatches { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
 .sb-p-swatch { width: 28px; height: 28px; min-height: 0; padding: 0; border: 2px solid #fff; border-radius: 50%; cursor: pointer; box-shadow: 0 0 0 1px #cfc9d2; }
@@ -186,7 +203,7 @@ button.sb-p-trash.has-text:hover, button.sb-p-trash.has-text:focus-visible { bac
 /* Kirjad kliendile (broneeringu kaart) */
 .sb-p-mail-list { list-style: none; margin: 0; padding: 0; font-size: 13px; }
 .sb-p-mail { display: flex; gap: 8px; align-items: baseline; padding: 3px 0; }
-.sb-p-mail-mark { flex: 0 0 18px; height: 18px; line-height: 18px; border-radius: 50%; text-align: center; font-size: 12px; font-weight: 700; background: #ececec; color: #555; }
+.sb-p-mail-mark { flex: 0 0 18px; height: 18px; line-height: 18px; border-radius: 50%; text-align: center; font-size: 12px; font-weight: 700; background: #ececec; color: #555; display: inline-flex; align-items: center; justify-content: center; align-self: center; }
 .sb-p-mail-ok .sb-p-mail-mark { background: #dcefdc; color: #1e6b2a; }
 .sb-p-mail-fail .sb-p-mail-mark { background: #f8d7d7; color: #a11616; }
 .sb-p-mail-fail { color: #a11616; }

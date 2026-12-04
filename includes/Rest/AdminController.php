@@ -92,6 +92,7 @@ final class AdminController {
 			)
 		);
 		// Värvikulu broneeringule: värvikood ja grammid, arvatakse värvilaost maha.
+		register_rest_route( $ns, '/admin/tickets/(?P<id>\d+)/colors', array( 'methods' => 'GET', 'callback' => array( self::class, 'ticket_colors' ), 'permission_callback' => array( self::class, 'can_manage' ) ) );
 		register_rest_route( $ns, '/admin/color-uses', array( 'methods' => 'POST', 'callback' => array( self::class, 'color_use_create' ), 'permission_callback' => array( self::class, 'can_manage' ) ) );
 		register_rest_route(
 			$ns,
@@ -498,11 +499,50 @@ final class AdminController {
 		);
 	}
 
+	/** Broneeringuta arve (kassa) värviosa. */
+	private static function ticket_color_state( int $payment_id ): array {
+		return array(
+			'id'           => 0,
+			'color_uses'   => $payment_id ? \SB\Colors::uses_for_ticket( $payment_id ) : array(),
+			'last_formula' => '',
+			'sales'        => array(),
+			'colors'       => \SB\Colors::picker_with_shop(),
+			'notice'       => implode( ' ', \SB\Colors::$notes ),
+			'notice_bad'   => \SB\Colors::$failed,
+		);
+	}
+
+	/** Maksmata arve ilma broneeringuta või viga. */
+	private static function open_ticket( int $id ) {
+		$t = \SB\Kassa::ticket( $id );
+		if ( ! $t || $t['booking_id'] ) {
+			return new \WP_Error( 'sb_404', __( 'Arvet ei leitud.', 'sasipea-broneering' ), array( 'status' => 404 ) );
+		}
+		if ( 'open' !== $t['status'] ) {
+			return new \WP_Error( 'sb_paid', __( 'Arve on juba makstud, ridu enam lisada ei saa.', 'sasipea-broneering' ), array( 'status' => 409 ) );
+		}
+		return $t;
+	}
+
+	public static function ticket_colors( \WP_REST_Request $req ) {
+		$t = self::open_ticket( (int) $req['id'] );
+		return is_wp_error( $t ) ? $t : self::ticket_color_state( (int) $t['id'] );
+	}
+
 	public static function color_use_create( \WP_REST_Request $req ) {
-		$b = Repo::booking( (int) $req->get_param( 'booking_id' ) );
-		if ( ! $b ) {
+		$ticket = null;
+		if ( (int) $req->get_param( 'payment_id' ) ) {
+			$ticket = self::open_ticket( (int) $req->get_param( 'payment_id' ) );
+			if ( is_wp_error( $ticket ) ) {
+				return $ticket;
+			}
+		}
+		$b = $ticket ? null : Repo::booking( (int) $req->get_param( 'booking_id' ) );
+		if ( ! $ticket && ! $b ) {
 			return new \WP_Error( 'sb_404', __( 'Broneeringut ei leitud.', 'sasipea-broneering' ), array( 'status' => 404 ) );
 		}
+		$add   = static fn( int $cid, float $g ) => $ticket ? \SB\Colors::add_use_ticket( $ticket, $cid, $g ) : \SB\Colors::add_use( $b, $cid, $g );
+		$state = static fn() => $ticket ? self::ticket_color_state( (int) $ticket['id'] ) : self::color_state( $b );
 		$g = \SB\Colors::parse_grams( (string) $req->get_param( 'grams' ) );
 		if ( null === $g ) {
 			return new \WP_Error( 'sb_invalid', __( 'Sisesta grammid numbrina, nt 30 või 25,5.', 'sasipea-broneering' ), array( 'status' => 400 ) );
@@ -518,14 +558,17 @@ final class AdminController {
 				return new \WP_Error( 'sb_invalid', __( 'Vali vesinik ja sisesta selle grammid või vali "ilma vesinikuta".', 'sasipea-broneering' ), array( 'status' => 400 ) );
 			}
 		}
-		$id = \SB\Colors::add_use( $b, \SB\Colors::resolve( (string) $req->get_param( 'color_id' ) ), $g );
+		$id = $add( \SB\Colors::resolve( (string) $req->get_param( 'color_id' ) ), $g );
 		if ( is_wp_error( $id ) ) {
 			return $id;
 		}
 		if ( $ox_id ) {
-			\SB\Colors::add_use( $b, $ox_id, (float) $ox_g );
+			$ox_res = $add( $ox_id, (float) $ox_g );
+			if ( $ticket && is_wp_error( $ox_res ) ) {
+				return $ox_res;
+			}
 		}
-		return self::color_state( $b );
+		return $state();
 	}
 
 	public static function color_use_update( \WP_REST_Request $req ) {
@@ -537,13 +580,13 @@ final class AdminController {
 		if ( is_wp_error( $bid ) ) {
 			return $bid;
 		}
-		return self::color_state( Repo::booking( $bid ) );
+		return $bid ? self::color_state( Repo::booking( $bid ) ) : self::ticket_color_state( 0 );
 	}
 
 	public static function color_use_delete( \WP_REST_Request $req ) {
 		$bid = \SB\Colors::delete_use( (int) $req['id'] );
 		$b   = $bid ? Repo::booking( $bid ) : null;
-		return $b ? self::color_state( $b ) : array( 'color_uses' => array(), 'sales' => array(), 'colors' => \SB\Colors::picker_with_shop(), 'last_formula' => '', 'notice' => '' );
+		return $b ? self::color_state( $b ) : self::ticket_color_state( 0 );
 	}
 
 	/** Toote otsing veebipoest nime, tootekoodi või triipkoodi järgi. */

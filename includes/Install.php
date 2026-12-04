@@ -369,6 +369,73 @@ final class Install {
   KEY client (client_id)
 ) ENGINE=InnoDB $c;";
 
+		// Salongi müügiladu: müügitooted salongi riiulil tükkides. Laoseis = liikumiste summa.
+		$sql[] = "CREATE TABLE {$t('salon_stock')} (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  name varchar(190) NOT NULL,
+  sku varchar(100) NOT NULL DEFAULT '',
+  gtin varchar(50) NOT NULL DEFAULT '',
+  woo_product_id bigint(20) unsigned NOT NULL DEFAULT 0,
+  woo_variation_id bigint(20) unsigned NOT NULL DEFAULT 0,
+  price_cents int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY  (id),
+  KEY woo (woo_product_id,woo_variation_id)
+) ENGINE=InnoDB $c;";
+
+		// kind: in (lattu, +), use (kasutusele, −), adjust (inventuuri parandus).
+		$sql[] = "CREATE TABLE {$t('salon_stock_moves')} (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  stock_id bigint(20) unsigned NOT NULL,
+  qty int(11) NOT NULL DEFAULT 0,
+  kind varchar(10) NOT NULL,
+  note varchar(190) NULL,
+  created_at datetime NOT NULL,
+  created_by bigint(20) unsigned NULL,
+  PRIMARY KEY  (id),
+  KEY stock (stock_id)
+) ENGINE=InnoDB $c;";
+
+		// Inventuur triipkoodiga: üks rida = üks loetud toode (sama kood liidetakse kokku). kind: stock, shop, color, unknown.
+		$sql[] = "CREATE TABLE {$t('inventory_lines')} (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  code varchar(100) NOT NULL,
+  name varchar(190) NOT NULL DEFAULT '',
+  sku varchar(100) NOT NULL DEFAULT '',
+  gtin varchar(50) NOT NULL DEFAULT '',
+  kind varchar(10) NOT NULL DEFAULT 'unknown',
+  stock_id bigint(20) unsigned NOT NULL DEFAULT 0,
+  woo_product_id bigint(20) unsigned NOT NULL DEFAULT 0,
+  woo_variation_id bigint(20) unsigned NOT NULL DEFAULT 0,
+  qty int(11) NOT NULL DEFAULT 0,
+  created_at datetime NOT NULL,
+  updated_at datetime NOT NULL,
+  created_by bigint(20) unsigned NULL,
+  PRIMARY KEY  (id),
+  KEY code (code)
+) ENGINE=InnoDB $c;";
+
+		// Salongi tooted: salongi müügilao toode, mis on võetud salongis kasutusele. Üks rida = üks pakend.
+		// ended_at NULL = kasutuses; muidu maha kantud (sai otsa).
+		$sql[] = "CREATE TABLE {$t('salon_items')} (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  name varchar(190) NOT NULL,
+  sku varchar(100) NOT NULL DEFAULT '',
+  gtin varchar(50) NOT NULL DEFAULT '',
+  woo_product_id bigint(20) unsigned NOT NULL DEFAULT 0,
+  woo_variation_id bigint(20) unsigned NOT NULL DEFAULT 0,
+  price_cents int(11) NOT NULL DEFAULT 0,
+  stock_id bigint(20) unsigned NOT NULL DEFAULT 0,
+  move_id bigint(20) unsigned NULL,
+  woo_order_id bigint(20) unsigned NULL,
+  taken_at datetime NOT NULL,
+  taken_by bigint(20) unsigned NULL,
+  ended_at datetime NULL,
+  ended_by bigint(20) unsigned NULL,
+  PRIMARY KEY  (id),
+  KEY taken (taken_at),
+  KEY ended (ended_at)
+) ENGINE=InnoDB $c;";
+
 		// Töötaja profiilikaart. Rida kuulub juuksuriõpilasele (staff_id) või ainult kasutajale (user_id; juhendaja, omanik).
 		// id_code ja iban on tundlikud: loetakse ainult klassis Profile, kaardi omanikule ja salongi omanikule.
 		$sql[] = "CREATE TABLE {$t('profiles')} (

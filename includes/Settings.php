@@ -41,6 +41,7 @@ final class Settings {
 			'color_from_shop'     => true,
 			// Kui värvilaos jääb grammidest puudu, võetakse poe laost ise uus pakend; valikus on ka poe tooted selle kaubamärgiga.
 			'color_auto_shop'     => true,
+			'salon_source'        => 'shop', // salongi tooted: 'shop' = veebipoe laost, 'own' = salongi oma müügilaost
 			'color_brand'         => 'Fuente',
 			// Veebipoe (WooCommerce) ühendus toodete otsinguks ja lao mahaarvamiseks.
 			'woo_url'             => '',
