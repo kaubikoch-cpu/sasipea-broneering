@@ -88,3 +88,11 @@ Uus vaade **Sotsiaalmeedia** (`/tood/?v=sotsiaalmeedia`), toodud siia üle brone
 - Näevad ja muudavad admin ning töötaja, kellel on lehel Töötajad linnuke „Sotsiaalmeedia“ (veerg `social` tabelis `sl_employees`). Sama saab lubada ka Meeskonna kaardilt (jaotis Lisatööd).
 - Andmed: tabelid `sl_social_posts` ja `sl_social_tasks`, seade `sl_social`. Uuendamisel tuuakse read üks kord üle tabelitest `sb_social_*` ja seadest `sb_social`; vana tabel kustutatakse alles siis, kui kõik read on kohal. Kellel oli broneerimisplugina roll Sotsiaalmeedia ja kes on lisatööde töötaja, saab linnukese ise. DB versioon 2.
 - Kood: `includes/Social.php`, `assets/social.css`; testid failis `tests/run.php`.
+
+## 0.6.0: automaatne postitamine Instagrami ja Facebooki
+
+- Postitusel on nüüd **kellaaeg**. Kui konto on Metaga ühendatud, läheb postitus planeeritud ajal ise üles ja märgitakse avaldatuks. Tingimused: olek „Kinnitatud“, kellaaeg määratud, vähemalt üks pilt või video siia üles laaditud. Kinnitamata või kellaajata postitust ei puudutata; üle 12 tunni hilinenud postitust ise enam ei postitata (kaardil nupp „Postita kohe“).
+- **Seadistus** (ainult admin, vaate lõpus „Automaatne postitamine“): Meta rakenduse App ID ja App Secret, nupp „Ühenda Facebookiga“ (toob hallatavad lehed ja nendega seotud Instagrami ärikontod) ning iga kalendri konto juurde leht ja linnukesed Instagram, Facebook, „Postita ise planeeritud ajal“. Võtmeid lehel tagasi ei näidata. Seade `sl_social_meta`.
+- Postitamine käib sama 5 minuti cron'iga mis kalendri sünk (`sl_sync`), kood `includes/Meta.php`. Üks pilt, karussell (kuni 10 faili) või video (Instagramis Reel). PNG/WebP/GIF pildist tehakse Instagrami jaoks JPG koopia. Instagram ja Facebook märgitakse eraldi (`pub_ig`, `pub_fb`), nii et kordus ei postita sama asja kaks korda; viga on näha postituse kaardil, kuni 3 katset.
+- Story'sid, muusikat ja kleepse liidese kaudu ei lisata. DB versioon 3 (veerud `post_time`, `pub_*` tabelis `sl_social_posts`).
+- Testimiseks saab Meta aadressid asendada konstantidega `SL_META_BASE` ja `SL_META_DIALOG`.

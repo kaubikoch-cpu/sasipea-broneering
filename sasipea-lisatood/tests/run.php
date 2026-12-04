@@ -188,5 +188,34 @@ same( "\t", Social::detect_delim( "Kuupäev\tOlek\tTeema" ), 'sotsiaalmeedia 61'
 same( array( 12, 5, 7 ), Social::ids( '12,5,,7,5,abc' ), 'sotsiaalmeedia 62' );
 same( array(), Social::ids( '' ), 'sotsiaalmeedia 63' );
 
+// ---------- Automaatne postitamine (0.6.0) ----------
+if ( ! class_exists( 'SL\\Sync' ) ) {
+	eval( 'namespace SL; final class Sync { const HOOK = "sl_sync"; }' );
+}
+require dirname( __DIR__ ) . '/includes/Meta.php';
+use SL\Meta;
+same( '18:05', Meta::norm_time( '18:5' ), 'kellaaeg lühike' );
+same( '09:30', Meta::norm_time( ' 9.30 ' ), 'kellaaeg punktiga' );
+same( '', Meta::norm_time( '24:00' ), 'vigane tund' );
+same( '', Meta::norm_time( 'homme' ), 'vigane kellaaeg' );
+same( 3, Meta::hashtags( "Tere #fuente ja #juuksed\n#tartu a#b" ), 'teemaviidete arv' );
+same( 'early', Meta::due( '2026-12-04', '18:00', '2026-12-04 17:59' ), 'veel vara' );
+same( 'due', Meta::due( '2026-12-04', '18:00', '2026-12-04 18:00' ), 'aeg käes' );
+same( 'due', Meta::due( '2026-12-04', '18:00', '2026-12-05 05:59' ), 'kuni 12 h hiljem postitatakse' );
+same( 'stale', Meta::due( '2026-12-04', '18:00', '2026-12-05 06:01' ), 'üle 12 h vana ise ei lähe' );
+same( 'stale', Meta::due( '2026-11-27', '10:00', '2026-12-04 12:00' ), 'vana postitus ise ei lähe' );
+$link = array( 'page' => '111', 'ig' => true, 'fb' => true, 'has_ig' => true );
+$post = array( 'status' => 'kinnitatud', 'post_time' => '18:00' );
+same( array(), Meta::missing( $post, $link, 1, 'Tekst' ), 'kõik olemas' );
+same( 1, count( Meta::missing( $post, array( 'page' => '' ), 1, 'Tekst' ) ), 'ühendamata konto' );
+same( 1, count( Meta::missing( $post, array( 'page' => '111', 'ig' => false, 'fb' => false ), 1, 'Tekst' ) ), 'kumbki kanal pole valitud' );
+same( 3, count( Meta::missing( array( 'status' => 'uus', 'post_time' => '' ), $link, 0, 'Tekst' ) ), 'olek, kellaaeg ja pilt puudu' );
+same( 1, count( Meta::missing( $post, $link, 11, 'Tekst' ) ), 'üle 10 faili' );
+same( 1, count( Meta::missing( $post, $link, 1, str_repeat( 'a', 2201 ) ) ), 'liiga pikk tekst Instagrami' );
+same( 0, count( Meta::missing( $post, array( 'page' => '111', 'ig' => false, 'fb' => true ), 1, str_repeat( 'a', 2201 ) ) ), 'pikk tekst sobib Facebooki' );
+same( 1, count( Meta::missing( $post, $link, 1, str_repeat( '#a ', 31 ) ) ), 'üle 30 teemaviite' );
+same( 1, count( Meta::missing( $post, array( 'page' => '222', 'ig' => true, 'fb' => true, 'has_ig' => false ), 1, 'Tekst' ) ), 'lehel pole Instagrami kontot' );
+same( true, str_contains( Meta::explain( 190, 'x' ), 'aegunud' ), 'aegunud võtme selgitus' );
+
 echo $fail ? "$fail / $n testi ebaõnnestus\n" : "Kõik $n testi läbitud\n";
 exit( $fail ? 1 : 0 );

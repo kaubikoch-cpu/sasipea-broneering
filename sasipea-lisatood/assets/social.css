@@ -146,3 +146,13 @@
 }
 
 .sb-social .sb-so-del { color: var(--so-red-ink); font-size: 14px; }
+
+/* Automaatne postitamine */
+.sb-social .sb-so-need { margin: 0 0 12px; padding-left: 20px; color: var(--so-muted); }
+.sb-social .sb-so-auto form { margin-top: 10px; }
+.sb-social .sb-so-pages { margin: 0 0 8px; padding-left: 20px; }
+.sb-social .sb-so-map fieldset { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 18px; margin: 0 0 12px; padding: 12px 14px; border: 1px solid var(--so-line); border-radius: 14px; }
+.sb-social .sb-so-map legend { padding: 0 6px; font-weight: 600; }
+.sb-social .sb-so-map label:first-of-type { flex: 1 1 240px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 500; }
+.sb-social details.sb-so-box h3 { margin: 18px 0 8px; font-size: 16px; }
+.sb-social code { overflow-wrap: anywhere; }

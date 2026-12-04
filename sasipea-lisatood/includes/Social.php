@@ -29,7 +29,7 @@ final class Social {
 		'mov|qt'   => 'video/quicktime',
 	);
 
-	private const ACTIONS = array( 'save', 'delete', 'status', 'media_delete', 'task_save', 'task_toggle', 'task_delete', 'accounts', 'import' );
+	private const ACTIONS = array( 'save', 'delete', 'status', 'media_delete', 'task_save', 'task_toggle', 'task_delete', 'accounts', 'import', 'publish', 'meta_app', 'meta_map', 'meta_off' );
 
 	/** Kes vaadet näeb ja muudab: admin ja töötaja, kellele admin on andnud linnukese "Sotsiaalmeedia". */
 	public static function can(): bool {
@@ -410,6 +410,17 @@ final class Social {
 		if ( ! self::can() ) {
 			return;
 		}
+		// Tagasi Facebooki sisselogimisest (vaate sisu on veel puhvris, seega saab ümber suunata).
+		if ( isset( $_GET['meta'] ) && Access::is_admin() ) { // phpcs:ignore WordPress.Security.NonceVerification -- kontrollib oauth_return() state'i järgi.
+			if ( isset( $_GET['code'], $_GET['state'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
+				$err = Meta::oauth_return( sanitize_text_field( wp_unslash( (string) $_GET['code'] ) ), sanitize_text_field( wp_unslash( (string) $_GET['state'] ) ) ); // phpcs:ignore WordPress.Security.NonceVerification
+				App::flash( $err ?: 'Facebook on ühendatud. Vali nüüd allpool iga konto juurde õige leht.', $err ? 'err' : 'ok' );
+			} else {
+				App::flash( 'Facebookiga ühendamine jäi pooleli.', 'err' );
+			}
+			wp_safe_redirect( App::url( 'sotsiaalmeedia' ) . '#meta' );
+			exit;
+		}
 		echo '<link rel="stylesheet" href="' . esc_url( SL_URL . 'assets/social.css?v=' . SL_VERSION ) . '">'; // phpcs:ignore WordPress.WP.EnqueuedResources -- leht joonistatakse ilma wp_head-ita.
 		echo '<div class="sb-social">';
 		$open = isset( $_GET['postitus'] ) ? sanitize_key( wp_unslash( $_GET['postitus'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
@@ -478,6 +489,11 @@ final class Social {
 					echo '<span>' . esc_html__( 'pilt albumist', 'sasipea-lisatood' ) . '</span>';
 				} else {
 					echo '<span class="sb-so-miss">' . esc_html__( 'pilt puudu', 'sasipea-lisatood' ) . '</span>';
+				}
+				if ( 'error' === ( $p['pub_state'] ?? '' ) ) {
+					echo '<span class="sb-so-miss">' . esc_html__( 'postitamine ebaõnnestus', 'sasipea-lisatood' ) . '</span>';
+				} elseif ( '' !== (string) ( $p['post_time'] ?? '' ) ) {
+					echo '<span>' . esc_html( 'kell ' . $p['post_time'] ) . '</span>';
 				}
 				echo '</span></a>';
 			}
@@ -628,6 +644,179 @@ final class Social {
 		self::field_account( $accounts, $account );
 		echo '<label>' . esc_html__( 'CSV-fail', 'sasipea-lisatood' ) . '<input type="file" name="csv" accept=".csv,text/csv" required></label>';
 		echo '<p class="is-wide"><button type="submit" class="sl-btn sl-primary">' . esc_html__( 'Impordi', 'sasipea-lisatood' ) . '</button></p></form></details>';
+		if ( Access::is_admin() ) {
+			self::section_meta( $accounts );
+		}
+	}
+
+	/* ---------- Automaatne postitamine ---------- */
+
+	/** Postituse kaardil: kas ja millal postitus ise üles läheb. */
+	private static function box_publish( array $p, string $caption, int $files ): void {
+		$link = Meta::link( (string) $p['account'] );
+		if ( '' === $link['page'] ) {
+			return; // konto pole ühendatud: kõik käib käsitsi nagu enne
+		}
+		$where = implode( ' ja ', array_filter( array( $link['ig'] ? 'Instagram' : '', $link['fb'] ? 'Facebook' : '' ) ) );
+		$state = (string) ( $p['pub_state'] ?? '' );
+		echo '<section class="sb-so-box sb-so-auto"><h2>' . esc_html__( 'Automaatne postitamine', 'sasipea-lisatood' ) . '</h2>';
+		if ( 'done' === $state ) {
+			echo '<p><span class="sb-so-badge is-green">' . esc_html__( 'Postitatud', 'sasipea-lisatood' ) . '</span> ' . esc_html( implode( ' ja ', array_filter( array( '' !== (string) $p['pub_ig'] ? 'Instagram' : '', '' !== (string) $p['pub_fb'] ? 'Facebook' : '' ) ) ) ) . '</p>';
+			echo '</section>';
+			return;
+		}
+		$miss = Meta::missing( $p, $link, $files, $caption );
+		if ( 'working' === $state || 'lock' === $state ) {
+			echo '<p><span class="sb-so-badge is-blue">' . esc_html__( 'Postitamine käib', 'sasipea-lisatood' ) . '</span> ' . esc_html__( 'Meta töötleb faili, see võtab paar minutit.', 'sasipea-lisatood' ) . '</p>';
+		} elseif ( 'error' === $state ) {
+			echo '<p><span class="sb-so-badge is-red">' . esc_html__( 'Ei õnnestunud', 'sasipea-lisatood' ) . '</span></p><p class="sb-so-miss">' . esc_html( (string) $p['pub_error'] ) . '</p>';
+			if ( '' !== (string) $p['pub_ig'] && $link['fb'] && '' === (string) $p['pub_fb'] ) {
+				echo '<p class="sl-muted">' . esc_html__( 'Instagramis on postitus juba üleval; uuesti proovides läheb ainult Facebooki.', 'sasipea-lisatood' ) . '</p>';
+			}
+		} elseif ( $miss ) {
+			echo '<p>' . esc_html( sprintf( 'Läheb ise üles (%s), kui:', $where ) ) . '</p><ul class="sb-so-need">';
+			foreach ( $miss as $m ) {
+				echo '<li>' . esc_html( $m ) . '</li>';
+			}
+			echo '</ul>';
+		} elseif ( ! $link['auto'] ) {
+			echo '<p>' . esc_html__( 'Selle konto automaatne postitamine on välja lülitatud. Nupust saab postitada kohe.', 'sasipea-lisatood' ) . '</p>';
+		} else {
+			$due = Meta::due( (string) $p['post_date'], (string) $p['post_time'], wp_date( 'Y-m-d H:i' ) );
+			if ( 'stale' === $due ) {
+				echo '<p class="sb-so-miss">' . esc_html__( 'Planeeritud aeg on ammu möödas, seega ise see enam üles ei lähe. Muuda kuupäeva või postita nupust kohe.', 'sasipea-lisatood' ) . '</p>';
+			} else {
+				echo '<p><span class="sb-so-badge is-blue">' . esc_html__( 'Ajastatud', 'sasipea-lisatood' ) . '</span> ' . esc_html( sprintf( 'Läheb ise üles %1$s kell %2$s (%3$s).', self::day_label( (string) $p['post_date'], true ), (string) $p['post_time'], $where ) ) . '</p>';
+			}
+		}
+		if ( 'working' !== $state && 'lock' !== $state && ! array_diff( $miss, array( 'olek peab olema „Kinnitatud“', 'kellaaeg on määramata' ) ) ) {
+			echo '<form method="post" action="' . esc_url( App::base() ) . '" onsubmit="return confirm(\'' . esc_js( sprintf( 'Postitan selle kohe (%s)? Seda ei saa siit tagasi võtta.', $where ) ) . '\')">';
+			self::hidden( 'social_publish' );
+			echo '<input type="hidden" name="id" value="' . (int) $p['id'] . '"><button type="submit" class="sl-btn">' . esc_html( 'error' === $state ? __( 'Proovi uuesti', 'sasipea-lisatood' ) : __( 'Postita kohe', 'sasipea-lisatood' ) ) . '</button></form>';
+		}
+		echo '</section>';
+	}
+
+	/** Seadistus (ainult admin): Meta rakendus, Facebookiga ühendamine ja kontode sidumine lehtedega. */
+	private static function section_meta( array $accounts ): void {
+		$s   = Meta::settings();
+		$url = esc_url( App::base() );
+		echo '<details class="sb-so-box" id="meta"' . ( isset( $_GET['meta_ava'] ) || $s['pages'] ? ' open' : '' ) . '><summary>' . esc_html__( 'Automaatne postitamine (Instagram ja Facebook)', 'sasipea-lisatood' ) . '</summary>'; // phpcs:ignore WordPress.Security.NonceVerification
+		echo '<p class="sl-muted">' . esc_html__( 'Kui konto on ühendatud, läheb postitus planeeritud kellaajal ise üles: olek peab olema „Kinnitatud“, kellaaeg määratud ja pilt või video siia üles laaditud. Pärast seda märgitakse postitus avaldatuks.', 'sasipea-lisatood' ) . '</p>';
+
+		echo '<h3>1. ' . esc_html__( 'Meta rakendus', 'sasipea-lisatood' ) . '</h3>';
+		echo '<form method="post" action="' . $url . '" class="sb-so-form" autocomplete="off">'; // phpcs:ignore WordPress.Security.EscapeOutput
+		self::hidden( 'social_meta_app' );
+		echo '<label>App ID<input type="text" name="app_id" inputmode="numeric" value="' . esc_attr( $s['app_id'] ) . '"></label>';
+		echo '<label>App Secret<input type="password" name="app_secret" autocomplete="new-password" placeholder="' . esc_attr( '' !== $s['app_secret'] ? 'salvestatud, muutmiseks kirjuta uus' : '' ) . '"></label>';
+		echo '<p class="is-wide sl-muted">' . esc_html__( 'Meta rakenduse seadetes (Facebook Login → Valid OAuth Redirect URIs) lisa see aadress:', 'sasipea-lisatood' ) . ' <code>' . esc_html( Meta::redirect_uri() ) . '</code></p>';
+		echo '<p class="is-wide"><button type="submit" class="sl-btn sl-primary">' . esc_html__( 'Salvesta', 'sasipea-lisatood' ) . '</button></p></form>';
+
+		echo '<h3>2. ' . esc_html__( 'Ühenda Facebookiga', 'sasipea-lisatood' ) . '</h3>';
+		$connect = Meta::connect_url();
+		if ( '' === $connect ) {
+			echo '<p class="sl-muted">' . esc_html__( 'Salvesta enne App ID ja App Secret.', 'sasipea-lisatood' ) . '</p>';
+		} else {
+			echo '<p><a class="sl-btn' . ( $s['pages'] ? '' : ' sl-primary' ) . '" href="' . esc_url( $connect ) . '">' . esc_html( $s['pages'] ? __( 'Ühenda uuesti', 'sasipea-lisatood' ) : __( 'Ühenda Facebookiga', 'sasipea-lisatood' ) ) . '</a></p>';
+		}
+		if ( ! $s['pages'] ) {
+			echo '</details>';
+			return;
+		}
+		echo '<ul class="sb-so-pages">';
+		foreach ( $s['pages'] as $pg ) {
+			echo '<li><strong>' . esc_html( (string) $pg['name'] ) . '</strong> <span class="sl-muted">' . esc_html( '' !== (string) $pg['ig_id'] ? 'Instagram: @' . $pg['ig_name'] : 'Instagrami ärikontot pole seotud' ) . '</span></li>';
+		}
+		echo '</ul>';
+
+		echo '<h3>3. ' . esc_html__( 'Millisele lehele iga konto postitab', 'sasipea-lisatood' ) . '</h3>';
+		echo '<form method="post" action="' . $url . '" class="sb-so-map">'; // phpcs:ignore WordPress.Security.EscapeOutput
+		self::hidden( 'social_meta_map' );
+		foreach ( $accounts as $key => $a ) {
+			$m = is_array( $s['map'][ $key ] ?? null ) ? $s['map'][ $key ] : array();
+			echo '<fieldset><legend>' . esc_html( $a['name'] ) . '</legend><label>' . esc_html__( 'Facebooki leht', 'sasipea-lisatood' ) . '<select name="map[' . esc_attr( $key ) . '][page]"><option value="">' . esc_html__( 'ei ole ühendatud', 'sasipea-lisatood' ) . '</option>';
+			foreach ( $s['pages'] as $pid => $pg ) {
+				echo '<option value="' . esc_attr( (string) $pid ) . '"' . selected( (string) ( $m['page'] ?? '' ), (string) $pid, false ) . '>' . esc_html( (string) $pg['name'] . ( '' !== (string) $pg['ig_id'] ? ' (@' . $pg['ig_name'] . ')' : '' ) ) . '</option>';
+			}
+			echo '</select></label>';
+			foreach ( array( 'ig' => 'Instagram', 'fb' => 'Facebook', 'auto' => 'Postita ise planeeritud ajal' ) as $k => $label ) {
+				echo '<label class="sl-check"><input type="checkbox" name="map[' . esc_attr( $key ) . '][' . esc_attr( $k ) . ']" value="1"' . checked( ! empty( $m[ $k ] ), true, false ) . '> ' . esc_html( $label ) . '</label>';
+			}
+			echo '</fieldset>';
+		}
+		echo '<p><button type="submit" class="sl-btn sl-primary">' . esc_html__( 'Salvesta ühendused', 'sasipea-lisatood' ) . '</button></p></form>';
+		echo '<form method="post" action="' . $url . '" onsubmit="return confirm(\'' . esc_js( __( 'Katkestan ühenduse Facebookiga? Automaatne postitamine lõpeb, postitused jäävad alles.', 'sasipea-lisatood' ) ) . '\')">'; // phpcs:ignore WordPress.Security.EscapeOutput
+		self::hidden( 'social_meta_off' );
+		echo '<button type="submit" class="sl-link sb-so-del">' . esc_html__( 'Katkesta ühendus', 'sasipea-lisatood' ) . '</button></form>';
+		echo '</details>';
+	}
+
+	private static function need_admin(): void {
+		if ( ! Access::is_admin() ) {
+			self::fail( 'Selleks on vaja admini õigusi.' );
+		}
+	}
+
+	private static function handle_publish(): void {
+		$id  = (int) self::p( 'id' );
+		$res = Meta::publish( $id, true );
+		if ( 'done' === $res ) {
+			self::back( array( 'postitus' => $id ), 'Postitatud.' );
+		}
+		if ( 'working' === $res ) {
+			self::back( array( 'postitus' => $id ), 'Postitamine käib: Meta töötleb faili, vaata paari minuti pärast uuesti.' );
+		}
+		self::fail( $res, array( 'postitus' => $id ) );
+	}
+
+	private static function handle_meta_app(): void {
+		self::need_admin();
+		$s           = Meta::settings();
+		$s['app_id'] = preg_replace( '/\D/', '', self::p( 'app_id' ) );
+		$secret      = isset( $_POST['app_secret'] ) && is_string( $_POST['app_secret'] ) ? trim( wp_unslash( $_POST['app_secret'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification, WordPress.Security.ValidatedSanitizedInput -- võti salvestatakse muutmata.
+		if ( '' !== $secret ) {
+			$s['app_secret'] = preg_replace( '/[^A-Za-z0-9]/', '', $secret );
+		}
+		Meta::save_settings( $s );
+		wp_safe_redirect( App::url( 'sotsiaalmeedia' ) . '#meta' );
+		App::flash( 'Meta rakenduse andmed salvestatud.' );
+		exit;
+	}
+
+	private static function handle_meta_map(): void {
+		self::need_admin();
+		$s    = Meta::settings();
+		$rows = isset( $_POST['map'] ) && is_array( $_POST['map'] ) ? wp_unslash( $_POST['map'] ) : array(); // phpcs:ignore WordPress.Security.NonceVerification, WordPress.Security.ValidatedSanitizedInput
+		$map  = array();
+		foreach ( self::accounts() as $key => $a ) {
+			$r    = is_array( $rows[ $key ] ?? null ) ? $rows[ $key ] : array();
+			$page = preg_replace( '/\D/', '', (string) ( $r['page'] ?? '' ) );
+			if ( '' === $page || ! isset( $s['pages'][ $page ] ) ) {
+				continue;
+			}
+			$map[ $key ] = array(
+				'page' => $page,
+				'ig'   => ! empty( $r['ig'] ) && '' !== (string) $s['pages'][ $page ]['ig_id'],
+				'fb'   => ! empty( $r['fb'] ),
+				'auto' => ! empty( $r['auto'] ),
+			);
+		}
+		$s['map'] = $map;
+		Meta::save_settings( $s );
+		App::flash( 'Ühendused salvestatud.' );
+		wp_safe_redirect( App::url( 'sotsiaalmeedia' ) . '#meta' );
+		exit;
+	}
+
+	private static function handle_meta_off(): void {
+		self::need_admin();
+		$s          = Meta::settings();
+		$s['pages'] = array();
+		$s['map']   = array();
+		Meta::save_settings( $s );
+		App::flash( 'Ühendus Facebookiga on katkestatud.' );
+		wp_safe_redirect( App::url( 'sotsiaalmeedia' ) . '#meta' );
+		exit;
 	}
 
 	/* ---------- Postituse kaart ---------- */
@@ -644,6 +833,7 @@ final class Social {
 				'id'        => 0,
 				'account'   => isset( $accounts[ $konto ] ) ? $konto : (string) array_key_first( $accounts ),
 				'post_date' => $kp ?? $today,
+				'post_time' => '',
 				'status'    => 'uus',
 				'topic'     => '',
 				'body'      => '',
@@ -673,6 +863,7 @@ final class Social {
 		self::hidden( 'social_save' );
 		echo '<input type="hidden" name="id" value="' . (int) $p['id'] . '">';
 		echo '<label>' . esc_html__( 'Kuupäev', 'sasipea-lisatood' ) . '<input type="date" name="post_date" required value="' . esc_attr( $p['post_date'] ) . '"></label>';
+		echo '<label>' . esc_html__( 'Kellaaeg', 'sasipea-lisatood' ) . '<input type="time" name="post_time" value="' . esc_attr( (string) ( $p['post_time'] ?? '' ) ) . '"></label>';
 		self::field_account( $accounts, (string) $p['account'] );
 		echo '<label>' . esc_html__( 'Olek', 'sasipea-lisatood' ) . '<select name="status">';
 		foreach ( self::statuses() as $key => $s ) {
@@ -693,7 +884,7 @@ final class Social {
 		echo '<aside class="sb-so-side">';
 		if ( ! $new ) {
 			echo '<section class="sb-so-box"><h2>' . esc_html__( 'Üleslaadimiseks', 'sasipea-lisatood' ) . '</h2>';
-			echo '<p class="sb-so-when">' . esc_html( self::day_label( $p['post_date'], true ) ) . ' · ' . esc_html( $accounts[ $p['account'] ]['name'] ?? $p['account'] ) . '</p>';
+			echo '<p class="sb-so-when">' . esc_html( self::day_label( $p['post_date'], true ) . ( '' !== (string) ( $p['post_time'] ?? '' ) ? ' kell ' . $p['post_time'] : '' ) ) . ' · ' . esc_html( $accounts[ $p['account'] ]['name'] ?? $p['account'] ) . '</p>';
 			echo '<div class="sb-so-text" id="sb-so-full">' . esc_html( $full ) . '</div>';
 			echo '<p class="sb-so-actions"><button type="button" class="sl-btn sl-primary" data-sb-copy="sb-so-full">' . esc_html__( 'Kopeeri tekst', 'sasipea-lisatood' ) . '</button>';
 			if ( '' !== (string) $p['story'] ) {
@@ -707,6 +898,8 @@ final class Social {
 				echo '<p class="sl-muted">' . esc_html__( 'Sellel kontol pole ühist lõppu. Lisa see kalendri lehe lõpus (Seadistus).', 'sasipea-lisatood' ) . '</p>';
 			}
 			echo '</section>';
+
+			self::box_publish( $p, $full, count( $media ) );
 
 			echo '<section class="sb-so-box"><h2>' . esc_html__( 'Pildid', 'sasipea-lisatood' ) . '</h2>';
 			if ( '' !== (string) $p['album_url'] ) {
@@ -805,6 +998,7 @@ final class Social {
 		$data = array(
 			'account'    => self::post_account(),
 			'post_date'  => $date,
+			'post_time'  => Meta::norm_time( self::p( 'post_time' ) ),
 			'status'     => self::norm_status( self::p( 'status' ) ),
 			'topic'      => mb_substr( self::p( 'topic' ), 0, 190 ),
 			'body'       => self::textarea( 'body' ),
@@ -827,6 +1021,11 @@ final class Social {
 		$data['media']          = implode( ',', array_merge( self::ids( (string) ( $old['media'] ?? '' ) ), $new_media ) );
 
 		if ( $old ) {
+			// Pärast parandamist proovitakse ebaõnnestunud automaatset postitamist uuesti.
+			if ( 'error' === ( $old['pub_state'] ?? '' ) ) {
+				$data['pub_state'] = '';
+				$data['pub_tries'] = 0;
+			}
 			$wpdb->update( self::t( 'social_posts' ), $data, array( 'id' => $id ) );
 		} else {
 			$data['created_at'] = $data['updated_at'];
