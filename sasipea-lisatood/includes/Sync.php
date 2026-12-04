@@ -187,7 +187,7 @@ final class Sync {
 	 * @return array{key:string,label:string,status:string,msg:string}
 	 */
 	public static function health_row( array $h ): array {
-		$row = array( 'key' => 'calendar', 'label' => 'Muude tööde kalender', 'status' => 'ok', 'msg' => 'Kanded jõuavad Google\'i kalendrisse.' );
+		$row = array( 'key' => 'calendar', 'label' => 'Lisatööde kalender', 'status' => 'ok', 'msg' => 'Kanded jõuavad Google\'i kalendrisse.' );
 		if ( (int) $h['errors'] > 0 ) {
 			$row['status'] = 'warn';
 			$row['msg']    = trim( 'Kalendrisse saatmata kandeid: ' . (int) $h['errors'] . '. ' . (string) $h['last'] );

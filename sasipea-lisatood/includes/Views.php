@@ -43,7 +43,7 @@ final class Views {
 
 	public static function login( string $error = '', bool $logged_in = false, array $apps = array() ): void {
 		self::head( 'Logi sisse' );
-		echo '<body class="sl-login"><main class="sl-card sl-login-card"><p class="sl-brandline">' . self::h( get_bloginfo( 'name' ) ) . '</p><h1>Muud tööd</h1><p class="sl-muted">Logi sisse, et panna kirja tehtud tööd ja näha oma lisatasu.</p>';
+		echo '<body class="sl-login"><main class="sl-card sl-login-card"><p class="sl-brandline">' . self::h( get_bloginfo( 'name' ) ) . '</p><h1>Lisatööd</h1><p class="sl-muted">Logi sisse, et panna kirja tehtud tööd ja näha oma lisatasu.</p>';
 		if ( '' !== $error ) {
 			echo '<div class="sl-note sl-err" role="alert">' . self::h( $error ) . '</div>';
 		}
@@ -120,7 +120,7 @@ final class Views {
 		$labels  = $nav + array( 'kanne' => 'Lisa töö' );
 		echo '<body><a class="sl-skip" href="#sl-main">Liigu sisu juurde</a>';
 		echo '<header class="sl-top"><button type="button" class="sl-burger" aria-controls="sl-nav" aria-expanded="false" aria-label="Menüü"><span></span><span></span><span></span></button><span class="sl-top-title">' . self::h( $title ) . '</span></header>';
-		echo '<nav id="sl-nav" class="sl-side" aria-label="Menüü"><a class="sl-brand" href="' . esc_url( App::url() ) . '">' . self::h( get_bloginfo( 'name' ) ) . '<small>Muud tööd ja lisatasu</small></a>';
+		echo '<nav id="sl-nav" class="sl-side" aria-label="Menüü"><a class="sl-brand" href="' . esc_url( App::url() ) . '">' . self::h( get_bloginfo( 'name' ) ) . '<small>Lisatööd ja lisatasu</small></a>';
 		// Vahetaja: nähtav ainult siis, kui inimesel on ligipääs rohkem kui ühte kohta (nt ka salongi töölaud).
 		$apps = App::apps();
 		if ( count( $apps ) > 1 ) {
@@ -538,7 +538,7 @@ final class Views {
 
 		echo '<h1>Töögraafik</h1>';
 		echo '<div class="sl-monthnav"><a class="sl-btn" href="' . esc_url( App::url( 'graafik', array( 'kuu' => Calc::month_shift( $month, -1 ) ) ) ) . '">‹ Eelmine kuu</a><strong class="sl-month">' . self::h( ucfirst( Calc::month_label( $month ) ) ) . '</strong><a class="sl-btn" href="' . esc_url( App::url( 'graafik', array( 'kuu' => Calc::month_shift( $month, 1 ) ) ) ) . '">Järgmine kuu ›</a>' . ( $locked ? ' <span class="sl-badge sl-b-confirmed">Saloninfrasse sisestatud</span>' : '' ) . '</div>';
-		echo '<p class="sl-muted">' . ( $admin ? 'Muude tööde graafik töötajate kaupa. Vajuta kellaajal, et kanne avada, või plussil, et sellele päevale töö või ülesanne lisada.' : 'Sinu muud tööd päevade kaupa. Vajuta kellaajal, et kanne avada, või plussil, et sellele päevale töö lisada.' ) . '</p>';
+		echo '<p class="sl-muted">' . ( $admin ? 'Lisatööde graafik töötajate kaupa. Vajuta kellaajal, et kanne avada, või plussil, et sellele päevale töö või ülesanne lisada.' : 'Sinu lisatööd päevade kaupa. Vajuta kellaajal, et kanne avada, või plussil, et sellele päevale töö lisada.' ) . '</p>';
 		echo '<p class="sl-legend">' . self::badge( Calc::PLANNED ) . ' ' . self::badge( Calc::PENDING ) . ' ' . self::badge( Calc::CONFIRMED ) . '</p>'; // phpcs:ignore
 		echo '<div class="sl-sched-wrap"><table class="sl-sched"><thead><tr><th class="sl-sched-name">Töötaja</th>';
 		for ( $d = 1; $d <= $days; $d++ ) {
@@ -637,10 +637,10 @@ final class Views {
 		$rates = Repo::rates();
 		$edit  = isset( $_GET['id'] ) ? (int) $_GET['id'] : 0; // phpcs:ignore
 		echo '<h1>Töötajad</h1>';
-		// Kui broneerimisplugin on sees, on kõik inimesed ühes kohas seal; see leht jääb muude tööde seadete jaoks.
+		// Kui broneerimisplugin on sees, on kõik inimesed ühes kohas seal; see leht jääb lisatööde seadete jaoks.
 		$team = (string) apply_filters( 'sasipea_people_url', '' );
 		if ( '' !== $team ) {
-			echo '<div class="sl-note">Kogu meeskond (juuksuriõpilased, juhendajad, kontod ja palgalehed) on ühes kohas: <a href="' . esc_url( $team ) . '">Meeskond</a>. Siin on ainult muude tööde töötajad ja nende tunnihinnad.</div>';
+			echo '<div class="sl-note">Kogu meeskond (juuksuriõpilased, juhendajad, kontod ja palgalehed) on ühes kohas: <a href="' . esc_url( $team ) . '">Meeskond</a>. Siin on ainult lisatööde töötajad ja nende tunnihinnad.</div>';
 		}
 		foreach ( $emps + array( 0 => array( 'id' => 0, 'name' => '', 'email' => '', 'color' => 7, 'active' => 1, 'user_id' => null, 'invited_at' => null ) ) as $id => $emp ) {
 			$now = Calc::rate_for( $rates[ $id ] ?? array(), Calc::today() );
@@ -674,16 +674,16 @@ final class Views {
 	}
 
 	/**
-	 * Jaotis "Muud tööd" inimese kaardil teises Sasipea pluginas (vt App::person_sections).
+	 * Jaotis "Lisatööd" inimese kaardil teises Sasipea pluginas (vt App::person_sections).
 	 *
-	 * @param ?array $emp    töötaja rida või null, kui ta ei ole veel muude tööde töötaja
+	 * @param ?array $emp    töötaja rida või null, kui ta ei ole veel lisatööde töötaja
 	 * @param string $return aadress, kuhu pärast salvestamist tagasi minna
 	 */
 	public static function person_section( ?array $emp, int $user_id, string $return ): string {
 		$ret = array( 'sl_return' => $return );
 		if ( ! $emp || ! (int) $emp['active'] ) {
-			return '<p>' . ( $emp ? 'On muude tööde töötaja, aga mitteaktiivne: uusi kandeid teha ei saa.' : 'Ei ole muude tööde töötaja: tunde ja lisatasu talle ei arvestata.' ) . '</p>'
-				. self::form( 'emp_quick', $ret + array( 'user_id' => $user_id, 'mode' => 'on' ) ) . '<button class="button" type="submit">' . ( $emp ? 'Tee uuesti aktiivseks' : 'Lisa muude tööde töötajaks' ) . '</button></form>';
+			return '<p>' . ( $emp ? 'On lisatööde töötaja, aga mitteaktiivne: uusi kandeid teha ei saa.' : 'Ei ole lisatööde töötaja: tunde ja lisatasu talle ei arvestata.' ) . '</p>'
+				. self::form( 'emp_quick', $ret + array( 'user_id' => $user_id, 'mode' => 'on' ) ) . '<button class="button" type="submit">' . ( $emp ? 'Tee uuesti aktiivseks' : 'Lisa lisatööde töötajaks' ) . '</button></form>';
 		}
 		$id    = (int) $emp['id'];
 		$rates = Repo::rates()[ $id ] ?? array();
@@ -698,12 +698,12 @@ final class Views {
 		}
 		$out .= self::form( 'rate_add', $ret + array( 'employee_id' => $id ) ) . '<p><label>Uus tunnihind (€, bruto) <input type="text" name="rate" inputmode="decimal" placeholder="12,50" required style="width:90px"></label> <label>kehtib alates <input type="date" name="valid_from" value="' . esc_attr( Calc::today() ) . '" required></label> <button class="button" type="submit">Lisa tunnihind</button></p></form>';
 		$out .= '<p class="description">Uus hind ei muuda varasemate kuupäevade arvestust.</p>';
-		$out .= '<p><a class="button" href="' . esc_url( App::url( 'tootajad', array( 'id' => $id ) ) ) . '">Ava muude tööde lehel</a> ';
+		$out .= '<p><a class="button" href="' . esc_url( App::url( 'tootajad', array( 'id' => $id ) ) ) . '">Ava lisatööde lehel</a> ';
 		$out .= '</p>';
 		if ( is_email( (string) $emp['email'] ) ) {
-			$out .= self::form( 'emp_invite', $ret + array( 'id' => $id ), 'onsubmit="return confirm(\'Kas saata kutse e-kiri aadressile ' . esc_attr( esc_js( (string) $emp['email'] ) ) . '?\')"' ) . '<button class="button" type="submit">Saada muude tööde kutse e-kiri</button> <span class="description">' . ( $emp['invited_at'] ? 'Viimati saadetud ' . self::h( gmdate( 'd.m.Y', strtotime( $emp['invited_at'] ) ) ) . '.' : 'Kutset ei ole saadetud.' ) . '</span></form>';
+			$out .= self::form( 'emp_invite', $ret + array( 'id' => $id ), 'onsubmit="return confirm(\'Kas saata kutse e-kiri aadressile ' . esc_attr( esc_js( (string) $emp['email'] ) ) . '?\')"' ) . '<button class="button" type="submit">Saada lisatööde kutse e-kiri</button> <span class="description">' . ( $emp['invited_at'] ? 'Viimati saadetud ' . self::h( gmdate( 'd.m.Y', strtotime( $emp['invited_at'] ) ) ) . '.' : 'Kutset ei ole saadetud.' ) . '</span></form>';
 		}
-		$out .= self::form( 'emp_quick', $ret + array( 'user_id' => $user_id, 'mode' => 'off' ) ) . '<button class="button button-small" type="submit">Eemalda muude tööde töötajate hulgast</button></form>';
+		$out .= self::form( 'emp_quick', $ret + array( 'user_id' => $user_id, 'mode' => 'off' ) ) . '<button class="button button-small" type="submit">Eemalda lisatööde töötajate hulgast</button></form>';
 		return $out;
 	}
 

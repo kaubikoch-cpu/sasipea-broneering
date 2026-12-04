@@ -186,7 +186,7 @@ final class Site {
 	private static function app_cards( array $apps ): string {
 		$texts = array(
 			'broneering' => __( 'Päevaplaan, broneeringud, kassa ja töögraafik.', 'sasipea-broneering' ),
-			'lisatood'   => __( 'Muud tööd, tunnid ja lisatasu arvestus.', 'sasipea-broneering' ),
+			'lisatood'   => __( 'Lisatööd, tunnid ja lisatasu arvestus.', 'sasipea-broneering' ),
 		);
 		$h     = '<ul class="sbs-cards">';
 		foreach ( $apps as $key => $a ) {

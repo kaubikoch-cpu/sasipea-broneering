@@ -10,7 +10,7 @@ defined( 'ABSPATH' ) || exit;
  *
  * Kontrollitakse: taustatöö (meeldetuletused), saatmata meeldetuletused, kirjade saatmise vead,
  * veebipoe ühendus, andmebaasi versioon, teavituste aadress. Teised pluginad saavad oma kontrolli
- * lisada filtriga `sasipea_health_checks` (nt muude tööde kalender).
+ * lisada filtriga `sasipea_health_checks` (nt lisatööde kalender).
  *
  * Kui taustatöö ise seisab, ei käivitu ka öine kontroll; siis tehakse kontroll omaniku töölaua
  * avamisel (ilma võrgupäringuteta) ja kiri läheb sealt.

@@ -86,15 +86,15 @@ final class ProfileTest extends TestCase {
 	public function test_teiste_pluginate_inimesed(): void {
 		$rows = Profile::clean_people(
 			array(
-				array( 'user_id' => '7', 'name' => ' Mari Maasikas ', 'label' => 'Muud tööd', 'email' => 'mari@example.com', 'active' => 0, 'url' => 'https://x.test/tood/' ),
+				array( 'user_id' => '7', 'name' => ' Mari Maasikas ', 'label' => 'Lisatööd', 'email' => 'mari@example.com', 'active' => 0, 'url' => 'https://x.test/tood/' ),
 				array( 'name' => 'Nimeta rollita' ),
-				array( 'name' => '', 'label' => 'Muud tööd' ),
+				array( 'name' => '', 'label' => 'Lisatööd' ),
 				'jama',
-				array( 'name' => 'Kontota', 'label' => 'Muud tööd', 'user_id' => -3 ),
+				array( 'name' => 'Kontota', 'label' => 'Lisatööd', 'user_id' => -3 ),
 			)
 		);
 		$this->assertSame( 2, count( $rows ) );
-		$this->assertSame( array( 'user_id' => 7, 'name' => 'Mari Maasikas', 'email' => 'mari@example.com', 'label' => 'Muud tööd', 'active' => false, 'url' => 'https://x.test/tood/' ), $rows[0] );
+		$this->assertSame( array( 'user_id' => 7, 'name' => 'Mari Maasikas', 'email' => 'mari@example.com', 'label' => 'Lisatööd', 'active' => false, 'url' => 'https://x.test/tood/' ), $rows[0] );
 		$this->assertSame( 0, $rows[1]['user_id'] );
 		$this->assertSame( true, $rows[1]['active'] );
 		$this->assertSame( array(), Profile::clean_people( 'katki' ) );
@@ -102,8 +102,8 @@ final class ProfileTest extends TestCase {
 
 	public function test_teiste_pluginate_jaotised(): void {
 		$this->assertSame(
-			array( array( 'title' => 'Muud tööd', 'html' => '<p>x</p>' ) ),
-			Profile::clean_sections( array( array( 'title' => ' Muud tööd ', 'html' => '<p>x</p>' ), array( 'title' => '', 'html' => 'y' ), array( 'html' => 'z' ), 5 ) )
+			array( array( 'title' => 'Lisatööd', 'html' => '<p>x</p>' ) ),
+			Profile::clean_sections( array( array( 'title' => ' Lisatööd ', 'html' => '<p>x</p>' ), array( 'title' => '', 'html' => 'y' ), array( 'html' => 'z' ), 5 ) )
 		);
 		$this->assertSame( array(), Profile::clean_sections( null ) );
 	}
