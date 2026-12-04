@@ -241,6 +241,10 @@ final class Dashboard {
 			$add( 'tasud', __( 'Tasud', 'sasipea-broneering' ), 'coins', 'raha', array( Admin::class, 'page_pay' ) );
 			$add( 'kaibemaks', __( 'Käibemaks', 'sasipea-broneering' ), 'percent', 'raha', array( Admin::class, 'page_vat' ) );
 			$add( 'tooted', __( 'Tooted', 'sasipea-broneering' ), 'box', 'raha', array( Admin::class, 'page_products' ) );
+			// Kui pood on ühendatud ja oma tooteid pole, müüakse kõik veebipoe kaudu: kasti ei näidata (aadress ?vaade=tooted töötab edasi).
+			if ( Integrations\Woo::enabled() && ! Repo::products() ) {
+				$v['tooted']['hide'] = true;
+			}
 			$add( 'meeskond', __( 'Meeskond', 'sasipea-broneering' ), 'users', 'seadistus', array( Profile::class, 'page_people' ) );
 			$add( 'teenused', __( 'Teenused', 'sasipea-broneering' ), 'list', 'seadistus', array( Admin::class, 'page_services' ) );
 			$add( 'seaded', __( 'Seaded', 'sasipea-broneering' ), 'gear', 'seadistus', array( Admin::class, 'page_settings' ) );
@@ -730,6 +734,9 @@ final class Dashboard {
 		if ( 'seadistus' !== $hub ) {
 			echo '<div class="sbd-tiles">';
 			foreach ( $kids as $key => $v ) {
+				if ( ! empty( $v['hide'] ) ) {
+					continue;
+				}
 				self::tile( self::url( $key ), $v['icon'], $text[ $key ][1] ?? 'blue', $v['label'], $text[ $key ][0] ?? '' );
 			}
 			if ( 'minu' === $hub ) {

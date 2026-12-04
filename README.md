@@ -511,3 +511,7 @@ Kaubi soov: vähem kerimist, silmaga peab kohe näha olema, mis kus asub.
 - Pop-up akna sulgemisnupp teisel kodulehel ei päri enam selle lehe teema nupukujundust (`assets/js/embed.js`).
 
 Andmebaas ei muutu. Kood: `Dashboard::hubs()`, `Dashboard::view_hub()`, `Admin::settings_sections()`.
+
+## 0.55.1: kast "Tooted" peidetud, kui pood on ühendatud
+
+Kui veebipood on ühendatud ja plugina oma tootenimekiri on tühi, siis lehel Raha kasti "Tooted" ei näidata (kõik tooted müüakse veebipoe kaudu). Aadress `?vaade=tooted` töötab edasi ja kast tuleb tagasi, kui ühendus eemaldada või oma toode lisada. Vanad müügiread ei muutu.
