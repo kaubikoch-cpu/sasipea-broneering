@@ -636,6 +636,7 @@ final class Colors {
 	public static function page(): void {
 		$id = isset( $_GET['varv'] ) ? (int) $_GET['varv'] : 0; // phpcs:ignore WordPress.Security.NonceVerification
 		echo '<div class="wrap sb-colors">';
+		Stock::tabs( 'varvid' );
 		self::styles();
 		$c = $id ? self::get( $id ) : null;
 		if ( $c ) {

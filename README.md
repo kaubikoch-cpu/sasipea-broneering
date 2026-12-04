@@ -491,3 +491,12 @@ NB! See on esimene koht koos värvilao ja kassaga, mis kirjutab päris veebipood
 - Kasutuslattu saab lisada ka toote, mida veebipoes pole (nimi käsitsi, nt tarvik).
 - "Sai otsa, võta uus" võtab enne Akadeemia kasutuslaost; kui see on tühi ja toode on veebipoega seotud, võetakse uus veebipoe laost (0 € sisekasutuse tellimus).
 - Andmebaas ei muutu (versioon 24).
+
+## 0.54.0: üks leht "Ladu"
+
+Menüüs on Värvilao ja Salongi toodete asemel üks punkt **Ladu**. Lehe ülaosas valitakse ladu:
+
+- **Kasutusladu**: alamlehed "Värvid" (senine värviladu, grammides) ja "Tooted ja tarvikud" (senine Salongi tooted, tükkides).
+- **Müügiladu**: müügitoodete laoseis loetakse veebipoest (ainult vaatamine, otsing nime või koodi järgi) ja kuu müük kassast toodete kaupa. Kassamüük võtab toote veebipoe laost nagu enne.
+
+Vanad aadressid (`?vaade=varviladu`, `?vaade=salongi-tooted`) töötavad edasi; uued on `?vaade=ladu` ja `?vaade=muugiladu`. Andmebaas ei muutu. Kood: `includes/Stock.php`, testid `tests/StockTest.php`.

@@ -301,8 +301,9 @@ final class SalonItems {
 		$shop = Integrations\Woo::enabled();
 		$own  = 'own' === self::source();
 		echo '<div class="wrap sb-salon">';
+		Stock::tabs( 'tooted' );
 		self::styles();
-		echo '<h1>' . esc_html__( 'Salongi tooted', 'sasipea-broneering' ) . '</h1>';
+		echo '<h1>' . esc_html__( 'Tooted ja tarvikud', 'sasipea-broneering' ) . '</h1>';
 		Admin::notice();
 		// phpcs:disable WordPress.Security.NonceVerification
 		$says = array(

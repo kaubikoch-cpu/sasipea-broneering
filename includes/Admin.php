@@ -19,6 +19,7 @@ final class Admin {
 		'sb-products' => 'tooted',
 		'sb-colors'   => 'varviladu',
 		'sb-salon-items' => 'salongi-tooted',
+		'sb-stock-sales' => 'muugiladu',
 		'sb-pay'      => 'tasud',
 		'sb-vat'      => 'kaibemaks',
 		'sb-settings' => 'seaded',
@@ -95,6 +96,7 @@ final class Admin {
 		add_submenu_page( 'sb-planner', __( 'Kliendid', 'sasipea-broneering' ), __( 'Kliendid', 'sasipea-broneering' ), 'sb_manage_bookings', 'sb-clients', array( self::class, 'page_clients' ) );
 		add_submenu_page( 'sb-planner', __( 'Värviladu', 'sasipea-broneering' ), __( 'Värviladu', 'sasipea-broneering' ), 'sb_manage_bookings', 'sb-colors', array( Colors::class, 'page' ) );
 		add_submenu_page( 'sb-planner', __( 'Salongi tooted', 'sasipea-broneering' ), __( 'Salongi tooted', 'sasipea-broneering' ), 'sb_manage_bookings', 'sb-salon-items', array( SalonItems::class, 'page' ) );
+		add_submenu_page( 'sb-planner', __( 'Müügiladu', 'sasipea-broneering' ), __( 'Müügiladu', 'sasipea-broneering' ), 'sb_manage_bookings', 'sb-stock-sales', array( Stock::class, 'page_sales' ) );
 		add_submenu_page( 'sb-planner', __( 'Teenused', 'sasipea-broneering' ), __( 'Teenused', 'sasipea-broneering' ), 'sb_manage_settings', 'sb-services', array( self::class, 'page_services' ) );
 		add_submenu_page( 'sb-planner', __( 'Tooted', 'sasipea-broneering' ), __( 'Tooted', 'sasipea-broneering' ), 'sb_manage_settings', 'sb-products', array( self::class, 'page_products' ) );
 		if ( current_user_can( 'sb_manage_settings' ) ) {

@@ -203,8 +203,14 @@ final class Dashboard {
 			$add( 'kassa', __( 'Kassa', 'sasipea-broneering' ), 'cash', '', array( Kassa::class, 'page' ) );
 			$add( 'toograafik', __( 'Töögraafik', 'sasipea-broneering' ), 'grid', '', array( Admin::class, 'page_month' ) );
 			$add( 'kliendid', __( 'Kliendid', 'sasipea-broneering' ), 'users', '', array( Admin::class, 'page_clients' ) );
-			$add( 'varviladu', __( 'Värviladu', 'sasipea-broneering' ), 'drop', '', array( Colors::class, 'page' ) );
-			$add( 'salongi-tooted', __( 'Salongi tooted', 'sasipea-broneering' ), 'bottle', '', array( SalonItems::class, 'page' ) );
+			// Ladu: üks menüüpunkt, lao valik (Kasutusladu: värvid ja tooted; Müügiladu) on lehe ülaosas.
+			$add( 'ladu', __( 'Ladu', 'sasipea-broneering' ), 'box', '', array( Colors::class, 'page' ) );
+			$add( 'varviladu', __( 'Ladu', 'sasipea-broneering' ), 'drop', '', array( Colors::class, 'page' ) );
+			$add( 'salongi-tooted', __( 'Ladu', 'sasipea-broneering' ), 'bottle', '', array( SalonItems::class, 'page' ) );
+			$add( 'muugiladu', __( 'Ladu', 'sasipea-broneering' ), 'box', '', array( Stock::class, 'page_sales' ) );
+			foreach ( array( 'varviladu', 'salongi-tooted', 'muugiladu' ) as $key ) {
+				$v[ $key ]['parent'] = 'ladu';
+			}
 		}
 		// Modellide andmebaas ja juuksuriõpilaste avaldused (sama õigus mis vanas modellide pluginas).
 		if ( ! $kiosk && ModellidModule::embedded() && current_user_can( SAM_CAP ) ) {
@@ -606,7 +612,7 @@ final class Dashboard {
 
 		// Kiirlingid: pehmed pillinupud nendele vaadetele, mida see kasutaja näha tohib.
 		$views = self::views();
-		$quick = array( 'paevaplaan' => 'blue', 'kassa' => 'amber', 'toograafik' => 'green', 'kliendid' => 'purple', 'varviladu' => 'red', 'tasud' => 'purple' );
+		$quick = array( 'paevaplaan' => 'blue', 'kassa' => 'amber', 'toograafik' => 'green', 'kliendid' => 'purple', 'ladu' => 'red', 'tasud' => 'purple' );
 		echo '<nav class="sbd-quick" aria-label="' . esc_attr__( 'Kiirlingid', 'sasipea-broneering' ) . '">';
 		foreach ( $quick as $key => $tone ) {
 			if ( isset( $views[ $key ] ) && ( 'tasud' !== $key || ! $manager ) ) {

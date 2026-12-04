@@ -26,6 +26,7 @@ require dirname( __DIR__ ) . '/includes/Users.php';
 require dirname( __DIR__ ) . '/includes/Dashboard.php';
 require dirname( __DIR__ ) . '/includes/Colors.php';
 require dirname( __DIR__ ) . '/includes/SalonItems.php';
+require dirname( __DIR__ ) . '/includes/Stock.php';
 require dirname( __DIR__ ) . '/includes/Security.php';
 require dirname( __DIR__ ) . '/includes/Hardening.php';
 require dirname( __DIR__ ) . '/includes/Health.php';
