@@ -18,6 +18,7 @@ final class Admin {
 		'sb-services' => 'teenused',
 		'sb-products' => 'tooted',
 		'sb-colors'   => 'varviladu',
+		'sb-salon-items' => 'salongi-tooted',
 		'sb-pay'      => 'tasud',
 		'sb-vat'      => 'kaibemaks',
 		'sb-settings' => 'seaded',
@@ -37,6 +38,7 @@ final class Admin {
 		add_action( 'admin_menu', array( self::class, 'menu' ) );
 		Kassa::init();
 		Colors::init();
+		SalonItems::init();
 		foreach ( array( 'save_service', 'save_category', 'delete_service', 'save_staff', 'save_settings', 'save_client', 'save_month', 'save_product', 'add_sale', 'delete_sale', 'pay_csv', 'vat_csv', 'shop_sync', 'test_mail' ) as $a ) {
 			add_action( 'admin_post_sb_' . $a, array( self::class, 'handle_' . $a ) );
 		}
@@ -92,6 +94,7 @@ final class Admin {
 		add_submenu_page( 'sb-planner', __( 'Töögraafik', 'sasipea-broneering' ), __( 'Töögraafik', 'sasipea-broneering' ), 'sb_manage_bookings', 'sb-month', array( self::class, 'page_month' ) );
 		add_submenu_page( 'sb-planner', __( 'Kliendid', 'sasipea-broneering' ), __( 'Kliendid', 'sasipea-broneering' ), 'sb_manage_bookings', 'sb-clients', array( self::class, 'page_clients' ) );
 		add_submenu_page( 'sb-planner', __( 'Värviladu', 'sasipea-broneering' ), __( 'Värviladu', 'sasipea-broneering' ), 'sb_manage_bookings', 'sb-colors', array( Colors::class, 'page' ) );
+		add_submenu_page( 'sb-planner', __( 'Salongi tooted', 'sasipea-broneering' ), __( 'Salongi tooted', 'sasipea-broneering' ), 'sb_manage_bookings', 'sb-salon-items', array( SalonItems::class, 'page' ) );
 		add_submenu_page( 'sb-planner', __( 'Teenused', 'sasipea-broneering' ), __( 'Teenused', 'sasipea-broneering' ), 'sb_manage_settings', 'sb-services', array( self::class, 'page_services' ) );
 		add_submenu_page( 'sb-planner', __( 'Tooted', 'sasipea-broneering' ), __( 'Tooted', 'sasipea-broneering' ), 'sb_manage_settings', 'sb-products', array( self::class, 'page_products' ) );
 		if ( current_user_can( 'sb_manage_settings' ) ) {

@@ -369,6 +369,26 @@ final class Install {
   KEY client (client_id)
 ) ENGINE=InnoDB $c;";
 
+		// Salongi tooted: poe müügitoode, mis on võetud salongis kasutusele. Üks rida = üks pakend.
+		// ended_at NULL = kasutuses; muidu maha kantud (sai otsa).
+		$sql[] = "CREATE TABLE {$t('salon_items')} (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  name varchar(190) NOT NULL,
+  sku varchar(100) NOT NULL DEFAULT '',
+  gtin varchar(50) NOT NULL DEFAULT '',
+  woo_product_id bigint(20) unsigned NOT NULL DEFAULT 0,
+  woo_variation_id bigint(20) unsigned NOT NULL DEFAULT 0,
+  price_cents int(11) NOT NULL DEFAULT 0,
+  woo_order_id bigint(20) unsigned NULL,
+  taken_at datetime NOT NULL,
+  taken_by bigint(20) unsigned NULL,
+  ended_at datetime NULL,
+  ended_by bigint(20) unsigned NULL,
+  PRIMARY KEY  (id),
+  KEY taken (taken_at),
+  KEY ended (ended_at)
+) ENGINE=InnoDB $c;";
+
 		// Töötaja profiilikaart. Rida kuulub juuksuriõpilasele (staff_id) või ainult kasutajale (user_id; juhendaja, omanik).
 		// id_code ja iban on tundlikud: loetakse ainult klassis Profile, kaardi omanikule ja salongi omanikule.
 		$sql[] = "CREATE TABLE {$t('profiles')} (
