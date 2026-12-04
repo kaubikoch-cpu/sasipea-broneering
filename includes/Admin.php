@@ -1278,6 +1278,18 @@ final class Admin {
 					printf( '<tr><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td></tr>', esc_html( Format::local( $b['start_utc'] )->format( 'd.m.Y H:i' ) ), esc_html( $b['service_name'] ), esc_html( $b['staff_name'] ), esc_html( Repo::STATUSES[ $b['status'] ] ?? $b['status'] ), esc_html( (string) $b['comment'] ) );
 				}
 				echo '</tbody></table>';
+				$buys = Repo::client_purchases( $id );
+				if ( $buys ) {
+					echo '<h3>' . esc_html__( 'Arved', 'sasipea-broneering' ) . '</h3><table class="widefat striped" style="max-width:900px"><thead><tr><th>' . esc_html__( 'Kuupäev', 'sasipea-broneering' ) . '</th><th>' . esc_html__( 'Teenused, tooted ja värvid', 'sasipea-broneering' ) . '</th><th>' . esc_html__( 'Müüja', 'sasipea-broneering' ) . '</th><th>' . esc_html__( 'Summa', 'sasipea-broneering' ) . '</th></tr></thead><tbody>';
+					foreach ( $buys as $p ) {
+						echo '<tr><td><a href="' . esc_url( self::url( 'sb-kassa&arve=' . $p['id'] ) ) . '">' . esc_html( Format::local( $p['paid_at'] )->format( 'd.m.Y H:i' ) ) . '</a></td><td>';
+						foreach ( $p['lines'] as $l ) {
+							echo '<div>' . esc_html( $l ) . '</div>';
+						}
+						echo '</td><td>' . esc_html( $p['staff_name'] ) . '</td><td>' . esc_html( Settings::money( $p['total_cents'] ) ) . '</td></tr>';
+					}
+					echo '</tbody></table>';
+				}
 				$formulas = Colors::client_formulas( $id );
 				echo '<h3>' . esc_html__( 'Värvid', 'sasipea-broneering' ) . '</h3>';
 				if ( ! $formulas ) {

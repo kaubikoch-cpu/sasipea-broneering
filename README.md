@@ -551,3 +551,32 @@ Kaubi soov 04.12.2026: kassas "Müük ilma broneeringuta" arvele peab saama lisa
 ## 0.59.1: pudel ja kott, mitte tuub
 
 Kaubi parandus 04.12.2026: Activator (vesinik) ja Shine on pudelis, Powder (pulber) kotis, ainult muu värv on tuubis. Värvilaos näidatakse pakendi sõna nime järgi (`Colors::pack_kind`, `Colors::pack_word`): "≈ 1,5 pudelit", "≈ 4 kotti", "Mitu pudelit", liikumise märkus "2 pudelit". Tabeli päised on "Pakend" ja "Pakendeid". Andmebaas ei muutu.
+
+## 0.60.0: klient broneeringuta arvel ja arved kliendikaardil
+
+Kaubi soov 04.12.2026: broneeringuta arvele peab saama kliendi panna (otsing telefoni, eesnime või perekonnanimega, või uus klient), et ost jääks kliendi ajalukku; kõik arved jäävad kliendile alles ja näha on, mida ta ostis ja mis värve kasutati. Arve lehel kast "Klient" (`Kassa::client_box()`, `Kassa::handle_client()`, `sb_payments.client_id`, DB 27). Kliendikaardil uus tabel "Arved": kõik makstud arved (broneeringuga ja ilma) ridade kaupa koos toodete, värvide ja grammidega (`Repo::client_purchases()`).
+
+## 0.61.0: arve leht uue paigutusega
+
+Kaubi soov 04.12.2026 (Saloninfra kassa pildi järgi, valik "Paigutus + kastid 1 ja 2"): maksmata arve lehel on üleval klient, arve kuupäev koos märkustega (ei trükita) ja infotekst (trükitakse kviitungile ja läheb kviitungi e-kirja); selle all üks rida teenindaja, otsingu "Otsi toodet või teenust" ja nuppudega Teenus, Materjal, Toode; siis üks arve tabel (Kood, Nimetus, Teenindaja, Hind, Kogus, Kokku), makseviisid ühes reas ja all Tühista, Pane ootele, Kinnita arve. Kood: `Kassa::page_ticket_open()`, `handle_meta()`, `handle_staff()`; DB 28 (`sb_payments.invoice_date`, `notes`, `info_text`). Varasema kuupäevaga arve läheb selle päeva aruandesse; suletud kassaga päeva ei saa valida. KM %, rea soodustus, promokood ja "Muud" jäid teadlikult välja.
+
+## 0.62.0: kinkekaardid
+
+- **Müük.** Arvel on nupp "Kinkekaart": kirjuta summa (vaba) ja lisa arvele. Kood (kujul SK-XXXX-XXXX) tekib siis, kui arve kinnitatakse; kood ja kehtivuse lõpp on kviitungil ja kviitungi e-kirjas. Kaart kehtib 12 kuud.
+- **Vastuvõtt.** Makseviiside hulgas on "Kinkekaart": kirjuta kood, kassa näitab jääki ja kehtivust ning pakub summa. Kasutamata osa jääb kaardile; kui arve on suurem, makstakse ülejäänu muu makseviisiga. Uut kinkekaarti kinkekaardiga osta ei saa.
+- **Nimekiri.** Kassa lehel nupp "Kinkekaardid": kood, müügi kuupäev, klient, summa, jääk, kehtivus ja seis; otsing koodi järgi.
+- **Arvestus.** Kinkekaardi müük on ettemaks, mitte käive: päeva ja kuu aruandes on see eraldi real ("Kinkekaartide müük") ega lähe tasude ega käibemaksu arvestusse. Käive tekib siis, kui kaardiga makstakse (teenus või toode läheb käibesse nagu ikka, makseviis on "Kinkekaart").
+- **Tühistamine.** Makse tühistamisel või arve kustutamisel läheb kinkekaardiga makstud summa kaardile tagasi. Müüdud kinkekaardi rida ei saa eemaldada, kui kaardiga on juba makstud.
+- Andmebaasi versioon 29: tabelid `sb_giftcards` ja `sb_giftcard_uses`, veerg `sb_payments.gift_cents`.
+
+## 0.63.0: Kassa avaneb kohe arve vaates
+
+Kaubi soov 04.12.2026: menüüst "Kassa" avaneb kohe arve (viimane tühi pooleli müük või uus; müüjaks sisselogitud töötaja või viimase arve teenindaja, arvel muudetav). Klient valitakse arvel; kui klienti ei valita, läheb arvele "Eraisik". Arve lehe paremas ülanurgas on menüü "Kassa toimingud": päeva vaade (maksed ja ootel arved), sissemakse või väljamakse, päeva lõpp ja kassa sulgemine, päevalõpu aruanne, kinkekaardid, kuuaruanne. Päeva vaade on aadressil `&paev=1` ja seal on nupp "Uus arve". Tühi arve ei ole enam "pooleli müük". Kui tänane kassa on suletud, avaneb päeva vaade. Kood: `Kassa::default_ticket()`, `ops_menu()`, `wants_new_ticket()`.
+
+## 0.64.0: teenused arvel eraldi ridadel
+
+Kaubi soov 04.12.2026: mitu teenust ei ole arvel enam üks koondrida. Iga teenus on eraldi real oma hinnaga (hind real muudetav), koos broneerimise soodustus on rea all kirjas ja real on nupp "Eemalda". Makstud arvel, kviitungi e-kirjas ja kliendikaardil on teenused samuti eraldi; maksmisel salvestatakse read veergu `sb_payments.service_lines` (DB 30). Kood: `Kassa::service_lines()`, `Kassa::ticket_service_lines()`.
+
+## 0.65.0: arve lehe toonid
+
+Kaubi soov 04.12.2026: arve leht oli liiga ühtlaselt valge. Iga osa on nüüd oma heleda tooniga: klient (liiv), kuupäev ja märkused (helesinine), infotekst (helelilla), lisamise rida (liivakuld), nupud Teenus (roheline), Materjal (lilla), Toode (sinine), Kinkekaart (roosa) ja nende paneelid sama tooniga, tabeli päis ja "Kokku maksta" liivakuld, makseviisid heleroheline kast. Ainult CSS.

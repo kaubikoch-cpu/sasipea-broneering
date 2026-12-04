@@ -276,15 +276,21 @@ final class Install {
   id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   booking_id bigint(20) unsigned NULL,
   staff_id bigint(20) unsigned NOT NULL,
+  client_id bigint(20) unsigned NULL,
   client_name varchar(190) NOT NULL DEFAULT '',
+  invoice_date date NULL,
+  notes text NULL,
+  info_text text NULL,
   service_label varchar(190) NOT NULL DEFAULT '',
   service_cents int(11) NOT NULL DEFAULT 0,
   service_ids varchar(190) NULL,
+  service_lines text NULL,
   total_cents int(11) NOT NULL DEFAULT 0,
   method varchar(10) NULL,
   cash_cents int(11) NOT NULL DEFAULT 0,
   card_cents int(11) NOT NULL DEFAULT 0,
   transfer_cents int(11) NOT NULL DEFAULT 0,
+  gift_cents int(11) NOT NULL DEFAULT 0,
   cash_given_cents int(11) NULL,
   status varchar(10) NOT NULL DEFAULT 'open',
   created_at datetime NOT NULL,
@@ -295,7 +301,38 @@ final class Install {
   emailed_at datetime NULL,
   PRIMARY KEY  (id),
   KEY booking (booking_id),
+  KEY client (client_id),
   KEY status_paid (status,paid_at)
+) ENGINE=InnoDB $c;";
+
+		// Kinkekaardid: kood, algne summa, jääk ja kehtivuse lõpp. sale_id = müügirida, payment_id = arve, millega kaart müüdi.
+		$sql[] = "CREATE TABLE {$t('giftcards')} (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  code varchar(20) NOT NULL,
+  amount_cents int(11) NOT NULL DEFAULT 0,
+  balance_cents int(11) NOT NULL DEFAULT 0,
+  sale_id bigint(20) unsigned NULL,
+  payment_id bigint(20) unsigned NULL,
+  client_id bigint(20) unsigned NULL,
+  sold_at datetime NOT NULL,
+  expires_on date NOT NULL,
+  created_by bigint(20) unsigned NULL,
+  PRIMARY KEY  (id),
+  UNIQUE KEY code (code),
+  KEY sale (sale_id)
+) ENGINE=InnoDB $c;";
+
+		// Kinkekaardi kasutamised: millise arve eest ja kui palju kaardilt maha läks.
+		$sql[] = "CREATE TABLE {$t('giftcard_uses')} (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  card_id bigint(20) unsigned NOT NULL,
+  payment_id bigint(20) unsigned NOT NULL,
+  amount_cents int(11) NOT NULL DEFAULT 0,
+  created_at datetime NOT NULL,
+  created_by bigint(20) unsigned NULL,
+  PRIMARY KEY  (id),
+  KEY card (card_id),
+  KEY payment (payment_id)
 ) ENGINE=InnoDB $c;";
 
 		// Kassapäev: avamine (kes, millal, vahetusraha) ja sulgemine (kes, millal, loetud sularaha, terminali summa).

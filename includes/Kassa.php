@@ -13,10 +13,11 @@ final class Kassa {
 		'cash'     => 'Sularaha',
 		'card'     => 'Kaart',
 		'transfer' => 'Ülekanne',
+		'gift'     => 'Kinkekaart',
 	);
 
 	public static function init(): void {
-		foreach ( array( 'new', 'add', 'remove', 'service', 'pay', 'reopen', 'delete', 'mail', 'open_day', 'close_day', 'reopen_day', 'move', 'move_delete', 'month_csv' ) as $a ) {
+		foreach ( array( 'new', 'add', 'remove', 'service', 'pay', 'reopen', 'delete', 'mail', 'client', 'meta', 'staff', 'gift', 'open_day', 'close_day', 'reopen_day', 'move', 'move_delete', 'month_csv' ) as $a ) {
 			add_action( 'admin_post_sb_kassa_' . $a, array( self::class, 'handle_' . $a ) );
 		}
 	}
@@ -53,7 +54,7 @@ final class Kassa {
 	/**
 	 * Päevalõpu aruande arvud. Puhas funktsioon (testitav).
 	 * Iga makseviisi kohta summa ja tehingute arv (jagatud makse läheb igasse kasutatud makseviisi),
-	 * lisaks käive liigiti: teenused, tooted, materjal.
+	 * lisaks käive liigiti: teenused, tooted, materjal. Müüdud kinkekaardid (giftcard) on ettemaks, mitte käive.
 	 *
 	 * @param list<array> $payments makstud arved
 	 * @param list<array{kind:string,total_cents:int|string}> $sales nende arvete müügiread
@@ -62,7 +63,7 @@ final class Kassa {
 	public static function day_report( array $payments, array $sales ): array {
 		$out           = self::summarize( $payments );
 		$out['counts'] = array_fill_keys( array_keys( self::METHODS ), 0 );
-		$out['kinds']  = array( 'service' => 0, 'product' => 0, 'material' => 0 );
+		$out['kinds']  = array( 'service' => 0, 'product' => 0, 'material' => 0, 'giftcard' => 0 );
 		foreach ( $payments as $p ) {
 			foreach ( self::split( $p ) as $m => $cents ) {
 				++$out['counts'][ $m ];
@@ -70,7 +71,8 @@ final class Kassa {
 			$out['kinds']['service'] += (int) ( $p['service_cents'] ?? 0 );
 		}
 		foreach ( $sales as $s ) {
-			$out['kinds'][ 'material' === ( $s['kind'] ?? '' ) ? 'material' : 'product' ] += (int) $s['total_cents'];
+			$kind = (string) ( $s['kind'] ?? '' );
+			$out['kinds'][ in_array( $kind, array( 'material', 'giftcard' ), true ) ? $kind : 'product' ] += (int) $s['total_cents'];
 		}
 		return $out;
 	}
@@ -86,7 +88,7 @@ final class Kassa {
 	 * @return array{days: array<string,array<string,int>>, total: array<string,int>}
 	 */
 	public static function month_report( array $payments, array $sales, array $moves = array() ): array {
-		$zero = array( 'count' => 0, 'service' => 0, 'material' => 0, 'product' => 0, 'shop' => 0, 'cash' => 0, 'card' => 0, 'transfer' => 0, 'total' => 0, 'in' => 0, 'out' => 0 );
+		$zero = array( 'count' => 0, 'service' => 0, 'material' => 0, 'product' => 0, 'shop' => 0, 'giftcard' => 0, 'cash' => 0, 'card' => 0, 'transfer' => 0, 'gift' => 0, 'total' => 0, 'in' => 0, 'out' => 0 );
 		$days = array();
 		$of   = array();
 		foreach ( $payments as $p ) {
@@ -105,8 +107,8 @@ final class Kassa {
 			if ( null === $day ) {
 				continue;
 			}
-			if ( 'material' === ( $s['kind'] ?? '' ) ) {
-				$k = 'material';
+			if ( in_array( $s['kind'] ?? '', array( 'material', 'giftcard' ), true ) ) {
+				$k = (string) $s['kind'];
 			} else {
 				$k = ( ! empty( $s['woo_order_id'] ) || ! empty( $s['woo_product_id'] ) ) ? 'shop' : 'product';
 			}
@@ -235,7 +237,7 @@ final class Kassa {
 		$cd    = self::cash_day( $day );
 		$today = self::today() === $day;
 		$m     = static fn( int $c ): string => esc_html( Settings::money( $c ) );
-		echo '<div class="sb-k-card sb-k-cash">';
+		echo '<div class="sb-k-card sb-k-cash" id="sb-k-cashbox">';
 		if ( ! $cd ) {
 			if ( ! $today ) {
 				echo '<p style="margin:0">' . esc_html__( 'Sellel päeval kassat ei avatud.', 'sasipea-broneering' ) . '</p></div>';
@@ -441,7 +443,7 @@ final class Kassa {
 		$change = $sum - $total;
 		if ( $change > $parts['cash'] ) {
 			/* translators: %s: amount */
-			return sprintf( __( 'Kaardi ja ülekandega on makstud %s rohkem kui arve summa. Tagasi saab anda ainult sularaha.', 'sasipea-broneering' ), Settings::money( $change - $parts['cash'] ) );
+			return sprintf( __( 'Kaardi, ülekande ja kinkekaardiga on makstud %s rohkem kui arve summa. Tagasi saab anda ainult sularaha.', 'sasipea-broneering' ), Settings::money( $change - $parts['cash'] ) );
 		}
 		$given          = $parts['cash'];
 		$parts['cash'] -= $change;
@@ -536,6 +538,71 @@ final class Kassa {
 		return Colors::decorate_sales( array_map( array( Repo::class, 'sale_out' ), $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . self::t( 'sales' ) . ' WHERE payment_id = %d ORDER BY id', $ticket['id'] ), ARRAY_A ) ) );
 	}
 
+	/** Kas Kassa leht avati ilma täpsustuseta (menüüst): siis näidatakse kohe arvet. Puhas funktsioon (testitav). */
+	public static function wants_new_ticket( array $keys ): bool {
+		return ! array_intersect( array( 'day', 'paev', 'booking', 'arve', 'kuu', 'month', 'aruanne', 'kinkekaardid' ), $keys );
+	}
+
+	/** SQL tingimus (alias p): broneeringuta arvel on juba midagi peal (rida, teenus või klient). Tühi arve ei ole "ootel". */
+	private static function started_sql(): string {
+		return "( ( p.service_ids IS NOT NULL AND p.service_ids <> '' ) OR p.client_id > 0 OR EXISTS ( SELECT 1 FROM " . self::t( 'sales' ) . ' s WHERE s.payment_id = p.id ) )';
+	}
+
+	/**
+	 * Arve, mis avaneb menüüst "Kassa": viimane tühi pooleli müük või uus. Müüjaks sisselogitud töötaja,
+	 * muidu viimase arve teenindaja; arvel saab seda muuta.
+	 */
+	private static function default_ticket(): ?array {
+		global $wpdb;
+		$id = (int) $wpdb->get_var( 'SELECT p.id FROM ' . self::t( 'payments' ) . " p WHERE p.status = 'open' AND p.booking_id IS NULL AND NOT " . self::started_sql() . ' ORDER BY p.id DESC LIMIT 1' );
+		if ( $id ) {
+			return self::ticket( $id );
+		}
+		$staff = Repo::staff_list( true );
+		if ( ! $staff ) {
+			return null;
+		}
+		$ids  = array_column( $staff, 'id' );
+		$uid  = get_current_user_id();
+		$mine = array_values( array_filter( $staff, static fn( $s ) => $uid && (int) $s['user_id'] === $uid ) );
+		$last = (int) $wpdb->get_var( 'SELECT staff_id FROM ' . self::t( 'payments' ) . ' ORDER BY id DESC LIMIT 1' );
+		$pick = $mine ? (int) $mine[0]['id'] : ( in_array( $last, $ids, true ) ? $last : (int) $ids[0] );
+		$wpdb->insert(
+			self::t( 'payments' ),
+			array(
+				'staff_id'      => $pick,
+				'client_name'   => '',
+				'service_label' => '',
+				'service_cents' => 0,
+				'status'        => 'open',
+				'created_at'    => Repo::utc( time() ),
+				'created_by'    => $uid ?: null,
+			)
+		);
+		return self::ticket( (int) $wpdb->insert_id );
+	}
+
+	/** Menüü "Kassa toimingud" arve lehe paremas ülanurgas: päeva vaade, sisse- ja väljamakse, päeva lõpp, aruanded. */
+	private static function ops_menu( int $waiting ): void {
+		$day   = self::today();
+		$items = array(
+			/* translators: %d: number of open tickets */
+			array( 'sb-kassa&paev=1', $waiting ? sprintf( __( 'Päeva vaade: maksed ja ootel arved (%d)', 'sasipea-broneering' ), $waiting ) : __( 'Päeva vaade: maksed ja ootel arved', 'sasipea-broneering' ), '' ),
+			array( 'sb-kassa&paev=1', __( 'Sissemakse või väljamakse', 'sasipea-broneering' ), '#sb-k-cashbox' ),
+			array( 'sb-kassa&day=' . $day . '&aruanne=1', __( 'Päeva lõpp: loe raha ja sulge kassa', 'sasipea-broneering' ), '#sb-k-close' ),
+			array( 'sb-kassa&day=' . $day . '&aruanne=1', __( 'Päevalõpu aruanne', 'sasipea-broneering' ), '' ),
+			array( 'sb-kassa&kinkekaardid=1', __( 'Kinkekaardid', 'sasipea-broneering' ), '' ),
+		);
+		if ( current_user_can( 'sb_manage_settings' ) ) {
+			$items[] = array( 'sb-kassa&kuu=' . substr( $day, 0, 7 ), __( 'Kuuaruanne', 'sasipea-broneering' ), '' );
+		}
+		echo '<details class="sb-k-ops"><summary class="button">' . esc_html__( 'Kassa toimingud', 'sasipea-broneering' ) . ( $waiting ? ' <span class="sb-k-badge">' . (int) $waiting . '</span>' : '' ) . '</summary><div class="sb-k-opslist">';
+		foreach ( $items as $i ) {
+			echo '<a href="' . esc_url( Admin::url( $i[0] ) ) . esc_attr( $i[2] ) . '">' . esc_html( $i[1] ) . '</a>';
+		}
+		echo '</div></details>';
+	}
+
 	private static function day_param(): string {
 		$d = isset( $_GET['day'] ) ? sanitize_text_field( wp_unslash( $_GET['day'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
 		return preg_match( '/^\d{4}-\d{2}-\d{2}$/', $d ) ? $d : ( new \DateTimeImmutable( 'now', Settings::tz() ) )->format( 'Y-m-d' );
@@ -552,6 +619,10 @@ final class Kassa {
 			$ticket = self::ticket_for_booking( (int) $_GET['booking'] ); // phpcs:ignore WordPress.Security.NonceVerification
 		} elseif ( isset( $_GET['arve'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
 			$ticket = self::ticket( (int) $_GET['arve'] ); // phpcs:ignore WordPress.Security.NonceVerification
+		} elseif ( self::wants_new_ticket( array_keys( $_GET ) ) ) { // phpcs:ignore WordPress.Security.NonceVerification
+			// Menüüst "Kassa": kohe avaneb arve. Päeva vaade on menüüs "Kassa toimingud".
+			$cd     = self::cash_day( self::today() );
+			$ticket = $cd && $cd['closed_at'] ? null : self::default_ticket();
 		}
 		echo '<div class="wrap sb-kassa">';
 		self::styles();
@@ -560,6 +631,8 @@ final class Kassa {
 			if ( 'open' === $ticket['status'] && self::needs_opening() ) {
 				self::open_dialog( (int) $ticket['id'] );
 			}
+		} elseif ( isset( $_GET['kinkekaardid'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
+			Giftcards::page();
 		} elseif ( isset( $_GET['kuu'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
 			self::page_month();
 		} elseif ( isset( $_GET['aruanne'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
@@ -598,6 +671,86 @@ final class Kassa {
 			.sb-kassa .sb-k-shop{flex:1 1 260px;position:relative}
 			.sb-kassa .sb-k-shop input{width:100%}
 			.sb-kassa .sb-k-hits{display:block}
+			.sb-kassa .sb-k-toplinks{display:flex;justify-content:space-between;align-items:center;max-width:1200px}
+			.sb-kassa .sb-k-toplinks h1{margin:0}
+			.sb-kassa .sb-k-ops{position:relative}
+			.sb-kassa .sb-k-ops summary{list-style:none;cursor:pointer}
+			.sb-kassa .sb-k-ops summary::-webkit-details-marker{display:none}
+			.sb-kassa .sb-k-ops summary::after{content:" ▾"}
+			.sb-kassa .sb-k-badge{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;background:#b32d2e;color:#fff;font-size:12px;line-height:18px;text-align:center}
+			.sb-kassa .sb-k-opslist{position:absolute;right:0;top:calc(100% + 6px);z-index:50;min-width:290px;padding:6px;border:1px solid #dcdcde;border-radius:10px;background:#fff;box-shadow:0 8px 24px rgba(0,0,0,.12)}
+			.sb-kassa .sb-k-opslist a{display:block;padding:9px 12px;border-radius:6px;color:inherit;text-decoration:none}
+			.sb-kassa .sb-k-opslist a:hover,.sb-kassa .sb-k-opslist a:focus{background:#faf5e8}
+			.sb-kassa .sb-k-head{display:grid;grid-template-columns:1.1fr 1fr 1.2fr;gap:14px;max-width:1200px;margin:0 0 14px;align-items:stretch}
+			.sb-kassa .sb-k-head .sb-k-client{margin-bottom:0}
+			.sb-kassa .sb-k-head textarea,.sb-kassa .sb-k-head input[type=date]{width:100%;margin-top:6px}
+			.sb-kassa .sb-k-head label{display:block}
+			.sb-kassa .sb-k-saved{display:block;min-height:18px;margin-top:4px}
+			.sb-kassa .sb-k-main{max-width:1200px}
+			.sb-kassa .sb-k-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start;margin-bottom:12px}
+			.sb-kassa .sb-k-bar select,.sb-kassa .sb-k-bar input{min-height:40px}
+			.sb-kassa .sb-k-who{display:inline-flex;align-items:center;min-height:40px;padding:0 12px;border:1px solid #dcdcde;border-radius:8px;font-weight:600}
+			.sb-kassa .sb-k-find{flex:1 1 320px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;position:relative}
+			.sb-kassa .sb-k-find input[type=search]{flex:1 1 220px;min-width:0}
+			.sb-kassa .sb-k-find .sb-k-hits{flex:1 0 100%}
+			.sb-kassa .sb-k-qty{display:inline-flex;align-items:center;gap:6px;font-size:13px}
+			.sb-kassa .sb-k-qty input{width:64px;text-align:right}
+			.sb-kassa .sb-k-tabs{display:inline-flex;gap:6px}
+			.sb-kassa .sb-k-tab{min-height:40px;background:#e6cc94;border-color:#d9c086;color:#2b2212}
+			.sb-kassa .sb-k-tab.is-on{background:#0f1114;border-color:#0f1114;color:#fff}
+			.sb-kassa .sb-k-panel{margin:0 0 14px;padding:12px 14px;border:1px solid #e3e1dc;border-radius:8px;background:#faf5e8}
+			.sb-kassa .sb-k-panel h3{margin:0 0 8px}
+			.sb-kassa .sb-k-panel .sb-k-colors{margin:0;padding:0;border:0}
+			.sb-kassa .sb-k-lines .sb-k-svcprice{width:90px;text-align:right}
+			.sb-kassa .sb-k-main .sb-k-total{justify-content:flex-end;gap:24px;border-top:0;margin:10px 0 4px}
+			.sb-kassa .sb-k-payrow{border:0;padding:0;margin:8px 0 0;display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}
+			.sb-kassa .sb-k-payrow legend{padding:0;margin-bottom:6px}
+			.sb-kassa .sb-k-payrow .sb-k-split{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start}
+			.sb-kassa .sb-k-payrow .sb-k-row{flex-direction:row;flex-wrap:wrap;margin:0;max-width:230px}
+			.sb-kassa .sb-k-payrow .sb-k-row label{flex:1 0 100%;font-weight:400;font-size:13px}
+			.sb-kassa .sb-k-payrow .sb-k-left{flex:1 1 220px;margin:0}
+			.sb-kassa .sb-k-payrow .sb-k-giftrow{max-width:400px}
+			.sb-kassa .sb-k-payrow .sb-k-giftrow #sb-k-gift-code{width:130px;text-align:left;text-transform:uppercase}
+			.sb-kassa .sb-k-giftnote{flex:1 0 100%;font-size:13px;color:#50575e}
+			.sb-kassa .sb-k-giftnote.is-ok{color:#1a7f37}
+			.sb-kassa .sb-k-giftnote.is-bad{color:#b32d2e}
+			.sb-kassa .sb-k-foot{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;max-width:1200px;margin-top:16px;padding-top:14px;border-top:1px solid #e3e1dc}
+			.sb-kassa .sb-k-mail{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+			.sb-kassa .sb-k-mail input[type=email]{min-width:230px}
+			.sb-kassa .sb-k-actions{display:flex;gap:8px;align-items:center}
+			.sb-kassa .sb-k-confirm{min-height:44px;padding:0 22px;font-size:15px}
+			.sb-kassa .sb-k-info{margin-top:12px;padding-top:10px;border-top:1px solid #e3e1dc}
+			@media (max-width:900px){.sb-kassa .sb-k-head{grid-template-columns:1fr}}
+			/* Toonid (0.65.0): iga osa oma heleda tooniga, et oleks näha, mis kus on. */
+			.sb-kassa .sb-k-head>.sb-k-card{border-top:4px solid #d9c086;background:#fdf9ef}
+			.sb-kassa .sb-k-head>.sb-k-card.sb-k-c2{border-top-color:#a9c4d6;background:#f3f8fb}
+			.sb-kassa .sb-k-head>.sb-k-card.sb-k-c3{border-top-color:#c9b6d6;background:#f8f5fb}
+			.sb-kassa .sb-k-head>.sb-k-card input,.sb-kassa .sb-k-head>.sb-k-card textarea{background:#fff}
+			.sb-kassa .sb-k-main>.sb-k-bar{margin:-4px -4px 14px;padding:12px;border:1px solid #e6d6ac;border-radius:12px;background:#f6ecd2}
+			.sb-kassa .sb-k-main>.sb-k-bar input,.sb-kassa .sb-k-main>.sb-k-bar select{background:#fff}
+			.sb-kassa .sb-k-tabs .sb-k-tab.button{font-weight:600;border:1px solid transparent}
+			.sb-kassa .sb-k-tabs .sb-k-tab.button[data-panel="sb-k-p-service"]{background:#d5e8d6;border-color:#b5d3b7;color:#1f3d23}
+			.sb-kassa .sb-k-tabs .sb-k-tab.button[data-panel="sb-k-p-material"]{background:#e4dbf0;border-color:#cbbde0;color:#35264d}
+			.sb-kassa .sb-k-tabs .sb-k-tab.button[data-panel="sb-k-p-product"]{background:#d6e6f2;border-color:#b6cfe2;color:#1d3a50}
+			.sb-kassa .sb-k-tabs .sb-k-tab.button[data-panel="sb-k-p-gift"]{background:#f5dcdc;border-color:#e6bdbd;color:#5a2323}
+			.sb-kassa .sb-k-tabs .sb-k-tab.button.is-on{background:#0f1114;border-color:#0f1114;color:#fff}
+			.sb-kassa #sb-k-p-service.sb-k-panel{background:#eef6ee;border-color:#b5d3b7}
+			.sb-kassa #sb-k-p-material.sb-k-panel{background:#f4f0f9;border-color:#cbbde0}
+			.sb-kassa #sb-k-p-product.sb-k-panel{background:#eef5fa;border-color:#b6cfe2}
+			.sb-kassa #sb-k-p-gift.sb-k-panel{background:#fbf0f0;border-color:#e6bdbd}
+			.sb-kassa table.sb-k-lines thead th{background:#efe4c8;color:#2b2212;font-weight:700}
+			.sb-kassa table.sb-k-lines tbody tr:nth-child(even) td{background:#fcfaf4}
+			.sb-kassa .sb-k-main>.sb-k-total{margin:12px 0;padding:12px 16px;border-radius:12px;background:#f6ecd2}
+			.sb-kassa fieldset.sb-k-payrow{margin-top:12px;padding:14px 16px;border:1px solid #c9dcc9;border-radius:12px;background:#f1f7f1}
+			.sb-kassa fieldset.sb-k-payrow legend{float:left;width:100%;font-size:15px}
+			.sb-kassa fieldset.sb-k-payrow .sb-k-row label{font-weight:600}
+			.sb-kassa fieldset.sb-k-payrow input{background:#fff}
+			.sb-kassa .sb-k-foot{padding:14px 16px;border:1px solid #e3e1dc;border-radius:12px;background:#f7f7f5}
+			.sb-kassa fieldset.sb-k-payrow .sb-k-rest.button{background:#fff;border:1px solid #c9dcc9}
+			.sb-kassa fieldset.sb-k-payrow .sb-k-split{gap:10px}
+			.sb-kassa fieldset.sb-k-payrow .sb-k-giftrow{max-width:385px}
+			.sb-kassa fieldset.sb-k-payrow .sb-k-giftrow #sb-k-gift-code{width:112px}
+			.sb-kassa .sb-k-client{margin-bottom:16px}.sb-kassa .sb-k-newclient{margin-top:10px}.sb-kassa .sb-k-newclient summary{cursor:pointer;margin-bottom:8px}
 			.sb-kassa .sb-k-hits button{display:flex;justify-content:space-between;gap:10px;width:100%;margin-top:4px;padding:8px 10px;border:1px solid #c3c4c7;border-radius:6px;background:#fff;text-align:left;font:inherit;cursor:pointer}
 			.sb-kassa .sb-k-hits button:hover,.sb-kassa .sb-k-hits button:focus{border-color:#0f1114;background:#f3f4f6}
 			.sb-kassa .sb-k-hits button[disabled]{opacity:.55;cursor:not-allowed}
@@ -665,15 +818,21 @@ final class Kassa {
 		echo '<h1>' . esc_html__( 'Kassa', 'sasipea-broneering' ) . '</h1>';
 		Admin::notice();
 		echo '<form method="get" class="sb-k-nav sb-noprint"><input type="hidden" name="' . ( Admin::$front ? 'vaade' : 'page' ) . '" value="' . ( Admin::$front ? 'kassa' : 'sb-kassa' ) . '">';
-		echo '<a class="button" href="' . $url( 'day=' . $d->modify( '-1 day' )->format( 'Y-m-d' ) ) . '">‹</a> <label class="screen-reader-text" for="sb-k-day">' . esc_html__( 'Kuupäev', 'sasipea-broneering' ) . '</label><input id="sb-k-day" type="date" name="day" value="' . esc_attr( $day ) . '" onchange="this.form.submit()"> <a class="button" href="' . $url( 'day=' . $d->modify( '+1 day' )->format( 'Y-m-d' ) ) . '">›</a> <strong>' . esc_html( Format::date_long( $d ) ) . '</strong> <a class="button button-primary" style="margin-left:auto" href="' . $url( 'day=' . $day . '&aruanne=1' ) . '">' . esc_html__( 'Päevalõpu aruanne', 'sasipea-broneering' ) . '</a>' . ( current_user_can( 'sb_manage_settings' ) ? ' <a class="button" href="' . $url( 'kuu=' . substr( $day, 0, 7 ) ) . '">' . esc_html__( 'Kuuaruanne', 'sasipea-broneering' ) . '</a>' : '' ) . '</form>';
+		echo '<a class="button" href="' . $url( 'day=' . $d->modify( '-1 day' )->format( 'Y-m-d' ) ) . '">‹</a> <label class="screen-reader-text" for="sb-k-day">' . esc_html__( 'Kuupäev', 'sasipea-broneering' ) . '</label><input id="sb-k-day" type="date" name="day" value="' . esc_attr( $day ) . '" onchange="this.form.submit()"> <a class="button" href="' . $url( 'day=' . $d->modify( '+1 day' )->format( 'Y-m-d' ) ) . '">›</a> <strong>' . esc_html( Format::date_long( $d ) ) . '</strong> <a class="button button-primary" style="margin-left:auto" href="' . esc_url( Admin::url( 'sb-kassa' ) ) . '">' . esc_html__( 'Uus arve', 'sasipea-broneering' ) . '</a> <a class="button" href="' . $url( 'day=' . $day . '&aruanne=1' ) . '">' . esc_html__( 'Päevalõpu aruanne', 'sasipea-broneering' ) . '</a> <a class="button" href="' . $url( 'kinkekaardid=1' ) . '">' . esc_html__( 'Kinkekaardid', 'sasipea-broneering' ) . '</a>' . ( current_user_can( 'sb_manage_settings' ) ? ' <a class="button" href="' . $url( 'kuu=' . substr( $day, 0, 7 ) ) . '">' . esc_html__( 'Kuuaruanne', 'sasipea-broneering' ) . '</a>' : '' ) . '</form>';
 
 		self::cash_box( $day );
 
 		$paid = $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . self::t( 'payments' ) . " WHERE status = 'paid' AND paid_at >= %s AND paid_at < %s ORDER BY paid_at", Repo::utc( $from ), Repo::utc( $to ) ), ARRAY_A );
 		$sum  = self::summarize( $paid );
-		echo '<div class="sb-k-sum"><div class="sb-k-box"><span>' . esc_html__( 'Päeva käive', 'sasipea-broneering' ) . '</span><strong>' . esc_html( Settings::money( $sum['total'] ) ) . '</strong><span>' . esc_html( sprintf( /* translators: %d: count */ _n( '%d makse', '%d makset', $sum['count'], 'sasipea-broneering' ), $sum['count'] ) ) . '</span></div>';
+		// Müüdud kinkekaardid on ettemaks: käibesse lähevad alles siis, kui kaardiga makstakse.
+		$pids = array_map( static fn( $p ) => (int) $p['id'], $paid );
+		$gift_sold = $pids ? (int) $wpdb->get_var( 'SELECT COALESCE(SUM(total_cents),0) FROM ' . self::t( 'sales' ) . " WHERE kind = 'giftcard' AND payment_id IN (" . implode( ',', $pids ) . ')' ) : 0; // phpcs:ignore WordPress.DB.PreparedSQL -- ainult täisarvud.
+		echo '<div class="sb-k-sum"><div class="sb-k-box"><span>' . esc_html__( 'Päeva käive', 'sasipea-broneering' ) . '</span><strong>' . esc_html( Settings::money( $sum['total'] - $gift_sold ) ) . '</strong><span>' . esc_html( sprintf( /* translators: %d: count */ _n( '%d makse', '%d makset', $sum['count'], 'sasipea-broneering' ), $sum['count'] ) ) . '</span></div>';
 		foreach ( self::METHODS as $k => $label ) {
 			echo '<div class="sb-k-box"><span>' . esc_html( $label ) . '</span><strong>' . esc_html( Settings::money( $sum['methods'][ $k ] ) ) . '</strong></div>';
+		}
+		if ( $gift_sold ) {
+			echo '<div class="sb-k-box"><span>' . esc_html__( 'Kinkekaartide müük', 'sasipea-broneering' ) . '</span><strong>' . esc_html( Settings::money( $gift_sold ) ) . '</strong><span>' . esc_html__( 'ettemaks, ei ole käive', 'sasipea-broneering' ) . '</span></div>';
 		}
 		echo '</div>';
 
@@ -702,7 +861,7 @@ final class Kassa {
 			echo '</tbody></table>';
 		}
 
-		$open = $wpdb->get_results( 'SELECT * FROM ' . self::t( 'payments' ) . " WHERE status = 'open' AND booking_id IS NULL ORDER BY id", ARRAY_A );
+		$open = $wpdb->get_results( 'SELECT p.* FROM ' . self::t( 'payments' ) . " p WHERE p.status = 'open' AND p.booking_id IS NULL AND " . self::started_sql() . ' ORDER BY p.id', ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL -- muutujaid pole.
 		if ( $open ) {
 			echo '<h2>' . esc_html__( 'Pooleli müügid ilma broneeringuta', 'sasipea-broneering' ) . '</h2><table class="widefat striped"><tbody>';
 			foreach ( $open as $p ) {
@@ -729,7 +888,7 @@ final class Kassa {
 					'<tr><td>%s</td><td>#%d</td><td>%s</td><td>%s</td><td>%s</td><td class="num">%s</td><td class="num"><a href="%s">%s</a></td></tr>',
 					esc_html( Format::local( $p['paid_at'] )->format( 'H:i' ) ),
 					(int) $p['id'],
-					esc_html( $p['client_name'] ?: __( 'müük ilma broneeringuta', 'sasipea-broneering' ) ),
+					esc_html( $p['client_name'] ?: __( 'Eraisik', 'sasipea-broneering' ) ),
 					esc_html( $staff[ (int) $p['staff_id'] ] ?? '' ),
 					esc_html( self::method_label( $p ) ),
 					esc_html( Settings::money( (int) $p['total_cents'] ) ),
@@ -765,7 +924,7 @@ final class Kassa {
 		// Hoiatus: aruanne ei ole lõplik, kuni päeval on maksmata broneeringuid või pooleli müüke.
 		$paid_bookings = array_map( 'intval', $wpdb->get_col( 'SELECT booking_id FROM ' . self::t( 'payments' ) . " WHERE status = 'paid' AND booking_id IS NOT NULL" ) );
 		$waiting       = count( array_filter( Repo::bookings_between( $from, $to ), static fn( $b ) => 'no_show' !== $b['status'] && ! in_array( (int) $b['id'], $paid_bookings, true ) ) );
-		$open          = (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . self::t( 'payments' ) . " WHERE status = 'open' AND booking_id IS NULL" );
+		$open          = (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . self::t( 'payments' ) . " p WHERE p.status = 'open' AND p.booking_id IS NULL AND " . self::started_sql() ); // phpcs:ignore WordPress.DB.PreparedSQL
 		if ( $waiting || $open ) {
 			$w = array();
 			if ( $waiting ) {
@@ -784,7 +943,7 @@ final class Kassa {
 		foreach ( self::METHODS as $k => $label ) {
 			echo '<tr><td>' . esc_html( $label ) . '</td><td class="num">' . (int) $r['counts'][ $k ] . '</td><td class="num">' . $m( $r['methods'][ $k ] ) . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput
 		}
-		echo '</tbody><tfoot><tr><td>' . esc_html__( 'Päeva käive kokku', 'sasipea-broneering' ) . '</td><td class="num">' . esc_html( sprintf( /* translators: %d: count */ _n( '%d arve', '%d arvet', $r['count'], 'sasipea-broneering' ), $r['count'] ) ) . '</td><td class="num">' . $m( $r['total'] ) . '</td></tr></tfoot></table>'; // phpcs:ignore WordPress.Security.EscapeOutput
+		echo '</tbody><tfoot><tr><td>' . esc_html__( 'Arved kokku', 'sasipea-broneering' ) . '</td><td class="num">' . esc_html( sprintf( /* translators: %d: count */ _n( '%d arve', '%d arvet', $r['count'], 'sasipea-broneering' ), $r['count'] ) ) . '</td><td class="num">' . $m( $r['total'] ) . '</td></tr></tfoot></table>'; // phpcs:ignore WordPress.Security.EscapeOutput
 
 		// 2. Sularaha kassas: vahetusraha, müük ja liikumised.
 		$cd    = self::cash_day( $day );
@@ -849,7 +1008,10 @@ JS;
 		foreach ( $kinds as $k => $label ) {
 			echo '<tr><td>' . esc_html( $label ) . '</td><td class="num">' . $m( $r['kinds'][ $k ] ) . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput
 		}
-		echo '</tbody><tfoot><tr><td>' . esc_html__( 'Kokku', 'sasipea-broneering' ) . '</td><td class="num">' . $m( array_sum( $r['kinds'] ) ) . '</td></tr></tfoot></table>'; // phpcs:ignore WordPress.Security.EscapeOutput
+		echo '</tbody><tfoot><tr><td>' . esc_html__( 'Päeva käive kokku', 'sasipea-broneering' ) . '</td><td class="num">' . $m( array_sum( $r['kinds'] ) - $r['kinds']['giftcard'] ) . '</td></tr></tfoot></table>'; // phpcs:ignore WordPress.Security.EscapeOutput
+		if ( $r['kinds']['giftcard'] || $r['methods']['gift'] ) {
+			echo '<table class="widefat"><tbody><tr><td>' . esc_html__( 'Kinkekaartide müük (ettemaks, ei ole käive)', 'sasipea-broneering' ) . '</td><td class="num">' . $m( $r['kinds']['giftcard'] ) . '</td></tr><tr><td>' . esc_html__( 'Kinkekaardiga tasutud (raha laekus kaardi müügil)', 'sasipea-broneering' ) . '</td><td class="num">' . $m( $r['methods']['gift'] ) . '</td></tr></tbody></table>'; // phpcs:ignore WordPress.Security.EscapeOutput
+		}
 
 		// 5. Kõik maksed ridahaaval: kaardi veergu saab võrrelda terminali tehingute nimekirjaga.
 		echo '<h2>' . esc_html__( 'Maksed', 'sasipea-broneering' ) . '</h2>';
@@ -864,7 +1026,7 @@ JS;
 		echo '<th class="num">' . esc_html__( 'Kokku', 'sasipea-broneering' ) . '</th></tr></thead><tbody>';
 		foreach ( $paid as $p ) {
 			$parts = self::split( $p );
-			echo '<tr><td>' . esc_html( Format::local( $p['paid_at'] )->format( 'H:i' ) ) . '</td><td><a href="' . esc_url( Admin::url( 'sb-kassa&arve=' . (int) $p['id'] ) ) . '">#' . (int) $p['id'] . '</a></td><td>' . esc_html( $p['client_name'] ?: __( 'müük ilma broneeringuta', 'sasipea-broneering' ) ) . '</td>';
+			echo '<tr><td>' . esc_html( Format::local( $p['paid_at'] )->format( 'H:i' ) ) . '</td><td><a href="' . esc_url( Admin::url( 'sb-kassa&arve=' . (int) $p['id'] ) ) . '">#' . (int) $p['id'] . '</a></td><td>' . esc_html( $p['client_name'] ?: __( 'Eraisik', 'sasipea-broneering' ) ) . '</td>';
 			foreach ( array_keys( self::METHODS ) as $k ) {
 				echo '<td class="num">' . ( isset( $parts[ $k ] ) ? $m( $parts[ $k ] ) : '' ) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput
 			}
@@ -904,7 +1066,7 @@ JS;
 		$range = array( $first->format( 'Y-m-d' ), $next->format( 'Y-m-d' ) );
 		$moves = (array) $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . self::t( 'cash_moves' ) . ' WHERE day >= %s AND day < %s ORDER BY day, id', ...$range ), ARRAY_A );
 		$cdays = (array) $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . self::t( 'cash_days' ) . ' WHERE day >= %s AND day < %s ORDER BY day', ...$range ), ARRAY_A );
-		$open  = (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . self::t( 'payments' ) . " WHERE status = 'open'" );
+		$open  = (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . self::t( 'payments' ) . " p WHERE p.status = 'open' AND ( p.booking_id IS NOT NULL OR " . self::started_sql() . ' )' ); // phpcs:ignore WordPress.DB.PreparedSQL
 		return array( 'first' => $first, 'report' => self::month_report( $paid, $sales, $moves ), 'moves' => $moves, 'cash_days' => $cdays, 'open' => $open );
 	}
 
@@ -916,10 +1078,12 @@ JS;
 			'material' => __( 'Materjal', 'sasipea-broneering' ),
 			'product'  => __( 'Tooted', 'sasipea-broneering' ),
 			'shop'     => __( 'Veebipoe tooted', 'sasipea-broneering' ),
+			'giftcard' => __( 'Kinkekaartide müük', 'sasipea-broneering' ),
 			'total'    => __( 'Kokku', 'sasipea-broneering' ),
 			'cash'     => __( 'Sularaha', 'sasipea-broneering' ),
 			'card'     => __( 'Kaart', 'sasipea-broneering' ),
 			'transfer' => __( 'Ülekanne', 'sasipea-broneering' ),
+			'gift'     => __( 'Kinkekaart', 'sasipea-broneering' ),
 		);
 	}
 
@@ -961,14 +1125,23 @@ JS;
 		}
 		echo '<tr class="is-sub"><td>' . esc_html__( 'Salongi käive', 'sasipea-broneering' ) . '</td><td class="num">' . $m( $own ) . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput
 		echo '<tr><td>' . esc_html__( 'Veebipoe laost müüdud tooted (veebipoe tellimused)', 'sasipea-broneering' ) . '</td><td class="num">' . $m( $t['shop'] ) . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput
-		echo '</tbody><tfoot><tr><td>' . esc_html( sprintf( /* translators: %d: count */ _n( 'Kassasse laekus kokku (%d arve)', 'Kassasse laekus kokku (%d arvet)', $t['count'], 'sasipea-broneering' ), $t['count'] ) ) . '</td><td class="num">' . $m( $t['total'] ) . '</td></tr></tfoot></table>'; // phpcs:ignore WordPress.Security.EscapeOutput
+		if ( $t['giftcard'] ) {
+			echo '<tr><td>' . esc_html__( 'Kinkekaartide müük (ettemaks, käive tekib kaardi kasutamisel)', 'sasipea-broneering' ) . '</td><td class="num">' . $m( $t['giftcard'] ) . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput
+		}
+		echo '</tbody><tfoot><tr><td>' . esc_html( sprintf( /* translators: %d: count */ _n( 'Arved kokku (%d arve)', 'Arved kokku (%d arvet)', $t['count'], 'sasipea-broneering' ), $t['count'] ) ) . '</td><td class="num">' . $m( $t['total'] ) . '</td></tr></tfoot></table>'; // phpcs:ignore WordPress.Security.EscapeOutput
 
 		// 2. Makseviisid.
 		echo '<h2>' . esc_html__( 'Laekumine makseviiside kaupa', 'sasipea-broneering' ) . '</h2><table class="widefat"><tbody>';
 		foreach ( self::METHODS as $k => $label ) {
+			if ( 'gift' === $k ) {
+				continue; // kinkekaardiga tasumisel raha ei laeku, see laekus kaardi müügil
+			}
 			echo '<tr><td>' . esc_html( $label ) . '</td><td class="num">' . $m( $t[ $k ] ) . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput
 		}
-		echo '</tbody><tfoot><tr><td>' . esc_html__( 'Kokku', 'sasipea-broneering' ) . '</td><td class="num">' . $m( $t['cash'] + $t['card'] + $t['transfer'] ) . '</td></tr></tfoot></table>'; // phpcs:ignore WordPress.Security.EscapeOutput
+		echo '</tbody><tfoot><tr><td>' . esc_html__( 'Kassasse laekus kokku', 'sasipea-broneering' ) . '</td><td class="num">' . $m( $t['cash'] + $t['card'] + $t['transfer'] ) . '</td></tr></tfoot></table>'; // phpcs:ignore WordPress.Security.EscapeOutput
+		if ( $t['gift'] ) {
+			echo '<p class="description">' . esc_html( sprintf( /* translators: %s: amount */ __( 'Lisaks tasuti kinkekaardiga %s. See raha laekus juba siis, kui kinkekaart müüdi.', 'sasipea-broneering' ), Settings::money( $t['gift'] ) ) ) . '</p>';
+		}
 
 		// 3. Sularaha liikumine kuus.
 		echo '<h2>' . esc_html__( 'Sularaha kassas', 'sasipea-broneering' ) . '</h2><table class="widefat"><tbody>';
@@ -1019,7 +1192,7 @@ JS;
 			}
 			echo '</tbody></table></div>';
 		}
-		echo '<p class="description">' . esc_html__( 'Arvesse lähevad makstud arved makse kuupäeva järgi. Hinnad on lõpphinnad. Veebipoe laost müüdud tooted on veebipoe tellimused ja kuuluvad veebipoe ettevõtte käibesse, kuigi raha laekus siia kassasse. Aruanne on abimaterjal raamatupidajale.', 'sasipea-broneering' ) . '</p></div>';
+		echo '<p class="description">' . esc_html__( 'Arvesse lähevad makstud arved makse kuupäeva järgi. Hinnad on lõpphinnad. Kinkekaardi müük on ettemaks ja läheb käibesse siis, kui kaardiga makstakse. Veebipoe laost müüdud tooted on veebipoe tellimused ja kuuluvad veebipoe ettevõtte käibesse, kuigi raha laekus siia kassasse. Aruanne on abimaterjal raamatupidajale.', 'sasipea-broneering' ) . '</p></div>';
 	}
 
 	/**
@@ -1085,11 +1258,15 @@ JS;
 		$staff = Repo::staff( (int) $t['staff_id'] );
 		$total = $open ? self::total( (int) $t['service_cents'], $sales ) : (int) $t['total_cents'];
 		$when  = $b ? Format::local( $b['start_utc'] ) : null;
-		$back  = Admin::url( 'sb-kassa' . ( $when ? '&day=' . $when->format( 'Y-m-d' ) : '' ) );
+		$back  = Admin::url( 'sb-kassa' . ( $when ? '&day=' . $when->format( 'Y-m-d' ) : ( $open ? '&paev=1' : '' ) ) );
+		if ( $open ) {
+			self::page_ticket_open( $t, $sales, $b, $staff, $total, $back );
+			return;
+		}
 
 		echo '<p class="sb-noprint"><a href="' . esc_url( $back ) . '">‹ ' . esc_html__( 'Tagasi kassasse', 'sasipea-broneering' ) . '</a></p>';
 		/* translators: %d: receipt number */
-		echo '<h1>' . esc_html( $open ? __( 'Arve', 'sasipea-broneering' ) : sprintf( __( 'Kviitung nr %d', 'sasipea-broneering' ), (int) $t['id'] ) ) . ( $open ? '' : ' <span class="sb-k-paid">' . esc_html__( 'Makstud', 'sasipea-broneering' ) . '</span>' ) . '</h1>';
+		echo '<h1>' . esc_html( $open ? __( 'Arve', 'sasipea-broneering' ) : sprintf( __( 'Arve nr %d', 'sasipea-broneering' ), (int) $t['id'] ) ) . ( $open ? '' : ' <span class="sb-k-paid">' . esc_html__( 'Makstud', 'sasipea-broneering' ) . '</span>' ) . '</h1>';
 		Admin::notice();
 		if ( ! $open ) {
 			echo '<p class="sb-k-meta">' . esc_html( $set['from_name'] . ' · ' . $set['salon_address'] . ' · ' . $set['salon_phone'] ) . '</p>';
@@ -1110,11 +1287,13 @@ JS;
 		echo '<div class="sb-k-grid"><div class="sb-k-card"><h2>' . esc_html__( 'Read', 'sasipea-broneering' ) . '</h2>';
 		echo '<table class="widefat"><thead><tr><th>' . esc_html__( 'Nimetus', 'sasipea-broneering' ) . '</th><th class="num">' . esc_html__( 'Kogus', 'sasipea-broneering' ) . '</th><th class="num">' . esc_html__( 'Summa', 'sasipea-broneering' ) . '</th>' . ( $open ? '<th></th>' : '' ) . '</tr></thead><tbody>';
 		if ( self::has_service( $t ) ) {
-			echo '<tr><td><strong>' . esc_html( (string) $t['service_label'] ) . '</strong><br><span class="description">' . esc_html__( 'teenus', 'sasipea-broneering' ) . '</span></td><td class="num">1</td><td class="num">' . esc_html( Settings::money( (int) $t['service_cents'] ) ) . '</td>' . ( $open ? '<td></td>' : '' ) . '</tr>';
+			foreach ( self::ticket_service_lines( $t, $b ) as $l ) {
+				echo '<tr><td><strong>' . esc_html( $l['name'] ) . '</strong><br><span class="description">' . esc_html__( 'teenus', 'sasipea-broneering' ) . '</span></td><td class="num">1</td><td class="num">' . esc_html( Settings::money( $l['cents'] ) ) . '</td>' . ( $open ? '<td></td>' : '' ) . '</tr>';
+			}
 		}
 		foreach ( $sales as $s ) {
 			$tone = $s['tone'] ?? '';
-			echo '<tr' . ( $tone ? ' class="sb-k-' . esc_attr( $tone ) . '"' : '' ) . '><td><span class="sb-k-name">' . esc_html( $s['label'] ) . '</span><br><span class="description">' . esc_html( 'ox' === $tone ? __( 'vesinik', 'sasipea-broneering' ) : ( 'color' === $tone ? __( 'värv', 'sasipea-broneering' ) : '' ) ) . esc_html( $tone ? '' : ( 'material' === $s['kind'] ? __( 'materjal', 'sasipea-broneering' ) : ( $s['woo_order_id'] ? __( 'toode poe laost', 'sasipea-broneering' ) : ( ! empty( $s['woo_pending'] ) ? __( 'toode poe laost, ladu väheneb maksmisel', 'sasipea-broneering' ) : __( 'toode', 'sasipea-broneering' ) ) ) ) ) . '</span></td><td class="num">' . esc_html( $s['qty_label'] ) . '</td><td class="num">' . esc_html( $s['total_label'] ) . '</td>';
+			echo '<tr' . ( $tone ? ' class="sb-k-' . esc_attr( $tone ) . '"' : '' ) . '><td><span class="sb-k-name">' . esc_html( $s['label'] ) . '</span><br><span class="description">' . esc_html( 'ox' === $tone ? __( 'vesinik', 'sasipea-broneering' ) : ( 'color' === $tone ? __( 'värv', 'sasipea-broneering' ) : '' ) ) . esc_html( $tone ? '' : ( Giftcards::KIND === $s['kind'] ? __( 'kinkekaart', 'sasipea-broneering' ) : ( 'material' === $s['kind'] ? __( 'materjal', 'sasipea-broneering' ) : ( $s['woo_order_id'] ? __( 'toode poe laost', 'sasipea-broneering' ) : ( ! empty( $s['woo_pending'] ) ? __( 'toode poe laost, ladu väheneb maksmisel', 'sasipea-broneering' ) : __( 'toode', 'sasipea-broneering' ) ) ) ) ) ) . '</span></td><td class="num">' . esc_html( $s['qty_label'] ) . '</td><td class="num">' . esc_html( $s['total_label'] ) . '</td>';
 			if ( $open ) {
 				echo '<td class="num">';
 				self::form_open( 'remove', 'sb-inline' );
@@ -1127,99 +1306,21 @@ JS;
 		}
 		echo '</tbody></table>';
 
-		if ( $open && ( $b || ! $t['booking_id'] ) ) {
-			self::services_box( $t, $b );
-		}
-		if ( $open && ( $b || ! $t['booking_id'] ) ) {
-			// Värvid ja vesinik: sama otsing ja segusuhe mis päevaplaani broneeringu aknas. Kulu läheb värvilaost maha ja arvele.
-			echo '<link rel="stylesheet" href="' . esc_url( SB_URL . 'assets/css/colors.css?ver=' . SB_VERSION ) . '">'; // phpcs:ignore WordPress.WP.EnqueuedResources -- leht töötab ka töölaual ilma wp_head-ita.
-			echo '<div id="sb-k-colors" class="sb-k-colors sb-noprint" data-rest="' . esc_url( rest_url( 'sasipea/v1/' ) ) . '" data-nonce="' . esc_attr( wp_create_nonce( 'wp_rest' ) ) . '" ' . ( $b ? 'data-booking="' . (int) $b['id'] . '"' : 'data-payment="' . (int) $t['id'] . '"' ) . ' data-colors-url="' . esc_url( Admin::url( 'sb-colors' ) ) . '"><em>' . esc_html__( 'Laen värve…', 'sasipea-broneering' ) . '</em></div>';
-			echo '<script src="' . esc_url( SB_URL . 'assets/js/colors.js?ver=' . SB_VERSION ) . '"></script>'; // phpcs:ignore WordPress.WP.EnqueuedResources
-		}
-		if ( $open ) {
-			// Toodete müük: materjal (värv, vesinik, pulber) lisatakse ülal värvide kastist grammidega, ka ilma broneeringuta arvel.
-			echo '<h3>' . esc_html__( 'Lisa toode', 'sasipea-broneering' ) . '</h3>';
-			self::form_open( 'add', 'sb-k-add' );
-			echo '<input type="hidden" name="arve" value="' . (int) $t['id'] . '">';
-			$own = Repo::products();
-			if ( $own ) {
-				echo '<label>' . esc_html__( 'Toode', 'sasipea-broneering' ) . '<select name="item"><option value="">' . esc_html__( '— vali —', 'sasipea-broneering' ) . '</option>';
-				foreach ( $own as $p ) {
-					printf( '<option value="product:%d">%s (%s)</option>', (int) $p['id'], esc_html( $p['name'] ), esc_html( $p['price_label'] ) );
-				}
-				echo '</select></label>';
-			}
-			if ( Integrations\Woo::enabled() ) {
-				echo '<label class="sb-k-shop">' . esc_html( $own ? __( 'või otsi poest: nimi, triipkood või tootekood', 'sasipea-broneering' ) : __( 'Otsi poest: nimi, triipkood või tootekood', 'sasipea-broneering' ) ) . '<input id="sb-k-shop" name="shop_code" autocomplete="off" placeholder="' . esc_attr__( 'nt šampoon või 4040218838664', 'sasipea-broneering' ) . '" data-rest="' . esc_url( rest_url( 'sasipea/v1/admin/shop-search' ) ) . '" data-nonce="' . esc_attr( wp_create_nonce( 'wp_rest' ) ) . '"><input type="hidden" name="shop_key" id="sb-k-shop-key"><span id="sb-k-shop-list" class="sb-k-hits" role="listbox" aria-live="polite"></span></label>';
-			}
-			echo '<label>' . esc_html__( 'Kogus (tk)', 'sasipea-broneering' ) . '<input name="qty" inputmode="decimal" value="1" style="width:90px" required></label><button class="button" type="submit">' . esc_html__( 'Lisa arvele', 'sasipea-broneering' ) . '</button></form>';
-			if ( Integrations\Woo::enabled() ) {
-				echo '<p class="description">' . esc_html__( 'Poe toote lisamine arvele ladu veel ei muuda. Veebipoodi tehakse tellimus ja ladu väheneb alles siis, kui vajutad "Lõpeta makse". Makstud arve kustutamine tühistab tellimuse ja toode tuleb lattu tagasi.', 'sasipea-broneering' ) . '</p>';
-				$i18n = array(
-					'searching' => __( 'Otsin…', 'sasipea-broneering' ),
-					'none'      => __( 'Sellist toodet poest ei leitud.', 'sasipea-broneering' ),
-					'error'     => __( 'Otsing ebaõnnestus. Proovi uuesti.', 'sasipea-broneering' ),
-				);
-				echo '<script>(function(){var T=' . wp_json_encode( $i18n ) . ';' . <<<'JS'
-var q=document.getElementById('sb-k-shop');if(!q)return;var key=document.getElementById('sb-k-shop-key'),list=document.getElementById('sb-k-shop-list'),timer=null,seq=0,sel=q.form.querySelector('select[name=item]');
-function msg(t){list.textContent='';var e=document.createElement('em');e.textContent=t;list.appendChild(e);}
-function pick(it,btn){key.value=it.key;q.value=it.name;if(sel)sel.value='';[].slice.call(list.children).forEach(function(c){if(c!==btn)list.removeChild(c);});btn.classList.add('sb-k-picked');var n=q.form.querySelector('input[name=qty]');if(n){n.focus();n.select();}}
-function show(items){list.textContent='';if(!items.length){msg(T.none);return;}items.forEach(function(it){var b=document.createElement('button');b.type='button';b.setAttribute('role','option');var a=document.createElement('span');a.textContent=it.name;var m=document.createElement('small');m.textContent=it.price_label+' · '+it.stock_label;b.appendChild(a);b.appendChild(m);if(!it.in_stock)b.disabled=true;b.addEventListener('click',function(){pick(it,b);});list.appendChild(b);});}
-function run(){var v=q.value.trim();key.value='';if(v.length<2){list.textContent='';return;}var my=++seq;msg(T.searching);fetch(q.getAttribute('data-rest')+(q.getAttribute('data-rest').indexOf('?')<0?'?':'&')+'q='+encodeURIComponent(v),{credentials:'same-origin',headers:{'X-WP-Nonce':q.getAttribute('data-nonce')}}).then(function(r){if(!r.ok)throw 0;return r.json();}).then(function(j){if(my===seq)show(Array.isArray(j)?j:[]);}).catch(function(){if(my===seq)msg(T.error);});}
-q.addEventListener('input',function(){clearTimeout(timer);timer=setTimeout(run,350);});
-if(sel)sel.addEventListener('change',function(){if(sel.value){q.value='';key.value='';list.textContent='';}});
-})();</script>
-JS;
-			}
-		}
 		echo '</div>';
 
 		echo '<div class="sb-k-card">';
-		if ( $open ) {
-			echo '<h2>' . esc_html__( 'Makse', 'sasipea-broneering' ) . '</h2>';
-			self::form_open( 'pay' );
-			echo '<input type="hidden" name="arve" value="' . (int) $t['id'] . '">';
-			if ( self::has_service( $t ) ) {
-				echo '<p><label for="sb-k-price"><strong>' . esc_html__( 'Teenuse hind (€)', 'sasipea-broneering' ) . '</strong></label><br><input id="sb-k-price" name="service_price" inputmode="decimal" value="' . esc_attr( number_format( (int) $t['service_cents'] / 100, 2, ',', '' ) ) . '" style="width:120px" data-cents="' . (int) ( $total - (int) $t['service_cents'] ) . '"><span class="description"> ' . esc_html__( 'Muuda, kui teed soodustust või hind erines.', 'sasipea-broneering' ) . '</span></p>';
-			}
-			echo '<div class="sb-k-total"><span>' . esc_html__( 'Kokku maksta', 'sasipea-broneering' ) . '</span><strong id="sb-k-total">' . esc_html( Settings::money( $total ) ) . '</strong></div>';
-			// Kviitung läheb e-postile ainult siis, kui linnuke on märgitud (vaikimisi ei saadeta).
-			echo '<p><label><input type="checkbox" name="send_receipt" value="1"> <strong>' . esc_html__( 'Saada kviitung e-postile', 'sasipea-broneering' ) . '</strong></label><br><label class="screen-reader-text" for="sb-k-email">' . esc_html__( 'Kviitungi e-posti aadress', 'sasipea-broneering' ) . '</label><input id="sb-k-email" type="email" name="email" value="' . esc_attr( (string) ( $b['email'] ?? '' ) ) . '" autocomplete="off" style="width:100%"><span class="description">' . esc_html__( 'Ilma linnukeseta kviitungit ei saadeta. Hiljem saab selle saata kviitungi lehelt.', 'sasipea-broneering' ) . '</span></p>';
-			echo '<fieldset style="border:0;padding:0;margin:0"><legend><strong>' . esc_html__( 'Kuidas klient maksab', 'sasipea-broneering' ) . '</strong></legend><p class="description" style="margin:2px 0 8px">' . esc_html__( 'Kirjuta igale reale summa, mille klient selle makseviisiga annab. Sularaha reale kirjuta see, mis klient tegelikult ulatas (nt 100): kassa arvutab tagasi antava raha.', 'sasipea-broneering' ) . '</p><div class="sb-k-split" id="sb-k-split" data-total="' . (int) $total . '">';
-			foreach ( self::METHODS as $k => $label ) {
-				echo '<div class="sb-k-row"><label for="sb-k-pay-' . esc_attr( $k ) . '">' . esc_html( 'cash' === $k ? __( 'Sularaha (klient andis)', 'sasipea-broneering' ) : $label ) . '</label><input id="sb-k-pay-' . esc_attr( $k ) . '" class="sb-k-part" name="pay_' . esc_attr( $k ) . '" inputmode="decimal" autocomplete="off" placeholder="0"><button type="button" class="button sb-k-rest" data-for="sb-k-pay-' . esc_attr( $k ) . '" aria-label="' . esc_attr( sprintf( /* translators: %s: payment method */ __( 'Kogu jääk: %s', 'sasipea-broneering' ), $label ) ) . '">' . esc_html__( 'Kogu jääk', 'sasipea-broneering' ) . '</button></div>';
-			}
-			echo '</div><div class="sb-k-left" id="sb-k-left" aria-live="polite"><span>' . esc_html__( 'Veel maksta', 'sasipea-broneering' ) . '</span><strong>' . esc_html( Settings::money( $total ) ) . '</strong></div>';
-			echo '</fieldset><button class="button button-primary sb-k-pay" type="submit">' . esc_html__( 'Lõpeta makse', 'sasipea-broneering' ) . '</button></form>';
-			if ( $t['booking_id'] ) {
-				echo '<p class="description">' . esc_html__( 'Makse lõpetamisel märgitakse broneering staatusesse "Kohal" ja teenus läheb tasude arvestusse.', 'sasipea-broneering' ) . '</p>';
-			}
-			$i18n = array(
-				'left' => __( 'Veel maksta', 'sasipea-broneering' ),
-				'done' => __( 'Makstud täpselt', 'sasipea-broneering' ),
-				'back' => __( 'Tagasi anda', 'sasipea-broneering' ),
-				'over' => __( 'Kaardi ja ülekandega liiga palju', 'sasipea-broneering' ),
-			);
-			echo '<script>(function(){var T=' . wp_json_encode( $i18n ) . ';' . <<<'JS'
-var box=document.getElementById('sb-k-split');if(!box)return;
-var price=document.getElementById('sb-k-price'),tot=document.getElementById('sb-k-total'),left=document.getElementById('sb-k-left'),cash=document.getElementById('sb-k-pay-cash'),parts=[].slice.call(box.querySelectorAll('.sb-k-part')),base=parseInt(box.getAttribute('data-total'),10),extra=price?parseInt(price.getAttribute('data-cents'),10):0;
-function cents(v){v=String(v).replace(/\s|€/g,'').replace(',','.');if(v==='')return 0;var n=parseFloat(v);return isNaN(n)||n<0?null:Math.round(n*100);}
-function eur(c){return (c%100?(c/100).toFixed(2).replace('.',','):String(c/100))+' €';}
-function plain(c){return c%100?(c/100).toFixed(2).replace('.',','):String(c/100);}
-function total(){if(!price)return base;var c=cents(price.value);return c===null?base:c+extra;}
-function paid(skip){return parts.reduce(function(a,i){return a+(i===skip?0:(cents(i.value)||0));},0);}
-function state(){var r=total()-paid(null),c=cents(cash.value)||0;if(r>0)return{k:'',t:T.left,v:eur(r),ok:false};if(r===0)return{k:' is-ok',t:T.done,v:'✓',ok:true};if(-r<=c)return{k:' is-ok',t:T.back,v:eur(-r),ok:true};return{k:' is-over',t:T.over,v:eur(-r-c),ok:false};}
-function draw(){var s=state();tot.textContent=eur(total());left.className='sb-k-left'+s.k;left.firstChild.textContent=s.t;left.lastChild.textContent=s.v;return s;}
-parts.forEach(function(i){i.addEventListener('input',draw);});if(price)price.addEventListener('input',draw);
-[].forEach.call(box.querySelectorAll('.sb-k-rest'),function(b){b.addEventListener('click',function(){var i=document.getElementById(b.getAttribute('data-for')),r=total()-paid(i);i.value=r>0?plain(r):'';draw();i.focus();i.select();});});
-box.closest('form').addEventListener('submit',function(e){if(!draw().ok){e.preventDefault();left.className='sb-k-left is-over';left.scrollIntoView({block:'center'});}});
-draw();
-})();</script>
-JS;
-			self::delete_form( $t, $sales );
-		} else {
+		{
 			echo '<div class="sb-k-total" style="border-top:0;padding-top:0;margin-top:0"><span>' . esc_html__( 'Kokku', 'sasipea-broneering' ) . '</span><strong>' . esc_html( Settings::money( $total ) ) . '</strong></div>';
 			echo '<p>' . esc_html__( 'Makseviis', 'sasipea-broneering' ) . ': <strong>' . esc_html( self::method_label( $t ) ) . '</strong></p>';
+			foreach ( Giftcards::uses_for_payment( (int) $t['id'] ) as $u ) {
+				echo '<p>' . esc_html( Giftcards::use_line( $u ) ) . '</p>';
+			}
+			if ( '' !== trim( (string) ( $t['info_text'] ?? '' ) ) ) {
+				echo '<p class="sb-k-info">' . nl2br( esc_html( (string) $t['info_text'] ) ) . '</p>';
+			}
+			if ( '' !== trim( (string) ( $t['notes'] ?? '' ) ) ) {
+				echo '<p class="sb-noprint description"><strong>' . esc_html__( 'Märkused (ei trükita)', 'sasipea-broneering' ) . ':</strong> ' . nl2br( esc_html( (string) $t['notes'] ) ) . '</p>';
+			}
 			$cash = self::split( $t )['cash'] ?? 0;
 			if ( $cash > 0 && null !== $t['cash_given_cents'] && (int) $t['cash_given_cents'] > $cash ) {
 				/* translators: 1: cash given, 2: change */
@@ -1240,6 +1341,278 @@ JS;
 			}
 		}
 		echo '</div></div>';
+	}
+
+	/**
+	 * Maksmata arve leht (0.61.0): üleval klient, arve kuupäev, märkused ja infotekst; selle all üks rida
+	 * teenindaja, otsingu ja nuppudega Teenus / Materjal / Toode; siis arve tabel, makse ja nupud.
+	 */
+	private static function page_ticket_open( array $t, array $sales, ?array $b, ?array $staff, int $total, string $back ): void {
+		global $wpdb;
+		$id      = (int) $t['id'];
+		$waiting = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . self::t( 'payments' ) . " p WHERE p.status = 'open' AND p.booking_id IS NULL AND p.id <> %d AND " . self::started_sql(), $id ) ); // phpcs:ignore WordPress.DB.PreparedSQL
+		/* translators: %d: invoice number */
+		echo '<div class="sb-noprint sb-k-toplinks"><h1>' . esc_html( sprintf( __( 'Arve nr %d', 'sasipea-broneering' ), $id ) ) . '</h1>';
+		self::ops_menu( $waiting );
+		echo '</div>';
+		Admin::notice();
+
+		// --- Päis: klient | kuupäev ja märkused | infotekst ---
+		echo '<div class="sb-k-head">';
+		if ( $t['booking_id'] ) {
+			echo '<div class="sb-k-card"><h2>' . esc_html__( 'Klient', 'sasipea-broneering' ) . '</h2><p style="margin:0"><strong>';
+			if ( $b && ! empty( $b['client_id'] ) ) {
+				echo '<a href="' . esc_url( Admin::url( 'sb-clients&client=' . (int) $b['client_id'] ) ) . '">' . esc_html( (string) $t['client_name'] ) . '</a>';
+			} else {
+				echo esc_html( (string) $t['client_name'] );
+			}
+			echo '</strong></p>';
+			if ( $b ) {
+				echo '<p class="description">' . esc_html( implode( ' · ', array_filter( array( (string) ( $b['phone'] ?? '' ), __( 'Aeg', 'sasipea-broneering' ) . ': ' . Format::local( $b['start_utc'] )->format( 'd.m.Y H:i' ) ) ) ) ) . '</p>';
+			}
+			echo '</div>';
+		} else {
+			self::client_box( $t );
+		}
+		$date = (string) ( $t['invoice_date'] ?? '' ) ?: self::today();
+		echo '<div class="sb-k-card sb-k-c2 sb-noprint"><form method="post" id="sb-k-metaform" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
+		wp_nonce_field( 'sb_kassa_meta' );
+		echo '<input type="hidden" name="action" value="sb_kassa_meta"><input type="hidden" name="arve" value="' . $id . '">';
+		echo '<label for="sb-k-date"><strong>' . esc_html__( 'Arve kuupäev', 'sasipea-broneering' ) . '</strong></label><input id="sb-k-date" type="date" name="invoice_date" value="' . esc_attr( $date ) . '" max="' . esc_attr( self::today() ) . '">';
+		echo '<label for="sb-k-notes" class="screen-reader-text">' . esc_html__( 'Märkused (ei trükita)', 'sasipea-broneering' ) . '</label><textarea id="sb-k-notes" name="notes" rows="2" placeholder="' . esc_attr__( 'Märkused (ei trükita)', 'sasipea-broneering' ) . '">' . esc_textarea( (string) ( $t['notes'] ?? '' ) ) . '</textarea>';
+		echo '</form></div><div class="sb-k-card sb-k-c3 sb-noprint"><label for="sb-k-info"><strong>' . esc_html__( 'Infotekst arvel', 'sasipea-broneering' ) . '</strong></label><textarea id="sb-k-info" form="sb-k-metaform" name="info_text" rows="3" placeholder="' . esc_attr__( 'Tekst, mis trükitakse kviitungile', 'sasipea-broneering' ) . '">' . esc_textarea( (string) ( $t['info_text'] ?? '' ) ) . '</textarea><span class="description sb-k-saved" id="sb-k-meta-state" aria-live="polite"></span>';
+		echo '</div></div>';
+
+		// --- Üks rida: teenindaja, otsing, nupud ---
+		echo '<div class="sb-k-card sb-k-main"><div class="sb-k-bar sb-noprint">';
+		if ( $t['booking_id'] ) {
+			echo '<span class="sb-k-who">' . esc_html( $staff['name'] ?? '' ) . '</span>';
+		} else {
+			self::form_open( 'staff', 'sb-inline' );
+			echo '<input type="hidden" name="arve" value="' . $id . '"><label class="screen-reader-text" for="sb-k-staff">' . esc_html__( 'Teenindaja', 'sasipea-broneering' ) . '</label><select id="sb-k-staff" name="staff_id" onchange="this.form.submit()">';
+			foreach ( Repo::staff_list( true ) as $st ) {
+				echo '<option value="' . (int) $st['id'] . '"' . selected( (int) $st['id'], (int) $t['staff_id'], false ) . '>' . esc_html( $st['name'] ) . '</option>';
+			}
+			echo '</select></form>';
+		}
+		$own      = Repo::products();
+		$woo      = Integrations\Woo::enabled();
+		$services = array();
+		foreach ( Repo::catalog( true ) as $cat ) {
+			foreach ( $cat['services'] as $s ) {
+				$services[] = array( 'id' => (int) $s['id'], 'name' => (string) $s['name'], 'price' => (string) $s['price_label'] );
+			}
+		}
+		$can_service = ! $t['booking_id'] || $b;
+		self::form_open( 'add', 'sb-k-find' );
+		echo '<input type="hidden" name="arve" value="' . $id . '"><input type="hidden" name="item" id="sb-k-item"><input type="hidden" name="shop_key" id="sb-k-shop-key">';
+		echo '<label class="screen-reader-text" for="sb-k-shop">' . esc_html__( 'Otsi toodet või teenust', 'sasipea-broneering' ) . '</label><input id="sb-k-shop" type="search" name="shop_code" autocomplete="off" placeholder="' . esc_attr__( 'Otsi toodet või teenust: nimi, triipkood või kood', 'sasipea-broneering' ) . '"' . ( $woo ? ' data-rest="' . esc_url( rest_url( 'sasipea/v1/admin/shop-search' ) ) . '" data-nonce="' . esc_attr( wp_create_nonce( 'wp_rest' ) ) . '"' : '' ) . '>';
+		echo '<label class="sb-k-qty">' . esc_html__( 'tk', 'sasipea-broneering' ) . '<input name="qty" inputmode="decimal" value="1" aria-label="' . esc_attr__( 'Toote kogus (tk)', 'sasipea-broneering' ) . '"></label>';
+		echo '<span id="sb-k-shop-list" class="sb-k-hits" role="listbox" aria-live="polite"></span></form>';
+		echo '<span class="sb-k-tabs" role="group" aria-label="' . esc_attr__( 'Mida lisad', 'sasipea-broneering' ) . '">';
+		if ( $can_service ) {
+			echo '<button type="button" class="button sb-k-tab" data-panel="sb-k-p-service" aria-expanded="false">' . esc_html__( 'Teenus', 'sasipea-broneering' ) . '</button>';
+			echo '<button type="button" class="button sb-k-tab" data-panel="sb-k-p-material" aria-expanded="false">' . esc_html__( 'Materjal', 'sasipea-broneering' ) . '</button>';
+		}
+		echo '<button type="button" class="button sb-k-tab" data-panel="sb-k-p-product" aria-expanded="false">' . esc_html__( 'Toode', 'sasipea-broneering' ) . '</button>';
+		echo '<button type="button" class="button sb-k-tab" data-panel="sb-k-p-gift" aria-expanded="false">' . esc_html__( 'Kinkekaart', 'sasipea-broneering' ) . '</button></span></div>';
+
+		// --- Paneelid (avanevad nupust) ---
+		if ( $can_service ) {
+			echo '<div id="sb-k-p-service" class="sb-k-panel sb-noprint" hidden>';
+			self::services_box( $t, $b );
+			echo '</div><div id="sb-k-p-material" class="sb-k-panel sb-noprint" hidden>';
+			echo '<link rel="stylesheet" href="' . esc_url( SB_URL . 'assets/css/colors.css?ver=' . SB_VERSION ) . '">'; // phpcs:ignore WordPress.WP.EnqueuedResources -- leht töötab ka töölaual ilma wp_head-ita.
+			echo '<div id="sb-k-colors" class="sb-k-colors" data-rest="' . esc_url( rest_url( 'sasipea/v1/' ) ) . '" data-nonce="' . esc_attr( wp_create_nonce( 'wp_rest' ) ) . '" ' . ( $b ? 'data-booking="' . (int) $b['id'] . '"' : 'data-payment="' . $id . '"' ) . ' data-colors-url="' . esc_url( Admin::url( 'sb-colors' ) ) . '"><em>' . esc_html__( 'Laen värve…', 'sasipea-broneering' ) . '</em></div>';
+			echo '<script src="' . esc_url( SB_URL . 'assets/js/colors.js?ver=' . SB_VERSION ) . '"></script></div>'; // phpcs:ignore WordPress.WP.EnqueuedResources
+		}
+		echo '<div id="sb-k-p-product" class="sb-k-panel sb-noprint" hidden><h3>' . esc_html__( 'Lisa toode', 'sasipea-broneering' ) . '</h3>';
+		if ( $own ) {
+			self::form_open( 'add', 'sb-k-add' );
+			echo '<input type="hidden" name="arve" value="' . $id . '"><label>' . esc_html__( 'Oma toode', 'sasipea-broneering' ) . '<select name="item" required><option value="">' . esc_html__( '— vali —', 'sasipea-broneering' ) . '</option>';
+			foreach ( $own as $p ) {
+				printf( '<option value="product:%d">%s (%s)</option>', (int) $p['id'], esc_html( $p['name'] ), esc_html( $p['price_label'] ) );
+			}
+			echo '</select></label><label>' . esc_html__( 'Kogus (tk)', 'sasipea-broneering' ) . '<input name="qty" inputmode="decimal" value="1" style="width:90px" required></label><button class="button" type="submit">' . esc_html__( 'Lisa arvele', 'sasipea-broneering' ) . '</button></form>';
+		}
+		echo '<p class="description">' . esc_html( $woo ? __( 'Kirjuta ülal otsingusse toote nimi või loe triipkood ja vali toode; kogust saad muuta otsingu kõrval. Poe toote lisamine ladu veel ei muuda: veebipoodi tehakse tellimus ja ladu väheneb alles siis, kui vajutad "Kinnita arve".', 'sasipea-broneering' ) : __( 'Kirjuta ülal otsingusse toote nimi ja vali toode; kogust saad muuta otsingu kõrval.', 'sasipea-broneering' ) ) . '</p></div>';
+
+		echo '<div id="sb-k-p-gift" class="sb-k-panel sb-noprint" hidden><h3>' . esc_html__( 'Müü kinkekaart', 'sasipea-broneering' ) . '</h3>';
+		self::form_open( 'gift', 'sb-k-add' );
+		echo '<input type="hidden" name="arve" value="' . $id . '"><label>' . esc_html__( 'Summa (€)', 'sasipea-broneering' ) . '<input name="amount" inputmode="decimal" autocomplete="off" style="width:110px" required></label><button class="button" type="submit">' . esc_html__( 'Lisa arvele', 'sasipea-broneering' ) . '</button></form>';
+		echo '<p class="description">' . esc_html__( 'Kinkekaardi kood tekib siis, kui vajutad "Kinnita arve". Kood on kviitungil ja selle saab kliendile e-postiga saata. Kaart kehtib 12 kuud.', 'sasipea-broneering' ) . '</p></div>';
+
+		// --- Arve tabel ---
+		$who = (string) ( $staff['name'] ?? '' );
+		echo '<table class="widefat sb-k-lines"><thead><tr><th>' . esc_html__( 'Kood', 'sasipea-broneering' ) . '</th><th>' . esc_html__( 'Nimetus', 'sasipea-broneering' ) . '</th><th>' . esc_html__( 'Teenindaja', 'sasipea-broneering' ) . '</th><th class="num">' . esc_html__( 'Hind', 'sasipea-broneering' ) . '</th><th class="num">' . esc_html__( 'Kogus', 'sasipea-broneering' ) . '</th><th class="num">' . esc_html__( 'Kokku', 'sasipea-broneering' ) . '</th><th></th></tr></thead><tbody>';
+		if ( self::has_service( $t ) ) {
+			$svc_lines = self::ticket_service_lines( $t, $b );
+			$can_drop  = count( $svc_lines ) > ( $t['booking_id'] ? 1 : 0 );
+			foreach ( $svc_lines as $i => $l ) {
+				/* translators: %s: amount */
+				$note = $l['saved'] > 0 ? ' · ' . sprintf( __( 'koos soodustus −%s', 'sasipea-broneering' ), Settings::money( $l['saved'] ) ) : '';
+				echo '<tr><td></td><td><strong>' . esc_html( $l['name'] ) . '</strong><br><span class="description">' . esc_html( __( 'teenus', 'sasipea-broneering' ) . $note ) . '</span></td><td>' . esc_html( $who ) . '</td><td class="num"><input class="sb-k-svcprice" form="sb-k-payform" name="service_part[]" inputmode="decimal" value="' . esc_attr( number_format( $l['cents'] / 100, 2, ',', '' ) ) . '" aria-label="' . esc_attr( sprintf( /* translators: %s: service name */ __( 'Hind (€): %s', 'sasipea-broneering' ), $l['name'] ) ) . '" title="' . esc_attr__( 'Muuda, kui teed soodustust või hind erines.', 'sasipea-broneering' ) . '"><input type="hidden" form="sb-k-payform" name="service_part_name[]" value="' . esc_attr( $l['name'] ) . '"></td><td class="num">1</td><td class="num sb-k-svctotal">' . esc_html( Settings::money( $l['cents'] ) ) . '</td><td class="num sb-noprint">';
+				if ( $can_drop && $l['id'] ) {
+					self::form_open( 'service', 'sb-inline' );
+					echo '<input type="hidden" name="arve" value="' . $id . '"><input type="hidden" name="remove" value="' . (int) $l['id'] . '"><button class="button button-small button-link-delete" type="submit" aria-label="' . esc_attr( sprintf( /* translators: %s: service name */ __( 'Eemalda teenus %s', 'sasipea-broneering' ), $l['name'] ) ) . '">' . esc_html__( 'Eemalda', 'sasipea-broneering' ) . '</button></form>';
+				}
+				echo '</td></tr>';
+			}
+		}
+		foreach ( $sales as $s ) {
+			$tone = $s['tone'] ?? '';
+			$kind = 'ox' === $tone ? __( 'vesinik', 'sasipea-broneering' ) : ( 'color' === $tone ? __( 'värv', 'sasipea-broneering' ) : ( Giftcards::KIND === $s['kind'] ? __( 'kinkekaart, kood tekib arve kinnitamisel', 'sasipea-broneering' ) : ( 'material' === $s['kind'] ? __( 'materjal', 'sasipea-broneering' ) : ( $s['woo_order_id'] ? __( 'toode poe laost', 'sasipea-broneering' ) : ( ! empty( $s['woo_pending'] ) ? __( 'toode poe laost, ladu väheneb maksmisel', 'sasipea-broneering' ) : __( 'toode', 'sasipea-broneering' ) ) ) ) ) );
+			echo '<tr' . ( $tone ? ' class="sb-k-' . esc_attr( $tone ) . '"' : '' ) . '><td>' . esc_html( (string) $s['sku'] ) . '</td><td><span class="sb-k-name">' . esc_html( $s['label'] ) . '</span><br><span class="description">' . esc_html( $kind ) . '</span></td><td>' . esc_html( $who ) . '</td><td class="num">' . esc_html( self::unit_label( $s ) ) . '</td><td class="num">' . esc_html( $s['qty_label'] ) . '</td><td class="num">' . esc_html( $s['total_label'] ) . '</td><td class="num sb-noprint">';
+			self::form_open( 'remove', 'sb-inline' );
+			echo '<input type="hidden" name="arve" value="' . $id . '"><input type="hidden" name="id" value="' . (int) $s['id'] . '"><button class="button button-small button-link-delete" type="submit" aria-label="' . esc_attr( sprintf( /* translators: %s: line name */ __( 'Eemalda rida %s', 'sasipea-broneering' ), $s['label'] ) ) . '">' . esc_html__( 'Eemalda', 'sasipea-broneering' ) . '</button></form></td></tr>';
+		}
+		if ( ! self::has_service( $t ) && ! $sales ) {
+			echo '<tr><td colspan="7">' . esc_html__( 'Arvel pole veel ühtegi rida. Otsi ülal toodet või teenust või vajuta Teenus, Materjal, Toode või Kinkekaart.', 'sasipea-broneering' ) . '</td></tr>';
+		}
+		echo '</tbody></table>';
+		echo '<div class="sb-k-total"><span>' . esc_html__( 'Kokku maksta', 'sasipea-broneering' ) . '</span><strong id="sb-k-total">' . esc_html( Settings::money( $total ) ) . '</strong></div>';
+
+		// --- Makse ---
+		echo '<form method="post" id="sb-k-payform" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
+		wp_nonce_field( 'sb_kassa_pay' );
+		echo '<input type="hidden" name="action" value="sb_kassa_pay"><input type="hidden" name="arve" value="' . $id . '">';
+		echo '<fieldset class="sb-k-payrow"><legend><strong>' . esc_html__( 'Kuidas klient maksab', 'sasipea-broneering' ) . '</strong></legend><div class="sb-k-split" id="sb-k-split" data-total="' . (int) $total . '" data-extra="' . (int) ( $total - (int) $t['service_cents'] ) . '" data-gift-sold="' . (int) Giftcards::sold_cents( $sales ) . '">';
+		foreach ( self::METHODS as $k => $label ) {
+			echo '<div class="sb-k-row' . ( 'gift' === $k ? ' sb-k-giftrow' : '' ) . '"><label for="sb-k-pay-' . esc_attr( $k ) . '">' . esc_html( 'cash' === $k ? __( 'Sularaha (klient andis)', 'sasipea-broneering' ) : $label ) . '</label>';
+			if ( 'gift' === $k ) {
+				echo '<input id="sb-k-gift-code" name="gift_code" autocomplete="off" autocapitalize="characters" placeholder="' . esc_attr__( 'kood', 'sasipea-broneering' ) . '" aria-label="' . esc_attr__( 'Kinkekaardi kood', 'sasipea-broneering' ) . '" data-rest="' . esc_url( rest_url( 'sasipea/v1/admin/giftcard' ) ) . '" data-nonce="' . esc_attr( wp_create_nonce( 'wp_rest' ) ) . '">';
+			}
+			echo '<input id="sb-k-pay-' . esc_attr( $k ) . '" class="sb-k-part" name="pay_' . esc_attr( $k ) . '" inputmode="decimal" autocomplete="off" placeholder="0"><button type="button" class="button sb-k-rest" data-for="sb-k-pay-' . esc_attr( $k ) . '" aria-label="' . esc_attr( sprintf( /* translators: %s: payment method */ __( 'Kogu jääk: %s', 'sasipea-broneering' ), $label ) ) . '">' . esc_html__( 'Kogu jääk', 'sasipea-broneering' ) . '</button>' . ( 'gift' === $k ? '<span id="sb-k-gift-note" class="sb-k-giftnote" aria-live="polite"></span>' : '' ) . '</div>';
+		}
+		echo '</div><div class="sb-k-left" id="sb-k-left" aria-live="polite"><span>' . esc_html__( 'Veel maksta', 'sasipea-broneering' ) . '</span><strong>' . esc_html( Settings::money( $total ) ) . '</strong></div></fieldset>';
+		echo '<p class="description">' . esc_html__( 'Kirjuta igale makseviisile summa. Sularaha juurde kirjuta see, mis klient tegelikult ulatas (nt 100): kassa arvutab tagasi antava raha.', 'sasipea-broneering' ) . ( $t['booking_id'] ? ' ' . esc_html__( 'Kinnitamisel märgitakse broneering staatusesse "Kohal" ja teenus läheb tasude arvestusse.', 'sasipea-broneering' ) : '' ) . '</p>';
+		echo '</form></div>'; // .sb-k-main
+
+		// --- Jalus: kviitung e-postile, Tühista, Pane ootele, Kinnita arve ---
+		$email = (string) ( $b['email'] ?? ( Repo::client( (int) ( $t['client_id'] ?? 0 ) )['email'] ?? '' ) );
+		echo '<div class="sb-k-foot sb-noprint"><div class="sb-k-mail"><label><input type="checkbox" form="sb-k-payform" name="send_receipt" value="1"> ' . esc_html__( 'Saada kviitung e-postiga kliendile', 'sasipea-broneering' ) . '</label> <label class="screen-reader-text" for="sb-k-email">' . esc_html__( 'Kviitungi e-posti aadress', 'sasipea-broneering' ) . '</label><input id="sb-k-email" type="email" form="sb-k-payform" name="email" value="' . esc_attr( $email ) . '" autocomplete="off" placeholder="' . esc_attr__( 'e-posti aadress', 'sasipea-broneering' ) . '"></div>';
+		echo '<div class="sb-k-actions"><button class="button button-link-delete" type="submit" form="sb-k-delform" onclick="return window.confirm(this.getAttribute(\'data-confirm\'))" data-confirm="' . esc_attr__( 'Tühistan arve? Arve read eemaldatakse ja värvid lähevad värvilattu tagasi.', 'sasipea-broneering' ) . '">' . esc_html__( 'Tühista', 'sasipea-broneering' ) . '</button> <a class="button" href="' . esc_url( $back ) . '">' . esc_html__( 'Pane ootele', 'sasipea-broneering' ) . '</a> <button class="button button-primary sb-k-confirm" type="submit" form="sb-k-payform">' . esc_html__( 'Kinnita arve', 'sasipea-broneering' ) . '</button></div></div>';
+		echo '<form method="post" id="sb-k-delform" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
+		wp_nonce_field( 'sb_kassa_delete' );
+		echo '<input type="hidden" name="action" value="sb_kassa_delete"><input type="hidden" name="arve" value="' . $id . '"></form>';
+
+		$i18n = array(
+			'left'      => __( 'Veel maksta', 'sasipea-broneering' ),
+			'done'      => __( 'Makstud täpselt', 'sasipea-broneering' ),
+			'back'      => __( 'Tagasi anda', 'sasipea-broneering' ),
+			'over'      => __( 'Kaardi ja ülekandega liiga palju', 'sasipea-broneering' ),
+			'searching' => __( 'Otsin poest…', 'sasipea-broneering' ),
+			'none'      => __( 'Midagi ei leitud.', 'sasipea-broneering' ),
+			'error'     => __( 'Poe otsing ebaõnnestus. Proovi uuesti.', 'sasipea-broneering' ),
+			'service'   => __( 'teenus', 'sasipea-broneering' ),
+			'product'   => __( 'toode', 'sasipea-broneering' ),
+			'saved'     => __( 'Salvestatud', 'sasipea-broneering' ),
+			'saving'    => __( 'Salvestan…', 'sasipea-broneering' ),
+			'unsaved'   => __( 'Salvestamine ebaõnnestus', 'sasipea-broneering' ),
+			'checking'  => __( 'Kontrollin…', 'sasipea-broneering' ),
+			'giftfail'  => __( 'Koodi ei saanud kontrollida. Proovi uuesti.', 'sasipea-broneering' ),
+		);
+		$data = array(
+			'services' => $can_service ? $services : array(),
+			'own'      => array_map( static fn( $p ) => array( 'id' => (int) $p['id'], 'name' => (string) $p['name'], 'price' => (string) $p['price_label'] ), $own ),
+		);
+		echo '<script>(function(){var T=' . wp_json_encode( $i18n ) . ',D=' . wp_json_encode( $data ) . ';' . <<<'JS'
+/* Makse jaotus */
+var box=document.getElementById('sb-k-split');if(box){
+var prices=[].slice.call(document.querySelectorAll('.sb-k-svcprice')),tot=document.getElementById('sb-k-total'),left=document.getElementById('sb-k-left'),cash=document.getElementById('sb-k-pay-cash'),parts=[].slice.call(box.querySelectorAll('.sb-k-part')),base=parseInt(box.getAttribute('data-total'),10),extra=parseInt(box.getAttribute('data-extra'),10)||0;
+function cents(v){v=String(v).replace(/\s|€/g,'').replace(',','.');if(v==='')return 0;var n=parseFloat(v);return isNaN(n)||n<0?null:Math.round(n*100);}
+function eur(c){return (c%100?(c/100).toFixed(2).replace('.',','):String(c/100))+' €';}
+function plain(c){return c%100?(c/100).toFixed(2).replace('.',','):String(c/100);}
+function total(){if(!prices.length)return base;var sum=0,bad=false;prices.forEach(function(p){var c=cents(p.value);if(c===null)bad=true;else sum+=c;});return bad?base:sum+extra;}
+function paid(skip){return parts.reduce(function(a,i){return a+(i===skip?0:(cents(i.value)||0));},0);}
+function state(){var r=total()-paid(null),c=cents(cash.value)||0;if(r>0)return{k:'',t:T.left,v:eur(r),ok:false};if(r===0)return{k:' is-ok',t:T.done,v:'✓',ok:true};if(-r<=c)return{k:' is-ok',t:T.back,v:eur(-r),ok:true};return{k:' is-over',t:T.over,v:eur(-r-c),ok:false};}
+function draw(){var s=state();tot.textContent=eur(total());prices.forEach(function(p){var c=cents(p.value),cell=p.closest('tr').querySelector('.sb-k-svctotal');if(c!==null&&cell)cell.textContent=eur(c);});left.className='sb-k-left'+s.k;left.firstChild.textContent=s.t;left.lastChild.textContent=s.v;return s;}
+parts.forEach(function(i){i.addEventListener('input',draw);});prices.forEach(function(p){p.addEventListener('input',draw);});
+var gbal=null,sold=parseInt(box.getAttribute('data-gift-sold'),10)||0;
+function giftMax(i){var r=Math.min(total()-paid(i),total()-sold);return gbal===null?r:Math.min(r,gbal);}
+[].forEach.call(box.querySelectorAll('.sb-k-rest'),function(b){b.addEventListener('click',function(){var i=document.getElementById(b.getAttribute('data-for')),r=i.id==='sb-k-pay-gift'?giftMax(i):total()-paid(i);i.value=r>0?plain(r):'';draw();i.focus();i.select();});});
+/* Kinkekaart: koodi kontroll näitab jääki ja pakub summa */
+var gc=document.getElementById('sb-k-gift-code');if(gc){var gn=document.getElementById('sb-k-gift-note'),gi=document.getElementById('sb-k-pay-gift'),gs=0;
+function look(){var v=gc.value.trim();gbal=null;gn.textContent='';gn.className='sb-k-giftnote';if(v.length<4)return;var my=++gs,u=gc.getAttribute('data-rest');gn.textContent=T.checking;
+fetch(u+(u.indexOf('?')<0?'?':'&')+'code='+encodeURIComponent(v),{credentials:'same-origin',headers:{'X-WP-Nonce':gc.getAttribute('data-nonce')}}).then(function(r){if(!r.ok)throw 0;return r.json();}).then(function(j){if(my!==gs)return;gn.textContent=j.message||'';gn.className='sb-k-giftnote '+(j.ok?'is-ok':'is-bad');if(j.ok){gbal=j.balance_cents;if(j.code)gc.value=j.code;if(!gi.value){var r=giftMax(gi);if(r>0){gi.value=plain(r);draw();}}}}).catch(function(){if(my===gs){gn.textContent=T.giftfail;gn.className='sb-k-giftnote is-bad';}});}
+gc.addEventListener('change',look);gc.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();look();}});}
+document.getElementById('sb-k-payform').addEventListener('submit',function(e){if(!draw().ok){e.preventDefault();left.className='sb-k-left is-over';left.scrollIntoView({block:'center'});}});
+draw();}
+/* Paneelid: Teenus / Materjal / Toode */
+var tabs=[].slice.call(document.querySelectorAll('.sb-k-tab'));
+function openPanel(id){tabs.forEach(function(b){var p=document.getElementById(b.getAttribute('data-panel')),on=b.getAttribute('data-panel')===id&&p.hidden;if(p)p.hidden=!on;b.setAttribute('aria-expanded',on?'true':'false');b.classList.toggle('is-on',on);if(on){var f=p.querySelector('select,input:not([type=hidden])');if(id==='sb-k-p-product'&&!D.own.length)f=document.getElementById('sb-k-shop');if(f)setTimeout(function(){f.focus();},60);}});}
+tabs.forEach(function(b){b.addEventListener('click',function(){openPanel(b.getAttribute('data-panel'));try{var p=document.getElementById(b.getAttribute('data-panel'));sessionStorage.setItem('sbKPanel',p&&!p.hidden?p.id:'');}catch(e){}});});
+try{var keep=sessionStorage.getItem('sbKPanel');if(keep&&document.getElementById(keep))openPanel(keep);}catch(e){}
+/* Otsing: teenused ja oma tooted kohe, poe tooted otsinguga */
+var q=document.getElementById('sb-k-shop');if(q){var key=document.getElementById('sb-k-shop-key'),item=document.getElementById('sb-k-item'),list=document.getElementById('sb-k-shop-list'),timer=null,seq=0,rest=q.getAttribute('data-rest');
+function hit(name,small,fn,off){var b=document.createElement('button');b.type='button';b.setAttribute('role','option');var a=document.createElement('span');a.textContent=name;var m=document.createElement('small');m.textContent=small;b.appendChild(a);b.appendChild(m);if(off)b.disabled=true;b.addEventListener('click',fn);list.appendChild(b);}
+function note(t){var e=document.createElement('em');e.textContent=t;e.className='sb-k-note';list.appendChild(e);}
+function local(v){var w=v.toLowerCase().split(/\s+/).filter(Boolean),ok=function(n){n=n.toLowerCase();return w.every(function(x){return n.indexOf(x)!==-1;});},n=0;
+D.services.filter(function(s){return ok(s.name);}).slice(0,6).forEach(function(s){n++;hit(s.name,T.service+' · '+s.price,function(){var f=document.querySelector('#sb-k-p-service select[name=add]');if(!f)return;f.value=String(s.id);if(f.value!==String(s.id))return;f.form.submit();});});
+D.own.filter(function(p){return ok(p.name);}).slice(0,6).forEach(function(p){n++;hit(p.name,T.product+' · '+p.price,function(){item.value='product:'+p.id;key.value='';q.value='';q.form.submit();});});return n;}
+function run(){var v=q.value.trim();key.value='';item.value='';list.textContent='';if(v.length<2)return;var n=local(v);if(!rest){if(!n)note(T.none);return;}var my=++seq;note(T.searching);
+fetch(rest+(rest.indexOf('?')<0?'?':'&')+'q='+encodeURIComponent(v),{credentials:'same-origin',headers:{'X-WP-Nonce':q.getAttribute('data-nonce')}}).then(function(r){if(!r.ok)throw 0;return r.json();}).then(function(j){if(my!==seq)return;var e=list.querySelector('.sb-k-note');if(e)list.removeChild(e);j=Array.isArray(j)?j:[];j.forEach(function(it){hit(it.name,it.price_label+' · '+it.stock_label,function(){key.value=it.key;q.form.submit();},!it.in_stock);});if(!j.length&&!n)note(T.none);}).catch(function(){if(my!==seq)return;var e=list.querySelector('.sb-k-note');if(e)e.textContent=T.error;});}
+q.addEventListener('input',function(){clearTimeout(timer);timer=setTimeout(run,300);});
+q.form.addEventListener('submit',function(e){if(!q.value.trim()&&!key.value&&!item.value)e.preventDefault();});}
+/* Kuupäev, märkused ja infotekst salvestuvad ise */
+var date=document.getElementById('sb-k-date');if(date){var mf=document.getElementById('sb-k-metaform'),info=document.getElementById('sb-k-info'),st=document.getElementById('sb-k-meta-state');
+function save(){var fd=new FormData(mf);fd.set('ajax','1');st.textContent=T.saving;fetch(mf.getAttribute('action'),{method:'POST',body:fd,credentials:'same-origin'}).then(function(r){st.textContent=r.ok?T.saved:T.unsaved;}).catch(function(){st.textContent=T.unsaved;});}
+[date,document.getElementById('sb-k-notes'),info].forEach(function(i){i.addEventListener('change',save);});}
+})();</script>
+JS;
+	}
+
+	/** Rea ühikuhind: materjalil grammi hind, muul tüki hind. */
+	public static function unit_label( array $s ): string {
+		$qty = (float) ( $s['qty'] ?? 0 );
+		if ( $qty <= 0 ) {
+			return '';
+		}
+		$unit = (int) round( (int) $s['total_cents'] / $qty );
+		return 'material' === ( $s['kind'] ?? '' ) ? number_format( (int) $s['total_cents'] / $qty / 100, 2, ',', '' ) . ' €/g' : Settings::money( $unit );
+	}
+
+	/** Arve kuupäev, märkused ja infotekst (salvestub lehel ise). */
+	public static function handle_meta(): void {
+		global $wpdb;
+		Admin::guard( 'sb_manage_bookings', 'sb_kassa_meta' );
+		$t    = self::open_ticket_from_post();
+		$date = Admin::post( 'invoice_date' );
+		$ok   = (bool) preg_match( '/^\d{4}-\d{2}-\d{2}$/', $date ) && $date <= self::today() && false !== strtotime( $date );
+		$wpdb->update(
+			self::t( 'payments' ),
+			array(
+				'invoice_date' => $ok && $date !== self::today() ? $date : null,
+				'notes'        => mb_substr( sanitize_textarea_field( wp_unslash( (string) ( $_POST['notes'] ?? '' ) ) ), 0, 2000 ), // phpcs:ignore WordPress.Security.NonceVerification -- kontrollitud guard()'is.
+				'info_text'    => mb_substr( sanitize_textarea_field( wp_unslash( (string) ( $_POST['info_text'] ?? '' ) ) ), 0, 2000 ), // phpcs:ignore WordPress.Security.NonceVerification
+			),
+			array( 'id' => (int) $t['id'] )
+		);
+		if ( Admin::post( 'ajax' ) ) {
+			status_header( $ok ? 200 : 400 );
+			exit;
+		}
+		Admin::back( 'sb-kassa', array( 'sb_saved' => null, 'arve' => (int) $t['id'] ) );
+	}
+
+	/** Broneeringuta arve teenindaja vahetus: ka arve read ja teenuse hind lähevad uue teenindaja järgi. */
+	public static function handle_staff(): void {
+		global $wpdb;
+		Admin::guard( 'sb_manage_bookings', 'sb_kassa_staff' );
+		$t     = self::open_ticket_from_post();
+		$args  = array( 'sb_saved' => null, 'arve' => (int) $t['id'] );
+		$staff = Repo::staff( (int) Admin::post( 'staff_id' ) );
+		if ( $t['booking_id'] || ! $staff ) {
+			Admin::back( 'sb-kassa', $args + array( 'sb_error' => __( 'Teenindajat ei saa sellel arvel muuta.', 'sasipea-broneering' ) ) );
+		}
+		$data  = array( 'staff_id' => (int) $staff['id'] );
+		$combo = Repo::combo( (string) ( $t['service_ids'] ?? '' ) );
+		if ( $combo ) {
+			$data['service_cents'] = (int) Repo::service_terms( $combo, $staff )['price_cents'];
+		}
+		$wpdb->update( self::t( 'payments' ), $data, array( 'id' => (int) $t['id'] ) );
+		$wpdb->update( self::t( 'sales' ), array( 'staff_id' => (int) $staff['id'] ), array( 'payment_id' => (int) $t['id'] ) );
+		Admin::back( 'sb-kassa', $args );
 	}
 
 	/** Nupp "Kustuta arve": read eemaldatakse ja poe laost müüdud tooted lähevad lattu tagasi. */
@@ -1281,6 +1654,137 @@ JS;
 		}
 		$ids[] = $add;
 		return $ids;
+	}
+
+	/** Broneeringuta arve klient: otsing olemasolevate hulgast (nimi, telefon, e-post) või uus klient. Ost jääb kliendi ajalukku. */
+	private static function client_box( array $t ): void {
+		$c = Repo::client( (int) ( $t['client_id'] ?? 0 ) );
+		echo '<div class="sb-k-card sb-k-client sb-noprint"><h2>' . esc_html__( 'Klient', 'sasipea-broneering' ) . '</h2>';
+		if ( $c ) {
+			self::form_open( 'client', 'sb-inline' );
+			echo '<input type="hidden" name="arve" value="' . (int) $t['id'] . '"><input type="hidden" name="client_id" value="0">';
+			echo '<strong><a href="' . esc_url( Admin::url( 'sb-clients&client=' . (int) $c['id'] ) ) . '">' . esc_html( trim( $c['first_name'] . ' ' . $c['last_name'] ) ) . '</a></strong> <span class="description">' . esc_html( implode( ' · ', array_filter( array( (string) $c['phone'], (string) $c['email'] ) ) ) ) . '</span> ';
+			echo '<button class="button button-small button-link-delete" type="submit">' . esc_html__( 'Eemalda klient arvelt', 'sasipea-broneering' ) . '</button></form>';
+			echo '<p class="description">' . esc_html__( 'Ost jääb selle kliendi ajalukku (Kliendid → kliendi kaart → Arved).', 'sasipea-broneering' ) . '</p></div>';
+			return;
+		}
+		echo '<p class="description" style="margin-top:0">' . esc_html__( 'Vali klient, kui tahad, et ost jääks tema ajalukku. Kui klienti ei vali, läheb arvele Eraisik.', 'sasipea-broneering' ) . '</p>';
+		self::form_open( 'client', 'sb-k-add' );
+		echo '<input type="hidden" name="arve" value="' . (int) $t['id'] . '"><input type="hidden" name="client_id" id="sb-k-client-id" value="">';
+		echo '<label class="sb-k-shop">' . esc_html__( 'Otsi klienti: telefon, eesnimi või perekonnanimi', 'sasipea-broneering' ) . '<input id="sb-k-client-q" type="search" autocomplete="off" placeholder="' . esc_attr__( 'nt Mari või 5551234', 'sasipea-broneering' ) . '" data-rest="' . esc_url( rest_url( 'sasipea/v1/admin/clients' ) ) . '" data-nonce="' . esc_attr( wp_create_nonce( 'wp_rest' ) ) . '"><span id="sb-k-client-list" class="sb-k-hits" role="listbox" aria-live="polite"></span></label></form>';
+		echo '<details class="sb-k-newclient"><summary>' . esc_html__( 'Lisa uus klient', 'sasipea-broneering' ) . '</summary>';
+		self::form_open( 'client', 'sb-k-add' );
+		echo '<input type="hidden" name="arve" value="' . (int) $t['id'] . '"><input type="hidden" name="new" value="1">';
+		echo '<label>' . esc_html__( 'Eesnimi', 'sasipea-broneering' ) . '<input name="first_name" required autocomplete="off"></label><label>' . esc_html__( 'Perekonnanimi', 'sasipea-broneering' ) . '<input name="last_name" autocomplete="off"></label><label>' . esc_html__( 'Telefon', 'sasipea-broneering' ) . '<input name="phone" inputmode="tel" autocomplete="off"></label><label>' . esc_html__( 'E-post', 'sasipea-broneering' ) . '<input name="email" type="email" autocomplete="off"></label>';
+		echo '<button class="button" type="submit">' . esc_html__( 'Lisa klient arvele', 'sasipea-broneering' ) . '</button></form></details></div>';
+		$i18n = array(
+			'searching' => __( 'Otsin…', 'sasipea-broneering' ),
+			'none'      => __( 'Sellist klienti ei leitud. Lisa uus klient allpool.', 'sasipea-broneering' ),
+			'error'     => __( 'Otsing ebaõnnestus. Proovi uuesti.', 'sasipea-broneering' ),
+		);
+		echo '<script>(function(){var T=' . wp_json_encode( $i18n ) . ';' . <<<'JS'
+var q=document.getElementById('sb-k-client-q');if(!q)return;var id=document.getElementById('sb-k-client-id'),list=document.getElementById('sb-k-client-list'),timer=null,seq=0;
+function msg(t){list.textContent='';var e=document.createElement('em');e.textContent=t;list.appendChild(e);}
+function show(items){list.textContent='';if(!items.length){msg(T.none);return;}items.forEach(function(c){var b=document.createElement('button');b.type='button';b.setAttribute('role','option');var a=document.createElement('span');a.textContent=(c.first_name+' '+c.last_name).trim();var m=document.createElement('small');m.textContent=[c.phone,c.email].filter(Boolean).join(' · ');b.appendChild(a);b.appendChild(m);b.addEventListener('click',function(){id.value=c.id;q.form.submit();});list.appendChild(b);});}
+function run(){var v=q.value.trim();if(v.length<2){list.textContent='';return;}var my=++seq;msg(T.searching);var u=q.getAttribute('data-rest');fetch(u+(u.indexOf('?')<0?'?':'&')+'q='+encodeURIComponent(v),{credentials:'same-origin',headers:{'X-WP-Nonce':q.getAttribute('data-nonce')}}).then(function(r){if(!r.ok)throw 0;return r.json();}).then(function(j){if(my===seq)show(Array.isArray(j)?j:[]);}).catch(function(){if(my===seq)msg(T.error);});}
+q.addEventListener('input',function(){clearTimeout(timer);timer=setTimeout(run,300);});
+q.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();var b=list.querySelectorAll('button');if(b.length===1)b[0].click();}});
+})();</script>
+JS;
+	}
+
+	/** Seob broneeringuta arve kliendiga (olemasolev või uus) või eemaldab kliendi arvelt. */
+	public static function handle_client(): void {
+		global $wpdb;
+		Admin::guard( 'sb_manage_bookings', 'sb_kassa_client' );
+		$t    = self::open_ticket_from_post();
+		$args = array( 'sb_saved' => null, 'arve' => (int) $t['id'] );
+		if ( $t['booking_id'] ) {
+			Admin::back( 'sb-kassa', $args + array( 'sb_error' => __( 'Selle arve klient tuleb broneeringult.', 'sasipea-broneering' ) ) );
+		}
+		$id = (int) Admin::post( 'client_id' );
+		if ( Admin::post( 'new' ) ) {
+			$first = sanitize_text_field( Admin::post( 'first_name' ) );
+			$email = sanitize_email( Admin::post( 'email' ) );
+			if ( '' === $first || ( '' !== trim( Admin::post( 'email' ) ) && ! is_email( $email ) ) ) {
+				Admin::back( 'sb-kassa', $args + array( 'sb_error' => __( 'Uuel kliendil peab olema eesnimi; e-post peab olema korrektne või tühi.', 'sasipea-broneering' ) ) );
+			}
+			$id = Repo::upsert_client(
+				array(
+					'first_name' => $first,
+					'last_name'  => sanitize_text_field( Admin::post( 'last_name' ) ),
+					'phone'      => sanitize_text_field( Admin::post( 'phone' ) ),
+					'email'      => $email,
+				)
+			);
+		}
+		$c = $id ? Repo::client( $id ) : null;
+		if ( $id && ! $c ) {
+			Admin::back( 'sb-kassa', $args + array( 'sb_error' => __( 'Klienti ei leitud.', 'sasipea-broneering' ) ) );
+		}
+		$wpdb->update(
+			self::t( 'payments' ),
+			array(
+				'client_id'   => $c ? (int) $c['id'] : null,
+				'client_name' => $c ? mb_substr( trim( $c['first_name'] . ' ' . $c['last_name'] ), 0, 190 ) : '',
+			),
+			array( 'id' => (int) $t['id'] )
+		);
+		Admin::back( 'sb-kassa', $args );
+	}
+
+	/**
+	 * Teenuse read arvel: iga teenus eraldi oma hinnaga. Puhas funktsioon (testitav).
+	 * Kui osade summa ei klapi arve teenuse hinnaga (hinda on käsitsi muudetud), läheb vahe viimasele reale.
+	 *
+	 * @param list<array{id?:int,name:string,cents:int,saved?:int}> $parts
+	 * @return list<array{id:int,name:string,cents:int,saved:int}>
+	 */
+	public static function service_lines( array $parts, int $total, string $fallback ): array {
+		$out = array();
+		foreach ( $parts as $p ) {
+			$out[] = array( 'id' => (int) ( $p['id'] ?? 0 ), 'name' => (string) $p['name'], 'cents' => max( 0, (int) $p['cents'] ), 'saved' => max( 0, (int) ( $p['saved'] ?? 0 ) ) );
+		}
+		if ( ! $out ) {
+			return array( array( 'id' => 0, 'name' => $fallback, 'cents' => max( 0, $total ), 'saved' => 0 ) );
+		}
+		$diff = $total - array_sum( array_column( $out, 'cents' ) );
+		if ( 0 !== $diff ) {
+			$last = count( $out ) - 1;
+			if ( $out[ $last ]['cents'] + $diff < 0 ) {
+				return array( array( 'id' => 0, 'name' => $fallback, 'cents' => max( 0, $total ), 'saved' => 0 ) );
+			}
+			$out[ $last ]['cents'] += $diff;
+			$out[ $last ]['saved']  = 0;
+		}
+		return $out;
+	}
+
+	/** Arve teenuse read: makstud arvel salvestatud read, maksmata arvel teenuste järgi arvutatud. */
+	public static function ticket_service_lines( array $t, ?array $b = null ): array {
+		$label = (string) $t['service_label'];
+		$total = (int) $t['service_cents'];
+		$saved = json_decode( (string) ( $t['service_lines'] ?? '' ), true );
+		if ( 'paid' === $t['status'] ) {
+			return self::service_lines( is_array( $saved ) ? $saved : array(), $total, $label );
+		}
+		$b     = $b ?? ( $t['booking_id'] ? Repo::booking( (int) $t['booking_id'] ) : null );
+		$combo = $b ? Repo::booking_service( $b ) : Repo::combo( (string) ( $t['service_ids'] ?? '' ) );
+		$staff = Repo::staff( (int) $t['staff_id'] );
+		$parts = array();
+		if ( $combo ) {
+			$ids = Repo::ids_of( $combo );
+			foreach ( $combo['parts'] ?? array() as $i => $part ) {
+				$svc     = Repo::service( (int) ( $ids[ $i ] ?? 0 ) );
+				$parts[] = array(
+					'id'    => (int) ( $ids[ $i ] ?? 0 ),
+					'name'  => (string) ( $svc['name'] ?? $label ),
+					'cents' => Pricing::price( (int) $part['price_cents'], (int) ( $staff['discount_pct'] ?? 0 ) ),
+					'saved' => (int) ( $part['saved_cents'] ?? 0 ),
+				);
+			}
+		}
+		return self::service_lines( $parts, $total, $label );
 	}
 
 	/** Kas arvel on teenuse rida: broneeringuga arvel alati, broneeringuta arvel siis, kui teenus on lisatud. */
@@ -1458,6 +1962,19 @@ JS;
 		Admin::back( 'sb-kassa', array( 'sb_saved' => null, 'arve' => (int) $t['id'] ) );
 	}
 
+	/** Kinkekaardi müük: arvele lisatakse rida vaba summaga. Kood tekib arve maksmisel. */
+	public static function handle_gift(): void {
+		Admin::guard( 'sb_manage_bookings', 'sb_kassa_gift' );
+		$t     = self::open_ticket_from_post();
+		$args  = array( 'sb_saved' => null, 'arve' => (int) $t['id'] );
+		$cents = self::parse_money( Admin::post( 'amount' ) );
+		$res   = null === $cents ? new \WP_Error( 'sb_invalid', __( 'Kinkekaardi summa ei ole korrektne.', 'sasipea-broneering' ) ) : Giftcards::add_to_ticket( $t, $cents );
+		if ( is_wp_error( $res ) ) {
+			$args['sb_error'] = $res->get_error_message();
+		}
+		Admin::back( 'sb-kassa', $args );
+	}
+
 	public static function handle_remove(): void {
 		global $wpdb;
 		Admin::guard( 'sb_manage_bookings', 'sb_kassa_remove' );
@@ -1483,13 +2000,35 @@ JS;
 		if ( $today && $today['closed_at'] ) {
 			Admin::back( 'sb-kassa', array( 'sb_saved' => null, 'arve' => (int) $t['id'], 'sb_error' => __( 'Kassa on tänaseks suletud. Makse tegemiseks ava kassa uuesti (Kassa lehel nupp "Ava kassa uuesti").', 'sasipea-broneering' ) ) );
 		}
-		$service = (int) $t['service_cents'];
+		$inv_day = (string) ( $t['invoice_date'] ?? '' );
+		$inv_cd  = '' !== $inv_day && $inv_day < self::today() ? self::cash_day( $inv_day ) : null;
+		if ( $inv_cd && $inv_cd['closed_at'] ) {
+			Admin::back( 'sb-kassa', array( 'sb_saved' => null, 'arve' => (int) $t['id'], 'sb_error' => __( 'Arve kuupäeva kassa on juba suletud. Muuda arve kuupäeva või ava selle päeva kassa uuesti.', 'sasipea-broneering' ) ) );
+		}
+		$service   = (int) $t['service_cents'];
+		$svc_lines = array();
 		if ( self::has_service( $t ) ) {
-			$parsed = self::parse_money( Admin::post( 'service_price' ) );
-			if ( null === $parsed ) {
-				$err = __( 'Teenuse hind ei ole korrektne summa.', 'sasipea-broneering' );
+			// Iga teenus on arvel eraldi real oma hinnaga; teenuse hind kokku on ridade summa.
+			$raw_parts = isset( $_POST['service_part'] ) && is_array( $_POST['service_part'] ) ? array_map( 'sanitize_text_field', wp_unslash( $_POST['service_part'] ) ) : null; // phpcs:ignore WordPress.Security.NonceVerification -- kontrollitud guard()'is.
+			$raw_names = isset( $_POST['service_part_name'] ) && is_array( $_POST['service_part_name'] ) ? array_map( 'sanitize_text_field', wp_unslash( $_POST['service_part_name'] ) ) : array(); // phpcs:ignore WordPress.Security.NonceVerification
+			if ( $raw_parts ) {
+				$service = 0;
+				foreach ( array_values( $raw_parts ) as $i => $v ) {
+					$c = self::parse_money( (string) $v );
+					if ( null === $c ) {
+						$err = __( 'Teenuse hind ei ole korrektne summa.', 'sasipea-broneering' );
+						break;
+					}
+					$service      += $c;
+					$svc_lines[] = array( 'name' => mb_substr( (string) ( array_values( $raw_names )[ $i ] ?? $t['service_label'] ), 0, 190 ), 'cents' => $c );
+				}
 			} else {
-				$service = $parsed;
+				$parsed = self::parse_money( Admin::post( 'service_price' ) );
+				if ( null === $parsed ) {
+					$err = __( 'Teenuse hind ei ole korrektne summa.', 'sasipea-broneering' );
+				} else {
+					$service = $parsed;
+				}
 			}
 		}
 		$sales = self::sales( $t );
@@ -1505,6 +2044,14 @@ JS;
 			$split = self::settle( self::total( $service, $sales ), $raw );
 			$err   = is_string( $split ) ? $split : null;
 		}
+		// Kinkekaardiga makstav osa: kood peab kehtima ja jääki peab jätkuma. Uut kinkekaarti kinkekaardiga osta ei saa.
+		$gift_card = null;
+		$gift      = ! $err ? (int) $split['parts']['gift'] : 0;
+		if ( $gift > 0 ) {
+			$code      = Admin::post( 'gift_code' );
+			$gift_card = '' !== $code ? Giftcards::find( $code ) : null;
+			$err       = '' === $code ? __( 'Kirjuta kinkekaardi kood.', 'sasipea-broneering' ) : Giftcards::check_use( $gift_card, $gift, self::total( $service, $sales ) - Giftcards::sold_cents( $sales ), self::today() );
+		}
 		if ( $err ) {
 			Admin::back( 'sb-kassa', array( 'sb_saved' => null, 'arve' => (int) $t['id'], 'sb_error' => $err ) );
 		}
@@ -1513,24 +2060,40 @@ JS;
 		if ( is_wp_error( $shop ) ) {
 			Admin::back( 'sb-kassa', array( 'sb_saved' => null, 'arve' => (int) $t['id'], 'sb_error' => __( 'Makset ei salvestatud, sest poe tellimuse tegemine ebaõnnestus: ', 'sasipea-broneering' ) . $shop->get_error_message() ) );
 		}
+		if ( $gift_card && ! Giftcards::redeem( (int) $gift_card['id'], (int) $t['id'], $gift ) ) {
+			Admin::back( 'sb-kassa', array( 'sb_saved' => null, 'arve' => (int) $t['id'], 'sb_error' => __( 'Makset ei salvestatud, sest kinkekaardi jääk muutus vahepeal. Kontrolli koodi uuesti.', 'sasipea-broneering' ) ) );
+		}
 		$method = $split['method'];
 		$now    = Repo::utc( time() );
+		// Arve kuupäev: varasema päeva arve läheb selle päeva aruandesse (kellaaeg jääb praegune).
+		$paid_at = $now;
+		$inv     = (string) ( $t['invoice_date'] ?? '' );
+		if ( '' !== $inv && $inv < self::today() ) {
+			$paid_at = Repo::utc( ( new \DateTimeImmutable( $inv . ' ' . wp_date( 'H:i:s' ), Settings::tz() ) )->getTimestamp() );
+		}
 		$wpdb->update(
 			self::t( 'payments' ),
 			array(
 				'service_cents' => $service,
+				'service_lines' => $svc_lines ? wp_json_encode( $svc_lines ) : null,
 				'total_cents'   => self::total( $service, $sales ),
 				'method'        => $method,
 				'cash_cents'    => $split['parts']['cash'],
 				'card_cents'    => $split['parts']['card'],
 				'transfer_cents' => $split['parts']['transfer'],
+				'gift_cents'    => $split['parts']['gift'],
+				// Kliendita müük: arvele läheb "Eraisik".
+				'client_name'   => ! $t['booking_id'] && '' === trim( (string) $t['client_name'] ) ? __( 'Eraisik', 'sasipea-broneering' ) : (string) $t['client_name'],
 				'cash_given_cents' => $split['given'],
 				'status'        => 'paid',
-				'paid_at'       => $now,
+				'paid_at'       => $paid_at,
 				'paid_by'       => get_current_user_id() ?: null,
 			),
 			array( 'id' => (int) $t['id'] )
 		);
+		// Müüdud kinkekaardid saavad nüüd koodi ja kehtivuse (12 kuud arve kuupäevast).
+		$buyer = (int) ( $t['client_id'] ?? 0 ) ?: (int) ( $t['booking_id'] ? ( Repo::booking( (int) $t['booking_id'] )['client_id'] ?? 0 ) : 0 );
+		Giftcards::issue_for_payment( (int) $t['id'], $buyer ?: null, Format::local( $paid_at )->format( 'Y-m-d' ) );
 		if ( $t['booking_id'] ) {
 			$b = Repo::booking( (int) $t['booking_id'] );
 			// Tasu arvestus loeb teenust broneeringu hinna ja staatuse "Kohal" järgi.
@@ -1606,13 +2169,15 @@ JS;
 		$staff = Repo::staff( (int) $t['staff_id'] );
 		$lines = array();
 		if ( self::has_service( $t ) ) {
-			$lines[] = array( 'label' => (string) $t['service_label'], 'qty' => '1', 'total' => Settings::money( (int) $t['service_cents'] ) );
+			foreach ( self::ticket_service_lines( $t ) as $l ) {
+				$lines[] = array( 'label' => $l['name'], 'qty' => '1', 'total' => Settings::money( $l['cents'] ) );
+			}
 		}
 		foreach ( self::sales( $t ) as $s ) {
 			$lines[] = array( 'label' => $s['label'], 'qty' => $s['qty_label'], 'total' => $s['total_label'] );
 		}
 		/* translators: %d: receipt number */
-		$title = sprintf( __( 'Kviitung nr %d', 'sasipea-broneering' ), $id );
+		$title = sprintf( __( 'Arve nr %d', 'sasipea-broneering' ), $id );
 		$head  = array_filter(
 			array(
 				'' !== (string) $t['client_name'] ? __( 'Klient', 'sasipea-broneering' ) . ': ' . $t['client_name'] : '',
@@ -1624,6 +2189,8 @@ JS;
 		$body = '<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.5;color:#222"><h2 style="margin:0 0 4px;font-size:20px">' . esc_html( $title ) . '</h2>'
 			. '<p style="margin:0 0 16px;color:#555">' . esc_html( $set['from_name'] ) . '</p>'
 			. self::receipt_html( array_values( $head ), $lines, Settings::money( (int) $t['total_cents'] ) )
+			. implode( '', array_map( static fn( $u ) => '<p style="margin:10px 0 0">' . esc_html( Giftcards::use_line( $u ) ) . '</p>', Giftcards::uses_for_payment( $id ) ) )
+			. ( '' !== trim( (string) ( $t['info_text'] ?? '' ) ) ? '<p style="margin:14px 0 0">' . nl2br( esc_html( (string) $t['info_text'] ) ) . '</p>' : '' )
 			. '<p style="margin:18px 0 0">' . esc_html__( 'Aitäh, et käisid! Ootame sind tagasi.', 'sasipea-broneering' ) . '</p>'
 			. '<hr style="border:none;border-top:1px solid #ddd;margin:24px 0 12px"><p style="color:#555;font-size:13px;margin:0">' . esc_html( $set['from_name'] . ' · ' . $set['salon_address'] . ' · tel ' . $set['salon_phone'] ) . ' · <a href="https://' . $web . '">' . $web . '</a></p></div>';
 		$ok = wp_mail(
@@ -1646,7 +2213,11 @@ JS;
 		global $wpdb;
 		Admin::guard( 'sb_manage_settings', 'sb_kassa_reopen' );
 		$id = (int) Admin::post( 'arve' );
-		$wpdb->update( self::t( 'payments' ), array( 'status' => 'open', 'method' => null, 'cash_cents' => 0, 'card_cents' => 0, 'transfer_cents' => 0, 'cash_given_cents' => null, 'paid_at' => null, 'paid_by' => null, 'total_cents' => 0, 'emailed_at' => null ), array( 'id' => $id, 'status' => 'paid' ) );
+		$t  = self::ticket( $id );
+		if ( $t && 'paid' === $t['status'] ) {
+			Giftcards::refund_payment( $id ); // kinkekaardiga makstud osa läheb kaardile tagasi
+		}
+		$wpdb->update( self::t( 'payments' ), array( 'status' => 'open', 'method' => null, 'cash_cents' => 0, 'card_cents' => 0, 'transfer_cents' => 0, 'gift_cents' => 0, 'service_lines' => null, 'cash_given_cents' => null, 'paid_at' => null, 'paid_by' => null, 'total_cents' => 0, 'emailed_at' => null ), array( 'id' => $id, 'status' => 'paid' ) );
 		Admin::back( 'sb-kassa', array( 'sb_saved' => null, 'arve' => $id ) );
 	}
 
@@ -1672,6 +2243,7 @@ JS;
 				Admin::back( 'sb-kassa', array( 'sb_saved' => null, 'arve' => (int) $t['id'], 'sb_error' => __( 'Arvet ei kustutatud, sest poe tellimuse tühistamine ebaõnnestus: ', 'sasipea-broneering' ) . $res->get_error_message() ) );
 			}
 		}
+		Giftcards::refund_payment( (int) $t['id'] );
 		$wpdb->delete( self::t( 'payments' ), array( 'id' => (int) $t['id'] ) );
 		if ( $t['booking_id'] ) {
 			Repo::log( (int) $t['booking_id'], 'payment_deleted', array( 'payment' => (int) $t['id'] ) );

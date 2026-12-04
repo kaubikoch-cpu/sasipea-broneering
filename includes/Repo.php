@@ -744,6 +744,11 @@ final class Repo {
 	 */
 	public static function delete_sale( int $id ) {
 		global $wpdb;
+		// Kinkekaardi rida: kaart kustub koos reaga, kui sellega pole veel makstud.
+		$gift = Giftcards::drop_for_sale( $id );
+		if ( is_wp_error( $gift ) ) {
+			return $gift;
+		}
 		$order = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT woo_order_id FROM ' . self::t( 'sales' ) . ' WHERE id = %d', $id ) );
 		if ( $order ) {
 			$res = Integrations\Woo::cancel( $order );
@@ -821,7 +826,7 @@ final class Repo {
 		foreach ( $rows ?: array() as $r ) {
 			$out[ (int) $r['staff_id'] ]['services'][] = $r;
 		}
-		$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . self::t( 'sales' ) . ' WHERE sold_at >= %s AND sold_at < %s ORDER BY sold_at, id', $from, $to ), ARRAY_A );
+		$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . self::t( 'sales' ) . " WHERE kind <> 'giftcard' AND sold_at >= %s AND sold_at < %s ORDER BY sold_at, id", $from, $to ), ARRAY_A );
 		foreach ( $rows as $r ) {
 			$out[ (int) $r['staff_id'] ]['sales'][] = self::sale_out( $r );
 		}
@@ -916,6 +921,46 @@ final class Repo {
 			),
 			ARRAY_A
 		);
+	}
+
+	public static function client( int $id ): ?array {
+		global $wpdb;
+		$r = $id ? $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . self::t( 'clients' ) . ' WHERE id = %d AND anonymized_at IS NULL', $id ), ARRAY_A ) : null;
+		return $r ?: null;
+	}
+
+	/**
+	 * Kliendi kõik makstud arved (broneeringuga ja ilma), uuemad ees: read koos toodete, värvide ja grammidega.
+	 *
+	 * @return list<array{id:int,paid_at:string,staff_name:string,total_cents:int,lines:list<string>}>
+	 */
+	public static function client_purchases( int $client_id ): array {
+		global $wpdb;
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				'SELECT p.*, st.name AS staff_name FROM ' . self::t( 'payments' ) . ' p LEFT JOIN ' . self::t( 'staff' ) . ' st ON st.id = p.staff_id
+				 LEFT JOIN ' . self::t( 'bookings' ) . " b ON b.id = p.booking_id
+				 WHERE ( p.client_id = %d OR b.client_id = %d ) AND p.status = 'paid' ORDER BY p.paid_at DESC",
+				$client_id,
+				$client_id
+			),
+			ARRAY_A
+		);
+		$out = array();
+		foreach ( $rows ?: array() as $p ) {
+			$lines = '' !== (string) $p['service_label'] ? array_column( Kassa::ticket_service_lines( $p ), 'name' ) : array();
+			foreach ( Kassa::sales( $p ) as $s ) {
+				$lines[] = $s['label'] . ' · ' . $s['qty_label'];
+			}
+			$out[] = array(
+				'id'          => (int) $p['id'],
+				'paid_at'     => (string) $p['paid_at'],
+				'staff_name'  => (string) $p['staff_name'],
+				'total_cents' => (int) $p['total_cents'],
+				'lines'       => $lines,
+			);
+		}
+		return $out;
 	}
 
 	public static function add_consent( int $client_id, string $type, bool $granted ): void {
