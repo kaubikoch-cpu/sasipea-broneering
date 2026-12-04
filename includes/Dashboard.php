@@ -231,6 +231,7 @@ final class Dashboard {
 			$add( 'modellid', __( 'Modellid', 'sasipea-broneering' ), 'camera', '', array( ModellidModule::class, 'view_legacy' ) );
 		}
 		if ( $owner ) {
+			$add( 'sotsiaalmeedia', __( 'Sotsiaalmeedia', 'sasipea-broneering' ), 'share', '', array( Social::class, 'page' ) );
 			$add( 'tasud', __( 'Tasud', 'sasipea-broneering' ), 'coins', 'raha', array( Admin::class, 'page_pay' ) );
 			$add( 'kaibemaks', __( 'Käibemaks', 'sasipea-broneering' ), 'percent', 'raha', array( Admin::class, 'page_vat' ) );
 			$add( 'tooted', __( 'Tooted', 'sasipea-broneering' ), 'box', 'raha', array( Admin::class, 'page_products' ) );
@@ -591,7 +592,7 @@ final class Dashboard {
 
 		// Kiirlingid: pehmed pillinupud nendele vaadetele, mida see kasutaja näha tohib.
 		$views = self::views();
-		$quick = array( 'paevaplaan' => 'blue', 'kassa' => 'amber', 'toograafik' => 'green', 'kliendid' => 'purple', 'varviladu' => 'red', 'tasud' => 'purple' );
+		$quick = array( 'paevaplaan' => 'blue', 'kassa' => 'amber', 'toograafik' => 'green', 'kliendid' => 'purple', 'varviladu' => 'red', 'sotsiaalmeedia' => 'blue', 'tasud' => 'purple' );
 		echo '<nav class="sbd-quick" aria-label="' . esc_attr__( 'Kiirlingid', 'sasipea-broneering' ) . '">';
 		foreach ( $quick as $key => $tone ) {
 			if ( isset( $views[ $key ] ) && ( 'tasud' !== $key || ! $manager ) ) {
@@ -714,6 +715,7 @@ final class Dashboard {
 			'drop'     => '<path d="M12 3c3.5 4.2 6 7.4 6 10.5a6 6 0 01-12 0C6 10.4 8.5 7.2 12 3z"/><path d="M9.5 14.5a2.6 2.6 0 002.5 2.5"/>',
 			'logout'   => '<path d="M9 4H5v16h4M15 8l4 4-4 4M19 12H9"/>',
 			'link'     => '<path d="M8 16L18 6M10 6h8v8"/>',
+			'share'    => '<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r=".6"/>',
 		);
 		return '<svg class="sbd-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . ( $paths[ $name ] ?? '' ) . '</svg>';
 	}

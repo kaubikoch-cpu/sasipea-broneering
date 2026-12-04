@@ -369,6 +369,45 @@ final class Install {
   KEY client (client_id)
 ) ENGINE=InnoDB $c;";
 
+		// Sotsiaalmeedia: postituste kalender. media = siia üles laaditud failide (meediateegi) id-d komadega.
+		$sql[] = "CREATE TABLE {$t('social_posts')} (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  account varchar(40) NOT NULL DEFAULT '',
+  post_date date NOT NULL,
+  status varchar(12) NOT NULL DEFAULT 'uus',
+  topic varchar(190) NOT NULL,
+  body text NULL,
+  story varchar(190) NULL,
+  album_url text NULL,
+  image_ref text NULL,
+  note text NULL,
+  media text NULL,
+  published_at datetime NULL,
+  created_at datetime NOT NULL,
+  updated_at datetime NOT NULL,
+  created_by bigint(20) unsigned NULL,
+  PRIMARY KEY  (id),
+  KEY post_date (post_date),
+  KEY account (account)
+) ENGINE=InnoDB $c;";
+
+		// Sotsiaalmeedia: pildid ja videod, mida on vaja teha (need: must|nice).
+		$sql[] = "CREATE TABLE {$t('social_tasks')} (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  account varchar(40) NOT NULL DEFAULT '',
+  title varchar(190) NOT NULL,
+  due_date date NULL,
+  post_date date NULL,
+  need varchar(10) NOT NULL DEFAULT 'must',
+  todo text NULL,
+  format varchar(190) NULL,
+  done tinyint(1) NOT NULL DEFAULT 0,
+  done_at datetime NULL,
+  created_at datetime NOT NULL,
+  PRIMARY KEY  (id),
+  KEY account (account)
+) ENGINE=InnoDB $c;";
+
 		// Töötaja profiilikaart. Rida kuulub juuksuriõpilasele (staff_id) või ainult kasutajale (user_id; juhendaja, omanik).
 		// id_code ja iban on tundlikud: loetakse ainult klassis Profile, kaardi omanikule ja salongi omanikule.
 		$sql[] = "CREATE TABLE {$t('profiles')} (
