@@ -395,6 +395,25 @@ final class Install {
   KEY stock (stock_id)
 ) ENGINE=InnoDB $c;";
 
+		// Inventuur triipkoodiga: üks rida = üks loetud toode (sama kood liidetakse kokku). kind: stock, shop, color, unknown.
+		$sql[] = "CREATE TABLE {$t('inventory_lines')} (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  code varchar(100) NOT NULL,
+  name varchar(190) NOT NULL DEFAULT '',
+  sku varchar(100) NOT NULL DEFAULT '',
+  gtin varchar(50) NOT NULL DEFAULT '',
+  kind varchar(10) NOT NULL DEFAULT 'unknown',
+  stock_id bigint(20) unsigned NOT NULL DEFAULT 0,
+  woo_product_id bigint(20) unsigned NOT NULL DEFAULT 0,
+  woo_variation_id bigint(20) unsigned NOT NULL DEFAULT 0,
+  qty int(11) NOT NULL DEFAULT 0,
+  created_at datetime NOT NULL,
+  updated_at datetime NOT NULL,
+  created_by bigint(20) unsigned NULL,
+  PRIMARY KEY  (id),
+  KEY code (code)
+) ENGINE=InnoDB $c;";
+
 		// Salongi tooted: salongi müügilao toode, mis on võetud salongis kasutusele. Üks rida = üks pakend.
 		// ended_at NULL = kasutuses; muidu maha kantud (sai otsa).
 		$sql[] = "CREATE TABLE {$t('salon_items')} (

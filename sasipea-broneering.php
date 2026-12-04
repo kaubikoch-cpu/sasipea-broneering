@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Sasipea Broneering
  * Description:       Sasipea Akadeemia online-broneerimine ja päevaplaan (asendab Saloninfrat).
- * Version:           0.55.1
+ * Version:           0.57.0
  * Requires at least: 6.2
  * Requires PHP:      8.1
  * Author:            Sasipea Akadeemia
@@ -13,8 +13,8 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'SB_VERSION', '0.55.1' );
-define( 'SB_DB_VERSION', '24' );
+define( 'SB_VERSION', '0.57.0' );
+define( 'SB_DB_VERSION', '25' );
 define( 'SB_FILE', __FILE__ );
 define( 'SB_DIR', plugin_dir_path( __FILE__ ) );
 define( 'SB_URL', plugin_dir_url( __FILE__ ) );
@@ -44,6 +44,7 @@ add_action(
 		SB\Health::init();
 		SB\Rest\PublicController::init();
 		SB\Rest\AdminController::init();
+		SB\Inventory::rest_init();
 		SB\Shortcode::init();
 		SB\Cron::init();
 		SB\Privacy::init();

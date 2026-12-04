@@ -515,3 +515,11 @@ Andmebaas ei muutu. Kood: `Dashboard::hubs()`, `Dashboard::view_hub()`, `Admin::
 ## 0.55.1: kast "Tooted" peidetud, kui pood on ühendatud
 
 Kui veebipood on ühendatud ja plugina oma tootenimekiri on tühi, siis lehel Raha kasti "Tooted" ei näidata (kõik tooted müüakse veebipoe kaudu). Aadress `?vaade=tooted` töötab edasi ja kast tuleb tagasi, kui ühendus eemaldada või oma toode lisada. Vanad müügiread ei muutu.
+
+## 0.57.0: inventuur triipkoodiga
+
+Lao lehel on kolmas valik **Inventuur** (`?vaade=inventuur`). Triipkoodilugejaga skaneeritud kood lisab toote tabelisse; sama toode (sama triipkood või tootekood) liidetakse kokku. Koguse saab ette anda enne skaneerimist ("Mitu tk") või muuta tabelis. Toode leitakse koodi järgi Akadeemia kasutuslaost, värvilaost või veebipoest (ainult lugemine); tundmatule koodile saab kirjutada nime.
+
+Tabel näitab loetud kogust, kasutuslao seisu ja vahet. "Kanna Akadeemia kasutuslao seisuks" paneb loetud kogused kasutuslattu (uued tooted lisatakse, värvid ja nimeta koodid jäävad vahele; soovi korral lähevad lugemata tooted nulli). Tabeli saab alla laadida (CSV Excelile) ja printida. Veebipoe laoseisu inventuur ei muuda.
+
+Andmebaasi versioon 25 lisab tabeli `sb_inventory_lines`. Kood: `includes/Inventory.php`, testid `tests/InventoryTest.php`. Number 0.56.0 on kassa lõime kasutuses.

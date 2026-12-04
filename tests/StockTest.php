@@ -30,9 +30,9 @@ final class StockTest extends TestCase {
 		$this->assertSame( 0, $s['total_cents'] );
 	}
 
-	public function test_lao_valikus_on_kolm_lehte(): void {
+	public function test_lao_valikus_on_neli_lehte(): void {
 		$d = Stock::tabs_def();
-		$this->assertSame( array( 'varvid', 'tooted', 'muuk' ), array_keys( $d ) );
+		$this->assertSame( array( 'varvid', 'tooted', 'muuk', 'inventuur' ), array_keys( $d ) );
 		$this->assertSame( 'kasutus', $d['varvid'][1] );
 		$this->assertSame( 'kasutus', $d['tooted'][1] );
 		$this->assertSame( 'muuk', $d['muuk'][1] );

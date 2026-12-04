@@ -18,6 +18,7 @@ final class Stock {
 			'varvid' => array( 'sb-colors', 'kasutus', __( 'Värvid', 'sasipea-broneering' ) ),
 			'tooted' => array( 'sb-salon-items', 'kasutus', __( 'Tooted ja tarvikud', 'sasipea-broneering' ) ),
 			'muuk'   => array( 'sb-stock-sales', 'muuk', '' ),
+			'inventuur' => array( 'sb-inventory', 'inventuur', '' ),
 		);
 	}
 
@@ -30,7 +31,8 @@ final class Stock {
 		if ( ! isset( $def[ $active ] ) ) {
 			$active = 'varvid';
 		}
-		$use = 'kasutus' === $def[ $active ][1];
+		$group = $def[ $active ][1];
+		$use   = 'kasutus' === $group;
 		echo '<style>
 			.sb-stock-nav{margin:4px 0 14px}
 			.sb-stock-nav .sb-stock-main{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}
@@ -44,7 +46,8 @@ final class Stock {
 		echo '<nav class="sb-stock-nav sb-noprint" aria-label="' . esc_attr__( 'Lao valik', 'sasipea-broneering' ) . '"><div class="sb-stock-main">';
 		$main = array(
 			array( 'sb-colors', $use, __( 'Kasutusladu', 'sasipea-broneering' ) ),
-			array( 'sb-stock-sales', ! $use, __( 'Müügiladu', 'sasipea-broneering' ) ),
+			array( 'sb-stock-sales', 'muuk' === $group, __( 'Müügiladu', 'sasipea-broneering' ) ),
+			array( 'sb-inventory', 'inventuur' === $group, __( 'Inventuur', 'sasipea-broneering' ) ),
 		);
 		foreach ( $main as [ $slug, $on, $label ] ) {
 			echo '<a href="' . esc_url( Admin::url( $slug ) ) . '"' . ( $on ? ' class="is-on" aria-current="true"' : '' ) . '>' . esc_html( $label ) . '</a>';
@@ -52,8 +55,8 @@ final class Stock {
 		echo '</div>';
 		if ( $use ) {
 			echo '<div class="sb-stock-sub">';
-			foreach ( $def as $key => [ $slug, $group, $label ] ) {
-				if ( 'kasutus' === $group ) {
+			foreach ( $def as $key => [ $slug, $g, $label ] ) {
+				if ( 'kasutus' === $g ) {
 					echo '<a href="' . esc_url( Admin::url( $slug ) ) . '"' . ( $key === $active ? ' class="is-on" aria-current="page"' : '' ) . '>' . esc_html( $label ) . '</a>';
 				}
 			}

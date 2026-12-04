@@ -565,6 +565,52 @@ final class SalonItems {
 		Admin::back( 'sb-salon-items' );
 	}
 
+	/** Inventuur: paneb kasutuslao toote seisu täpselt loetud koguseks. */
+	public static function adjust_to( int $stock_id, int $qty, string $note = '' ): void {
+		$st = self::stock_row( $stock_id );
+		if ( $st && $qty >= 0 && $qty !== $st['qty'] ) {
+			self::move( $stock_id, $qty - $st['qty'], 'adjust', $note );
+		}
+	}
+
+	/**
+	 * Inventuur: lisab kasutuslattu toote, mida seal veel pole (või liidab olemasolevale sama poe tootele või nimele).
+	 *
+	 * @param array{name:string,sku?:string,gtin?:string,woo_product_id?:int,woo_variation_id?:int} $data
+	 */
+	public static function add_stock( array $data, int $qty, string $note = '' ): int {
+		global $wpdb;
+		$name = mb_substr( trim( (string) ( $data['name'] ?? '' ) ), 0, 190 );
+		$pid  = (int) ( $data['woo_product_id'] ?? 0 );
+		$vid  = (int) ( $data['woo_variation_id'] ?? 0 );
+		if ( '' === $name || $qty < 0 ) {
+			return 0;
+		}
+		$id = $pid
+			? (int) $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM ' . self::t( 'salon_stock' ) . ' WHERE woo_product_id = %d AND woo_variation_id = %d', $pid, $vid ) ) // phpcs:ignore WordPress.DB.PreparedSQL
+			: (int) $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM ' . self::t( 'salon_stock' ) . ' WHERE woo_product_id = 0 AND name = %s', $name ) ); // phpcs:ignore WordPress.DB.PreparedSQL
+		if ( $id ) {
+			self::adjust_to( $id, $qty, $note );
+			return $id;
+		}
+		$wpdb->insert(
+			self::t( 'salon_stock' ),
+			array(
+				'name'             => $name,
+				'sku'              => mb_substr( (string) ( $data['sku'] ?? '' ), 0, 100 ),
+				'gtin'             => mb_substr( (string) ( $data['gtin'] ?? '' ), 0, 50 ),
+				'woo_product_id'   => $pid,
+				'woo_variation_id' => $vid,
+				'price_cents'      => max( 0, (int) ( $data['price_cents'] ?? 0 ) ),
+			)
+		);
+		$id = (int) $wpdb->insert_id;
+		if ( $id && $qty > 0 ) {
+			self::move( $id, $qty, 'in', $note );
+		}
+		return $id;
+	}
+
 	public static function handle_take(): void {
 		Admin::guard( 'sb_manage_bookings', 'sb_salon_take' );
 		$k  = self::parse_key( Admin::post( 'shop_key' ) );

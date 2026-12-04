@@ -208,7 +208,8 @@ final class Dashboard {
 			$add( 'varviladu', __( 'Ladu', 'sasipea-broneering' ), 'drop', '', array( Colors::class, 'page' ) );
 			$add( 'salongi-tooted', __( 'Ladu', 'sasipea-broneering' ), 'bottle', '', array( SalonItems::class, 'page' ) );
 			$add( 'muugiladu', __( 'Ladu', 'sasipea-broneering' ), 'box', '', array( Stock::class, 'page_sales' ) );
-			foreach ( array( 'varviladu', 'salongi-tooted', 'muugiladu' ) as $key ) {
+			$add( 'inventuur', __( 'Ladu', 'sasipea-broneering' ), 'box', '', array( Inventory::class, 'page' ) );
+			foreach ( array( 'varviladu', 'salongi-tooted', 'muugiladu', 'inventuur' ) as $key ) {
 				$v[ $key ]['parent'] = 'ladu';
 			}
 		}
