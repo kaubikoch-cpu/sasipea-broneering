@@ -1123,21 +1123,21 @@ JS;
 			echo '</tr>';
 		}
 		if ( ! $t['booking_id'] && ! $sales ) {
-			echo '<tr><td colspan="4">' . esc_html__( 'Arvel pole veel ühtegi rida. Lisa allpool toode.', 'sasipea-broneering' ) . '</td></tr>';
+			echo '<tr><td colspan="4">' . esc_html__( 'Arvel pole veel ühtegi rida. Lisa allpool materjal (värv, vesinik) või toode.', 'sasipea-broneering' ) . '</td></tr>';
 		}
 		echo '</tbody></table>';
 
 		if ( $open && $b ) {
 			self::services_box( $t, $b );
 		}
-		if ( $open && $b ) {
+		if ( $open && ( $b || ! $t['booking_id'] ) ) {
 			// Värvid ja vesinik: sama otsing ja segusuhe mis päevaplaani broneeringu aknas. Kulu läheb värvilaost maha ja arvele.
 			echo '<link rel="stylesheet" href="' . esc_url( SB_URL . 'assets/css/colors.css?ver=' . SB_VERSION ) . '">'; // phpcs:ignore WordPress.WP.EnqueuedResources -- leht töötab ka töölaual ilma wp_head-ita.
-			echo '<div id="sb-k-colors" class="sb-k-colors sb-noprint" data-rest="' . esc_url( rest_url( 'sasipea/v1/' ) ) . '" data-nonce="' . esc_attr( wp_create_nonce( 'wp_rest' ) ) . '" data-booking="' . (int) $b['id'] . '" data-colors-url="' . esc_url( Admin::url( 'sb-colors' ) ) . '"><em>' . esc_html__( 'Laen värve…', 'sasipea-broneering' ) . '</em></div>';
+			echo '<div id="sb-k-colors" class="sb-k-colors sb-noprint" data-rest="' . esc_url( rest_url( 'sasipea/v1/' ) ) . '" data-nonce="' . esc_attr( wp_create_nonce( 'wp_rest' ) ) . '" ' . ( $b ? 'data-booking="' . (int) $b['id'] . '"' : 'data-payment="' . (int) $t['id'] . '"' ) . ' data-colors-url="' . esc_url( Admin::url( 'sb-colors' ) ) . '"><em>' . esc_html__( 'Laen värve…', 'sasipea-broneering' ) . '</em></div>';
 			echo '<script src="' . esc_url( SB_URL . 'assets/js/colors.js?ver=' . SB_VERSION ) . '"></script>'; // phpcs:ignore WordPress.WP.EnqueuedResources
 		}
 		if ( $open ) {
-			// Ainult toodete müük: materjal (värv, vesinik, pulber) lisatakse ülal värvide kastist grammidega.
+			// Toodete müük: materjal (värv, vesinik, pulber) lisatakse ülal värvide kastist grammidega, ka ilma broneeringuta arvel.
 			echo '<h3>' . esc_html__( 'Lisa toode', 'sasipea-broneering' ) . '</h3>';
 			self::form_open( 'add', 'sb-k-add' );
 			echo '<input type="hidden" name="arve" value="' . (int) $t['id'] . '">';
