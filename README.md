@@ -484,3 +484,10 @@ Kaubi otsus 04.12.2026 õhtul: Akadeemias müüdavad ja kasutatavad Fuente toote
 - Andmebaasi versioon 24: tabelis `sb_salon_items` veerg `woo_order_id`.
 
 NB! See on esimene koht koos värvilao ja kassaga, mis kirjutab päris veebipoodi; vajab kirjutamisõigusega API-võtit.
+
+## 0.53.0: Akadeemia kasutusladu veebipoe kõrval
+
+- Salongi oma ladu kannab nüüd nime **Akadeemia kasutusladu** ja on lehel "Salongi tooted" näha mõlemas töökorras. Sinna lisatakse tooted, mis on salongis juba olemas (nt Saloninfra laost "Akadeemia kasutus" üle toodud kogused); veebipoe laoseisu lisamine ei muuda.
+- Kasutuslattu saab lisada ka toote, mida veebipoes pole (nimi käsitsi, nt tarvik).
+- "Sai otsa, võta uus" võtab enne Akadeemia kasutuslaost; kui see on tühi ja toode on veebipoega seotud, võetakse uus veebipoe laost (0 € sisekasutuse tellimus).
+- Andmebaas ei muutu (versioon 24).
