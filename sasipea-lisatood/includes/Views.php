@@ -779,6 +779,21 @@ final class Views {
 				$events[] = array( 'cal' => $i ) + $x;
 			}
 		}
+		// 0.6.2: admini antud tööülesanded (olek "planeeritud") on aastaplaanis vaatamiseks; muuta saab neid kande vaates.
+		$me      = Access::employee();
+		$me_id   = $me ? (int) $me['id'] : 0;
+		$emps    = Repo::employees();
+		$tasks   = Calc::task_events( Repo::entries( array( 'from' => $year . '-01-01', 'to' => $year . '-12-31', 'status' => Calc::PLANNED, 'order' => 'asc' ) ), $emps, Repo::types(), $me_id, Access::is_admin() );
+		$task_of = array();
+		if ( $tasks ) {
+			$ti          = 2000;
+			$cals[ $ti ] = array( 'name' => 'Tööülesanded', 'color' => '#3d6b5c' );
+			foreach ( $tasks as $x ) {
+				$task_of[ $x['emp'] ] = (string) $emps[ $x['emp'] ]['name'];
+				$events[]             = array( 'cal' => $ti, 'url' => $x['own'] ? App::url( 'kanne', array( 'id' => $x['entry'] ) ) : '' ) + $x;
+			}
+			asort( $task_of );
+		}
 		usort( $events, static fn( $a, $b ) => array( $a['start'], $a['start_time'] ) <=> array( $b['start'], $b['start_time'] ) );
 
 		// Vorm: uus või muudetav sündmus.
@@ -830,11 +845,23 @@ final class Views {
 			echo '<label class="sl-check"><input type="checkbox" checked data-sl-cal="' . (int) $i . '"><span class="sl-dot" style="background:' . esc_attr( $cal['color'] ) . '"></span>' . self::h( $cal['name'] ) . '</label>';
 		}
 		echo '</div>';
+		if ( $task_of ) {
+			echo '<label class="sl-taskfilter">Tööülesanded<select data-sl-emp-filter><option value="">Kõik töötajad</option>';
+			if ( $me_id ) {
+				echo '<option value="' . (int) $me_id . '">Minu ülesanded</option>';
+			}
+			foreach ( $task_of as $id => $name ) {
+				if ( $id !== $me_id ) {
+					echo '<option value="' . (int) $id . '">' . self::h( $name ) . '</option>';
+				}
+			}
+			echo '</select></label>';
+		}
 
 		$chip = static function ( array $x, bool $with_date ) use ( $cals, $editable, $year, $month ): string {
 			$when = $with_date ? gmdate( 'd.m', strtotime( $x['start'] ) ) . ( $x['end'] !== $x['start'] ? '–' . gmdate( 'd.m', strtotime( $x['end'] ) ) : '' ) . ' ' : '';
 			$txt  = '<span class="sl-ev-when">' . esc_html( $when . $x['start_time'] ) . '</span> ' . esc_html( $x['title'] );
-			$attr = ' class="sl-ev" data-cal="' . (int) $x['cal'] . '" style="--c:' . esc_attr( $cals[ $x['cal'] ]['color'] ) . '" title="' . esc_attr( $cals[ $x['cal'] ]['name'] . ( '' !== $x['desc'] ? ': ' . wp_strip_all_tags( $x['desc'] ) : '' ) ) . '"';
+			$attr = ' class="sl-ev" data-cal="' . (int) $x['cal'] . '"' . ( isset( $x['emp'] ) ? ' data-emp="' . (int) $x['emp'] . '"' : '' ) . ' style="--c:' . esc_attr( $cals[ $x['cal'] ]['color'] ) . '" title="' . esc_attr( $cals[ $x['cal'] ]['name'] . ( '' !== $x['desc'] ? ': ' . wp_strip_all_tags( $x['desc'] ) : '' ) ) . '"';
 			if ( isset( $x['url'] ) ) {
 				return '' !== $x['url'] ? '<a' . $attr . ' href="' . esc_url( $x['url'] ) . '">' . $txt . '</a>' : '<span' . $attr . '>' . $txt . '</span>';
 			}

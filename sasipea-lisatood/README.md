@@ -100,3 +100,7 @@ Uus vaade **Sotsiaalmeedia** (`/tood/?v=sotsiaalmeedia`), toodud siia üle brone
 ## 0.6.1: postitused aastaplaanis
 
 Aastaplaan näitab nüüd ka sotsiaalmeedia postitusi, iga konto eraldi värvi ja linnukesega („Postitused: Fuente“ jne). Postitus on kalendris oma kuupäeval (kellaajaga, kui see on määratud); klõps avab postituse kaardi neile, kellel on Sotsiaalmeedia vaate õigus, teised näevad ainult teemat. Postitusi Google'i kalendrisse ei kirjutata. Aastaplaan avaneb postitustega ka siis, kui Google'i kalendrid on seadistamata.
+
+## 0.6.2: tööülesanded aastaplaanis
+
+Aastaplaanis on uus kiht „Tööülesanded“: admini antud ülesanded (kanded olekuga „planeeritud“), kujul „Nimi – tööliik“ oma kuupäeval ja kellaajal. Kiht on ainult vaatamiseks ja Google'i kalendrisse seda ei kirjutata. Töötajate enda sisestatud kandeid (ootel, kinnitatud) aastaplaanis ei ole. Legendi all on valik „Tööülesanded: Kõik töötajad / Minu ülesanded / töötaja nimi“, mis jätab näha ainult valitud töötaja ülesanded; valik jääb seadmes meelde. Klõps avab kande adminile ja ülesande saajale; teised näevad ainult nime ja tööliiki, mitte kirjeldust.

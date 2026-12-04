@@ -161,6 +161,40 @@ final class Calc {
 		return ( self::PENDING === $status ? '[ootel] ' : '' ) . $employee . ' – ' . $type;
 	}
 
+	/**
+	 * Aastaplaani kiht "Tööülesanded": admini antud ülesanded (olek "planeeritud") sündmustena.
+	 * Kirjeldust näeb admin ja ülesande saaja ise; teised näevad ainult nime ja tööliiki.
+	 *
+	 * @param array<int,array<string,mixed>> $entries   Kanded.
+	 * @param array<int,array<string,mixed>> $employees Töötajad id järgi.
+	 * @param array<int,array<string,mixed>> $types     Tööliigid id järgi.
+	 * @return array<int,array<string,mixed>>
+	 */
+	public static function task_events( array $entries, array $employees, array $types, int $viewer_emp, bool $admin ): array {
+		$out = array();
+		foreach ( $entries as $e ) {
+			$emp = (int) ( $e['employee_id'] ?? 0 );
+			if ( self::PLANNED !== ( $e['status'] ?? '' ) || ! empty( $e['deleted_at'] ) || ! isset( $employees[ $emp ] ) ) {
+				continue;
+			}
+			$own   = $admin || ( $viewer_emp > 0 && $viewer_emp === $emp );
+			$out[] = array(
+				'id'         => 't' . (int) $e['id'],
+				'entry'      => (int) $e['id'],
+				'emp'        => $emp,
+				'own'        => $own,
+				'title'      => (string) $employees[ $emp ]['name'] . ' – ' . (string) ( $types[ (int) ( $e['type_id'] ?? 0 ) ]['name'] ?? 'Ülesanne' ),
+				'start'      => (string) $e['work_date'],
+				'end'        => (string) $e['work_date'],
+				'start_time' => substr( (string) ( $e['start_time'] ?? '' ), 0, 5 ),
+				'end_time'   => substr( (string) ( $e['end_time'] ?? '' ), 0, 5 ),
+				'desc'       => $own ? trim( (string) ( $e['description'] ?? '' ) ) : '',
+				'recurring'  => false,
+			);
+		}
+		return $out;
+	}
+
 	/** Töötaja saab oma kannet muuta, kuni see pole kinnitatud ja kuu pole lukus. */
 	public static function employee_can_edit( string $status, bool $locked ): bool {
 		return ! $locked && self::CONFIRMED !== $status;

@@ -52,4 +52,21 @@
 			document.querySelectorAll('.sl-ev[data-cal="' + cb.dataset.slCal + '"]').forEach(function (x) { x.classList.toggle('sl-hide', !cb.checked); });
 		});
 	});
+	// Aastaplaan: tööülesannete filter töötaja järgi (valik jääb selles seadmes meelde).
+	var empFilter = document.querySelector('[data-sl-emp-filter]');
+	if (empFilter) {
+		var applyEmp = function () {
+			var v = empFilter.value;
+			document.querySelectorAll('.sl-ev[data-emp]').forEach(function (x) { x.classList.toggle('sl-hide-emp', v !== '' && x.dataset.emp !== v); });
+		};
+		try {
+			var saved = window.localStorage.getItem('slPlanEmp');
+			if (saved && empFilter.querySelector('option[value="' + saved.replace(/[^0-9]/g, '') + '"]')) { empFilter.value = saved.replace(/[^0-9]/g, ''); }
+		} catch (e) {}
+		empFilter.addEventListener('change', function () {
+			try { window.localStorage.setItem('slPlanEmp', empFilter.value); } catch (e) {}
+			applyEmp();
+		});
+		applyEmp();
+	}
 })();

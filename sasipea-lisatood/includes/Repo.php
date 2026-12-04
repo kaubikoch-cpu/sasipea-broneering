@@ -82,6 +82,10 @@ final class Repo {
 			$where[] = 'work_date >= %s';
 			$args[]  = $f['from'];
 		}
+		if ( ! empty( $f['to'] ) ) {
+			$where[] = 'work_date <= %s';
+			$args[]  = $f['to'];
+		}
 		if ( ! empty( $f['status'] ) ) {
 			$st      = array_values( array_intersect( (array) $f['status'], array_keys( Calc::STATUSES ) ) );
 			$where[] = 'status IN (' . implode( ',', array_fill( 0, max( 1, count( $st ) ), '%s' ) ) . ')';

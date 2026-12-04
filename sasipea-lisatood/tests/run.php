@@ -217,5 +217,22 @@ same( 1, count( Meta::missing( $post, $link, 1, str_repeat( '#a ', 31 ) ) ), 'ü
 same( 1, count( Meta::missing( $post, array( 'page' => '222', 'ig' => true, 'fb' => true, 'has_ig' => false ), 1, 'Tekst' ) ), 'lehel pole Instagrami kontot' );
 same( true, str_contains( Meta::explain( 190, 'x' ), 'aegunud' ), 'aegunud võtme selgitus' );
 
+// Aastaplaani tööülesanded.
+$te = array(
+	array( 'id' => 5, 'employee_id' => 2, 'type_id' => 7, 'work_date' => '2026-12-22', 'start_time' => '10:00:00', 'end_time' => '12:00:00', 'description' => 'Värvikoolitus', 'status' => 'planned', 'deleted_at' => null ),
+	array( 'id' => 6, 'employee_id' => 2, 'type_id' => 7, 'work_date' => '2026-12-23', 'start_time' => '10:00', 'end_time' => '12:00', 'description' => '', 'status' => 'pending', 'deleted_at' => null ),
+	array( 'id' => 7, 'employee_id' => 9, 'type_id' => 7, 'work_date' => '2026-12-24', 'start_time' => '10:00', 'end_time' => '12:00', 'description' => '', 'status' => 'planned', 'deleted_at' => null ),
+);
+$tm = array( 2 => array( 'name' => 'Liisa' ) );
+$tt = array( 7 => array( 'name' => 'Koolitaja' ) );
+$ev = Calc::task_events( $te, $tm, $tt, 3, false );
+same( 1, count( $ev ), 'ülesanne: ainult planeeritud ja tuntud töötaja' );
+same( 'Liisa – Koolitaja', $ev[0]['title'], 'ülesande pealkiri' );
+same( '10:00', $ev[0]['start_time'], 'ülesande kellaaeg ilma sekunditeta' );
+same( '', $ev[0]['desc'], 'võõra ülesande kirjeldust ei näe' );
+same( false, $ev[0]['own'], 'võõrast ülesannet avada ei saa' );
+same( 'Värvikoolitus', Calc::task_events( $te, $tm, $tt, 2, false )[0]['desc'], 'oma ülesande kirjeldus' );
+same( true, Calc::task_events( $te, $tm, $tt, 0, true )[0]['own'], 'admin saab ülesande avada' );
+
 echo $fail ? "$fail / $n testi ebaõnnestus\n" : "Kõik $n testi läbitud\n";
 exit( $fail ? 1 : 0 );
