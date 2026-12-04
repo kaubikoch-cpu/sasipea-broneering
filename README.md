@@ -572,3 +572,7 @@ Kaubi soov 04.12.2026 (Saloninfra kassa pildi järgi, valik "Paigutus + kastid 1
 ## 0.63.0: Kassa avaneb kohe arve vaates
 
 Kaubi soov 04.12.2026: menüüst "Kassa" avaneb kohe arve (viimane tühi pooleli müük või uus; müüjaks sisselogitud töötaja või viimase arve teenindaja, arvel muudetav). Klient valitakse arvel; kui klienti ei valita, läheb arvele "Eraisik". Arve lehe paremas ülanurgas on menüü "Kassa toimingud": päeva vaade (maksed ja ootel arved), sissemakse või väljamakse, päeva lõpp ja kassa sulgemine, päevalõpu aruanne, kinkekaardid, kuuaruanne. Päeva vaade on aadressil `&paev=1` ja seal on nupp "Uus arve". Tühi arve ei ole enam "pooleli müük". Kui tänane kassa on suletud, avaneb päeva vaade. Kood: `Kassa::default_ticket()`, `ops_menu()`, `wants_new_ticket()`.
+
+## 0.64.0: teenused arvel eraldi ridadel
+
+Kaubi soov 04.12.2026: mitu teenust ei ole arvel enam üks koondrida. Iga teenus on eraldi real oma hinnaga (hind real muudetav), koos broneerimise soodustus on rea all kirjas ja real on nupp "Eemalda". Makstud arvel, kviitungi e-kirjas ja kliendikaardil on teenused samuti eraldi; maksmisel salvestatakse read veergu `sb_payments.service_lines` (DB 30). Kood: `Kassa::service_lines()`, `Kassa::ticket_service_lines()`.

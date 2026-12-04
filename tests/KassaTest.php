@@ -293,4 +293,18 @@ final class KassaTest extends TestCase {
 			$this->assertSame( false, Kassa::wants_new_ticket( array( 'vaade', $k ) ) );
 		}
 	}
+
+	public function test_teenused_on_arvel_eraldi_ridadel(): void {
+		$parts = array( array( 'id' => 1, 'name' => 'Juukselõikus', 'cents' => 2000 ), array( 'id' => 2, 'name' => 'Värvimine', 'cents' => 4500, 'saved' => 500 ) );
+		$l = Kassa::service_lines( $parts, 6500, 'Juukselõikus + Värvimine' );
+		$this->assertSame( array( 'Juukselõikus', 'Värvimine' ), array_column( $l, 'name' ) );
+		$this->assertSame( array( 2000, 4500 ), array_column( $l, 'cents' ) );
+		$this->assertSame( 500, $l[1]['saved'] );
+		// Käsitsi muudetud hind: vahe läheb viimasele reale, summa jääb õigeks.
+		$l = Kassa::service_lines( $parts, 6000, 'x' );
+		$this->assertSame( array( 2000, 4000 ), array_column( $l, 'cents' ) );
+		// Osi pole (vana arve) või vahe ei mahu: üks koondrida.
+		$this->assertSame( array( array( 'id' => 0, 'name' => 'Koond', 'cents' => 3000, 'saved' => 0 ) ), Kassa::service_lines( array(), 3000, 'Koond' ) );
+		$this->assertCount( 1, Kassa::service_lines( $parts, 1000, 'Koond' ) );
+	}
 }

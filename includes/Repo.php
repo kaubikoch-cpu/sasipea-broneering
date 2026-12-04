@@ -948,7 +948,7 @@ final class Repo {
 		);
 		$out = array();
 		foreach ( $rows ?: array() as $p ) {
-			$lines = '' !== (string) $p['service_label'] ? array( (string) $p['service_label'] ) : array();
+			$lines = '' !== (string) $p['service_label'] ? array_column( Kassa::ticket_service_lines( $p ), 'name' ) : array();
 			foreach ( Kassa::sales( $p ) as $s ) {
 				$lines[] = $s['label'] . ' · ' . $s['qty_label'];
 			}
