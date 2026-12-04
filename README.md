@@ -453,3 +453,9 @@ Plugin ise Instagrami ega Facebooki ei postita. Andmebaas: tabelid `sb_social_po
 - Vaade Sotsiaalmeedia ei ole enam salongi töölaual: see on nüüd Lisatööde pluginas (`/tood/?v=sotsiaalmeedia`, Lisatööd 0.5.0). Postitused, pildiread ja kontode ühised lõpud toob Lisatööd ise üle, midagi uuesti sisestada pole vaja.
 - Vana aadress `/salong/?vaade=sotsiaalmeedia` suunab uuele (filter `sasipea_social_url`), nii et järjehoidjad ja varem antud lingid töötavad edasi.
 - Roll Sotsiaalmeedia (`sb_sotsiaal`) ja õigus `sb_social` on eemaldatud; ligipääsu annab nüüd linnuke „Sotsiaalmeedia“ lisatööde töötaja juures. DB versioon 22.
+
+## 0.50.0: päevaplaani kellajoon liigub ise ja ühtsed joonikoonid
+
+- Punane praeguse aja joon päevaplaanis uueneb ise iga poole minuti järel (ja kohe, kui leht uuesti nähtavale tuleb); lehte ei pea uuesti laadima. Aeg arvutatakse salongi ajavööndis (WordPressi ajavöönd, Europe/Tallinn), mitte seadme kella järgi. Kellaaegade veerus on joone juures väike silt praeguse kellaajaga. Kui kesköö saab mööda, läheb „täna“ ise uuele päevale.
+- Päevaplaanis on üks joonikoonide komplekt (sama joonepaksus mis töölaua menüüs): nooled, „Broneering“, „Kinnine aeg“, staatuse märgid broneeringu kaardil (broneeritud, kohal, arve tehtud, ei tulnud, tühistatud), kinnise aja lukk, kirjade seis ja akna sulgemine. Tekstimärgid ✓ ✕ € ! × on asendatud.
+- Juuksuriõpilase ring on pastelne (hele taust, tume serif-täht) erksa täisvärvi asemel; värvi saab endiselt ringil klõpsates valida.

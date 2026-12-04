@@ -120,6 +120,7 @@ final class Admin {
 				'canDelete' => Rest\AdminController::can_delete(),
 				'models'    => current_user_can( 'sb_manage_bookings' ) && Integrations\Modellid::active(),
 				'today'     => ( new \DateTimeImmutable( 'now', Settings::tz() ) )->format( 'Y-m-d' ),
+				'tz'        => Settings::tz()->getName(),
 				'kassaUrl'  => current_user_can( 'sb_manage_bookings' ) && $in_admin ? self::url( 'sb-kassa&booking=' ) : '',
 				'clientUrl' => $in_admin ? self::url( 'sb-clients&client=' ) : '',
 				'colorsUrl' => current_user_can( 'sb_manage_bookings' ) && $in_admin ? self::url( 'sb-colors' ) : '',
