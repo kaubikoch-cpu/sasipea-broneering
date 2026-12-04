@@ -407,6 +407,7 @@ final class Install {
   price_cents int(11) NOT NULL DEFAULT 0,
   stock_id bigint(20) unsigned NOT NULL DEFAULT 0,
   move_id bigint(20) unsigned NULL,
+  woo_order_id bigint(20) unsigned NULL,
   taken_at datetime NOT NULL,
   taken_by bigint(20) unsigned NULL,
   ended_at datetime NULL,

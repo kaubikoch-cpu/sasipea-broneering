@@ -473,3 +473,14 @@ Uus leht **Salongi tooted** (töölaual Värvilao all, WP adminis Broneeringud �
 Andmebaasi versioon 23 lisab tabelid `sb_salon_stock`, `sb_salon_stock_moves` (laoseis = liikumiste summa) ja `sb_salon_items` (üks rida = üks kasutuses või maha kantud pakend). Kood: `includes/SalonItems.php`, testid `tests/SalonItemsTest.php`. Veebipoest ainult loetakse.
 
 Teadaolev piir: kassas müüdud toode läheb endiselt veebipoe laost maha (tellimus poodi), mitte salongi müügilaost.
+
+## 0.52.0: Salongi tooted võetakse veebipoe laost (nagu värvid)
+
+Kaubi otsus 04.12.2026 õhtul: Akadeemias müüdavad ja kasutatavad Fuente tooted lähevad maha veebipoe kaudu, nagu värvid.
+
+- Lehel **Salongi tooted** on nüüd vaikimisi töökord "veebipoe laost": "Võta toode kasutusele" otsib toote poest ja teeb 0 € tellimuse märkega "Akadeemia sisekasutus (salongi tooted)" (meta `_sb_salon_use`), poe laoseis väheneb 1 võrra. "Sai otsa, võta uus" võtab poe laost järgmise; kui poes on otsas, ei muudeta midagi. Tagasivõtmine tühistab tellimuse.
+- Kassamüük läheb nagu seni veebipoodi tasutud tellimusena (meta `_sb_salon_sale`), nii et müük ja sisekasutus on poes eristatavad.
+- 0.51.0 salongi oma müügiladu (tükid) jäi alles teise töökorrana; omanik saab lehe allosas valida "Kust tooted kasutusele võetakse". Seade `salon_source` (`shop` / `own`).
+- Andmebaasi versioon 24: tabelis `sb_salon_items` veerg `woo_order_id`.
+
+NB! See on esimene koht koos värvilao ja kassaga, mis kirjutab päris veebipoodi; vajab kirjutamisõigusega API-võtit.
