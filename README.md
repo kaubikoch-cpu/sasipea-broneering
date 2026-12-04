@@ -584,3 +584,7 @@ Kaubi soov 04.12.2026: arve leht oli liiga ühtlaselt valge. Iga osa on nüüd o
 ## 0.66.0: teenindaja vahetus arve real
 
 Kaubi soov 04.12.2026: kui üks õpilane tegi ema ja teine lapse, peab arvel saama teenindajat rea kaupa vahetada. Arve tabeli veerus "Teenindaja" on nüüd igal real valik: toote, materjali ja kinkekaardi real igal arvel, teenuse real broneeringuta arvel (broneeringuga arvel tuleb teenuse teenindaja broneeringust). Teenuse hind arvutatakse rea teenindaja taseme järgi ja tasu arvestuses läheb iga rida oma teenindajale. Arve üldise teenindaja vahetamine seab kõik teenuseread uuesti temale. Andmebaasi versioon 31 (`sb_payments.service_staff`); makstud arve teenuseread salvestavad ka teenindaja.
+
+## 0.66.1: Kassa ei tee igal avamisel uut tühja arvet
+
+Viga alates 0.63.0: menüüst Kassa avades pidi avanema viimane tühi arve, aga iga kord tehti uus (kliendita arve `client_id` on NULL ja võrdlus andis NULL). Seetõttu jäid arve numbritesse vahed. Nüüd avaneb viimane tühi arve uuesti.

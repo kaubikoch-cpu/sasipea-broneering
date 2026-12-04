@@ -545,7 +545,7 @@ final class Kassa {
 
 	/** SQL tingimus (alias p): broneeringuta arvel on juba midagi peal (rida, teenus või klient). Tühi arve ei ole "ootel". */
 	private static function started_sql(): string {
-		return "( ( p.service_ids IS NOT NULL AND p.service_ids <> '' ) OR p.client_id > 0 OR EXISTS ( SELECT 1 FROM " . self::t( 'sales' ) . ' s WHERE s.payment_id = p.id ) )';
+		return "( ( p.service_ids IS NOT NULL AND p.service_ids <> '' ) OR COALESCE( p.client_id, 0 ) > 0 OR EXISTS ( SELECT 1 FROM " . self::t( 'sales' ) . ' s WHERE s.payment_id = p.id ) )';
 	}
 
 	/**
