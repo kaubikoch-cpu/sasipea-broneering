@@ -519,3 +519,5 @@ Kui veebipood on ühendatud ja plugina oma tootenimekiri on tühi, siis lehel Ra
 ## 0.56.0: arve ainult materjalidele
 
 Kaubi soov 04.12.2026: kassas "Müük ilma broneeringuta" peab saama müüa ka materjali (värv, vesinik grammides). Broneeringuta arve lehel on nüüd sama kast "Materjal: värvid ja vesinik" mis broneeringuga arvel. Kulu läheb värvilaost maha ja rida arvele (`Colors::add_use_ticket()`, `Colors::uses_for_ticket()`, REST `admin/tickets/{id}/colors`, `admin/color-uses` parameetriga `payment_id`). Kulurida on arvega seotud müügirea kaudu (`color_moves.sale_id`, `booking_id` on tühi); rea eemaldamine või arve kustutamine toob grammid lattu tagasi. Ilma müügihinnata (materjalita) värvi broneeringuta arvele lisada ei saa.
+
+0.56.1: hinnata materjal (nt vesinik seadega "ei lisa arvele") läheb broneeringuta arvele 0 € reana, et kulu jääks arvega seotuks; 0.56.0 andis selle peale vea.

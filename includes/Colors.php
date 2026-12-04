@@ -452,16 +452,35 @@ final class Colors {
 		if ( ! $c || $grams <= 0 ) {
 			return new \WP_Error( 'sb_invalid', __( 'Vali värv ja sisesta grammid.', 'sasipea-broneering' ), array( 'status' => 400 ) );
 		}
+		// Hinnata materjal (nt vesinik, mida arvele ei lisata) läheb arvele 0 € reana: nii jääb kulu arvega seotuks ja rea eemaldamine toob grammid lattu tagasi.
 		$mat = self::bill_material( $c['bill'] );
-		if ( ! $mat ) {
-			return new \WP_Error( 'sb_invalid', __( 'Sellel värvil ei ole müügihinda (materjali) määratud, seega arvele seda lisada ei saa. Määra see Lao lehel värvi juures või Seadetes.', 'sasipea-broneering' ), array( 'status' => 400 ) );
-		}
-		$sale = Repo::add_sale( (int) $ticket['staff_id'], null, 'material:' . $mat['id'], $grams, time() );
-		if ( is_wp_error( $sale ) ) {
-			return $sale;
+		if ( $mat ) {
+			$sale = Repo::add_sale( (int) $ticket['staff_id'], null, 'material:' . $mat['id'], $grams, time() );
+			if ( is_wp_error( $sale ) ) {
+				return $sale;
+			}
+			$wpdb->update( self::t( 'sales' ), array( 'label' => self::sale_label( $mat, $c ), 'payment_id' => (int) $ticket['id'] ), array( 'id' => (int) $sale ) );
+		} else {
+			$wpdb->insert(
+				self::t( 'sales' ),
+				array(
+					'payment_id'  => (int) $ticket['id'],
+					'staff_id'    => (int) $ticket['staff_id'],
+					'kind'        => 'material',
+					'label'       => mb_substr( self::short_label( (string) $c['code'], (string) $c['name'], ! empty( $c['is_ox'] ) ), 0, 190 ),
+					'unit_cents'  => 0,
+					'qty'         => $grams,
+					'total_cents' => 0,
+					'sold_at'     => Repo::utc( time() ),
+					'created_by'  => get_current_user_id() ?: null,
+				)
+			);
+			$sale = (int) $wpdb->insert_id;
+			if ( ! $sale ) {
+				return new \WP_Error( 'sb_db', __( 'Rea salvestamine ebaõnnestus.', 'sasipea-broneering' ), array( 'status' => 500 ) );
+			}
 		}
 		self::restock_from_shop( $c, $grams );
-		$wpdb->update( self::t( 'sales' ), array( 'label' => self::sale_label( $mat, $c ), 'payment_id' => (int) $ticket['id'] ), array( 'id' => (int) $sale ) );
 		return self::move(
 			array(
 				'color_id' => $color_id,
@@ -535,7 +554,13 @@ final class Colors {
 				return $new;
 			}
 			if ( ! $b && ! $new ) {
-				return new \WP_Error( 'sb_invalid', __( 'Sellel värvil ei ole enam müügihinda määratud. Eemalda rida ja lisa uuesti.', 'sasipea-broneering' ), array( 'status' => 400 ) );
+				// Hinnata rida broneeringuta arvel: muutub ainult kogus.
+				$wpdb->update( self::t( 'sales' ), array( 'qty' => $grams ), array( 'id' => $sale_id ) );
+				if ( $grams > $old ) {
+					self::restock_from_shop( $c, $grams - $old );
+				}
+				$wpdb->update( self::t( 'color_moves' ), array( 'grams' => -$grams ), array( 'id' => $move_id ) );
+				return 0;
 			}
 			$ticket_id = $b ? 0 : (int) $wpdb->get_var( $wpdb->prepare( 'SELECT payment_id FROM ' . self::t( 'sales' ) . ' WHERE id = %d', $sale_id ) );
 			$wpdb->delete( self::t( 'sales' ), array( 'id' => $sale_id ) );
