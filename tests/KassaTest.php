@@ -285,4 +285,12 @@ final class KassaTest extends TestCase {
 		$this->assertSame( 5000, \SB\Giftcards::sold_cents( array( array( 'kind' => 'giftcard', 'total_cents' => 5000 ), array( 'kind' => 'product', 'total_cents' => 900 ) ) ) );
 		$this->assertSame( 'Kinkekaart SK-ABCD-2345 (kehtib kuni 04.12.2027)', \SB\Giftcards::sale_label( 'SK-ABCD-2345', '2027-12-04' ) );
 	}
+
+	public function test_kassa_menuust_avaneb_kohe_arve(): void {
+		$this->assertSame( true, Kassa::wants_new_ticket( array( 'vaade' ) ) );
+		$this->assertSame( true, Kassa::wants_new_ticket( array( 'page', 'sb_deleted' ) ) );
+		foreach ( array( 'day', 'paev', 'arve', 'booking', 'kuu', 'aruanne', 'kinkekaardid' ) as $k ) {
+			$this->assertSame( false, Kassa::wants_new_ticket( array( 'vaade', $k ) ) );
+		}
+	}
 }

@@ -568,3 +568,7 @@ Kaubi soov 04.12.2026 (Saloninfra kassa pildi järgi, valik "Paigutus + kastid 1
 - **Arvestus.** Kinkekaardi müük on ettemaks, mitte käive: päeva ja kuu aruandes on see eraldi real ("Kinkekaartide müük") ega lähe tasude ega käibemaksu arvestusse. Käive tekib siis, kui kaardiga makstakse (teenus või toode läheb käibesse nagu ikka, makseviis on "Kinkekaart").
 - **Tühistamine.** Makse tühistamisel või arve kustutamisel läheb kinkekaardiga makstud summa kaardile tagasi. Müüdud kinkekaardi rida ei saa eemaldada, kui kaardiga on juba makstud.
 - Andmebaasi versioon 29: tabelid `sb_giftcards` ja `sb_giftcard_uses`, veerg `sb_payments.gift_cents`.
+
+## 0.63.0: Kassa avaneb kohe arve vaates
+
+Kaubi soov 04.12.2026: menüüst "Kassa" avaneb kohe arve (viimane tühi pooleli müük või uus; müüjaks sisselogitud töötaja või viimase arve teenindaja, arvel muudetav). Klient valitakse arvel; kui klienti ei valita, läheb arvele "Eraisik". Arve lehe paremas ülanurgas on menüü "Kassa toimingud": päeva vaade (maksed ja ootel arved), sissemakse või väljamakse, päeva lõpp ja kassa sulgemine, päevalõpu aruanne, kinkekaardid, kuuaruanne. Päeva vaade on aadressil `&paev=1` ja seal on nupp "Uus arve". Tühi arve ei ole enam "pooleli müük". Kui tänane kassa on suletud, avaneb päeva vaade. Kood: `Kassa::default_ticket()`, `ops_menu()`, `wants_new_ticket()`.
