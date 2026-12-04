@@ -763,14 +763,23 @@ final class Views {
 		echo '<h1>Aastaplaan</h1>';
 		if ( ! $cals || ! Google::has_key() ) {
 			echo '<div class="sl-note sl-warn">Aastaplaani kalendrid on seadistamata.' . ( Access::is_admin() ? ' Sisesta teenuskonto võti ja kalendrite ID-d vaates <a href="' . esc_url( App::url( 'seaded' ) ) . '">Seaded</a>.' : ' Admin saab need seadetes lisada.' ) . '</div>';
-			return;
+			$cals = array();
 		}
-		$data   = Plan::year( $year );
+		$data   = $cals ? Plan::year( $year ) : array( 'events' => array(), 'errors' => array() );
 		$events = $data['events'];
 		foreach ( $data['errors'] as $err ) {
 			echo '<div class="sl-note sl-err">' . self::h( $err ) . '</div>';
 		}
 		$editable = array_filter( $cals, array( Plan::class, 'can_edit' ) );
+		// 0.6.1: sotsiaalmeedia postitused (kõik kontod) on aastaplaanis näha; muuta saab neid vaates Sotsiaalmeedia.
+		foreach ( Social::plan_events( $year ) as $key => $acc ) {
+			$i          = 1000 + count( $cals );
+			$cals[ $i ] = array( 'name' => 'Postitused: ' . $acc['name'], 'color' => $acc['color'] );
+			foreach ( $acc['events'] as $x ) {
+				$events[] = array( 'cal' => $i ) + $x;
+			}
+		}
+		usort( $events, static fn( $a, $b ) => array( $a['start'], $a['start_time'] ) <=> array( $b['start'], $b['start_time'] ) );
 
 		// Vorm: uus või muudetav sündmus.
 		$edit = isset( $_GET['muuda'] ) ? sanitize_text_field( wp_unslash( $_GET['muuda'] ) ) : ''; // phpcs:ignore
@@ -826,6 +835,9 @@ final class Views {
 			$when = $with_date ? gmdate( 'd.m', strtotime( $x['start'] ) ) . ( $x['end'] !== $x['start'] ? '–' . gmdate( 'd.m', strtotime( $x['end'] ) ) : '' ) . ' ' : '';
 			$txt  = '<span class="sl-ev-when">' . esc_html( $when . $x['start_time'] ) . '</span> ' . esc_html( $x['title'] );
 			$attr = ' class="sl-ev" data-cal="' . (int) $x['cal'] . '" style="--c:' . esc_attr( $cals[ $x['cal'] ]['color'] ) . '" title="' . esc_attr( $cals[ $x['cal'] ]['name'] . ( '' !== $x['desc'] ? ': ' . wp_strip_all_tags( $x['desc'] ) : '' ) ) . '"';
+			if ( isset( $x['url'] ) ) {
+				return '' !== $x['url'] ? '<a' . $attr . ' href="' . esc_url( $x['url'] ) . '">' . $txt . '</a>' : '<span' . $attr . '>' . $txt . '</span>';
+			}
 			return isset( $editable[ $x['cal'] ] )
 				? '<a' . $attr . ' href="' . esc_url( App::url( 'plaan', array( 'a' => $year, 'k' => $month, 'muuda' => $x['cal'] . ':' . $x['id'] ) ) ) . '#sl-plan-form">' . $txt . '</a>'
 				: '<span' . $attr . '>' . $txt . '</span>';

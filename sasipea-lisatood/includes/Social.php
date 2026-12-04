@@ -337,6 +337,40 @@ final class Social {
 
 	/* ================= Andmed ================= */
 
+	/**
+	 * Aasta postitused aastaplaani jaoks, kontode kaupa (ainult kontod, millel sel aastal postitusi on).
+	 *
+	 * @return array<string, array{name:string, color:string, events:list<array>}>
+	 */
+	public static function plan_events( int $year ): array {
+		$colors   = array( '#8e6bbf', '#d9822b', '#2f9e8f', '#c2557a', '#5b7fd1', '#7a8b3a', '#b0603c', '#4f8fa8' );
+		$accounts = self::accounts();
+		$can      = self::can();
+		$out      = array();
+		$n        = 0;
+		foreach ( $accounts as $key => $a ) {
+			$out[ $key ] = array( 'name' => $a['name'], 'color' => $colors[ $n++ % count( $colors ) ], 'events' => array() );
+		}
+		foreach ( self::posts_between( $year . '-01-01', $year . '-12-31', '' ) as $p ) {
+			if ( ! isset( $out[ $p['account'] ] ) ) {
+				continue;
+			}
+			$st                             = self::statuses()[ self::norm_status( (string) $p['status'] ) ];
+			$out[ $p['account'] ]['events'][] = array(
+				'id'         => 'p' . (int) $p['id'],
+				'title'      => (string) $p['topic'],
+				'start'      => (string) $p['post_date'],
+				'end'        => (string) $p['post_date'],
+				'start_time' => (string) ( $p['post_time'] ?? '' ),
+				'end_time'   => '',
+				'desc'       => $st['label'],
+				'recurring'  => false,
+				'url'        => $can ? App::url( 'sotsiaalmeedia', array( 'postitus' => (int) $p['id'] ) ) : '',
+			);
+		}
+		return array_filter( $out, static fn( $a ) => (bool) $a['events'] );
+	}
+
 	private static function post_row( int $id ): ?array {
 		global $wpdb;
 		$r = $id ? $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . self::t( 'social_posts' ) . ' WHERE id = %d', $id ), ARRAY_A ) : null;

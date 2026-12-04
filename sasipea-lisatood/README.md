@@ -96,3 +96,7 @@ Uus vaade **Sotsiaalmeedia** (`/tood/?v=sotsiaalmeedia`), toodud siia üle brone
 - Postitamine käib sama 5 minuti cron'iga mis kalendri sünk (`sl_sync`), kood `includes/Meta.php`. Üks pilt, karussell (kuni 10 faili) või video (Instagramis Reel). PNG/WebP/GIF pildist tehakse Instagrami jaoks JPG koopia. Instagram ja Facebook märgitakse eraldi (`pub_ig`, `pub_fb`), nii et kordus ei postita sama asja kaks korda; viga on näha postituse kaardil, kuni 3 katset.
 - Story'sid, muusikat ja kleepse liidese kaudu ei lisata. DB versioon 3 (veerud `post_time`, `pub_*` tabelis `sl_social_posts`).
 - Testimiseks saab Meta aadressid asendada konstantidega `SL_META_BASE` ja `SL_META_DIALOG`.
+
+## 0.6.1: postitused aastaplaanis
+
+Aastaplaan näitab nüüd ka sotsiaalmeedia postitusi, iga konto eraldi värvi ja linnukesega („Postitused: Fuente“ jne). Postitus on kalendris oma kuupäeval (kellaajaga, kui see on määratud); klõps avab postituse kaardi neile, kellel on Sotsiaalmeedia vaate õigus, teised näevad ainult teemat. Postitusi Google'i kalendrisse ei kirjutata. Aastaplaan avaneb postitustega ka siis, kui Google'i kalendrid on seadistamata.
