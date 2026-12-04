@@ -454,13 +454,16 @@ Plugin ise Instagrami ega Facebooki ei postita. Andmebaas: tabelid `sb_social_po
 - Vana aadress `/salong/?vaade=sotsiaalmeedia` suunab uuele (filter `sasipea_social_url`), nii et järjehoidjad ja varem antud lingid töötavad edasi.
 - Roll Sotsiaalmeedia (`sb_sotsiaal`) ja õigus `sb_social` on eemaldatud; ligipääsu annab nüüd linnuke „Sotsiaalmeedia“ lisatööde töötaja juures. DB versioon 22.
 
-## 0.51.0: Salongi tooted (müügitoodete kasutusele võtmine)
+## 0.51.0: Salongi tooted (salongi müügiladu ja kasutusele võtmine)
 
 Uus leht **Salongi tooted** (töölaual Värvilao all, WP adminis Broneeringud → Salongi tooted; näevad juhendaja, omanik ja salongi arvuti).
 
-- **Võta toode kasutusele**: otsing veebipoest nime, triipkoodi või tootekoodi järgi. Kinnituse järel tehakse poodi 0 € tellimus märkega "Akadeemia sisekasutus (salongi tooted)" ja poe laost läheb 1 tk maha. Müügitulu ei teki, kassasse ega kliendi arvele midagi ei lähe. Poes otsas olevat toodet valida ei saa.
-- **Praegu kasutuses**: iga pakend eraldi real (kes ja millal võttis, mitu päeva kasutuses). Nupp "Sai otsa, võta uus" kannab pakendi maha ja võtab poe laost samast tootest uue; kui poes uut pole, ei muudeta midagi ja tuleb teade. Nupp "Sai otsa" kannab maha ilma uut võtmata.
-- **Kuu kokkuvõte**: kuus kasutusele võetud tooted, tükid ja summa poe müügihinnas (hind võtmise päeval). Selle järgi saab Sasipea Stock OÜ teha Akadeemiale arve.
-- **Parandused**: "võeti ekslikult, võta tagasi" tühistab poe tellimuse (pood taastab laoseisu) ja kustutab rea; "ei saanudki otsa" viib maha kantud pakendi tagasi kasutusse.
+- **Salongi müügiladu**: müügitooted salongi riiulil tükkides. Toode otsitakse veebipoest (nimi, triipkood, tootekood; nimi ja hind loetakse sealt) ja võetakse lattu soovitud arv tükke. Inventuuri jaoks saab iga toote juures tegeliku arvu sisse kirjutada. **Veebipoe laoseisu see leht ei muuda** (Kaubi otsus 04.12.2026: kasutusele võetakse salongi müügilaost).
+- **Võta kasutusele**: müügilao real nupp, mis võtab 1 tk salongi kasutusse. Kassasse ega kliendi arvele midagi ei lähe.
+- **Praegu kasutuses**: iga pakend eraldi real (kes ja millal võttis, mitu päeva kasutuses, mitu on müügilaos veel). "Sai otsa, võta uus" kannab pakendi maha ja võtab müügilaost samast tootest uue (nupp on olemas ainult siis, kui laos on); "Sai otsa" kannab maha ilma uut võtmata.
+- **Kuu kokkuvõte**: kuus kasutusele võetud tooted, tükid ja summa poe müügihinnas.
+- **Parandused**: "võeti ekslikult, võta tagasi" viib pakendi müügilattu tagasi; "ei saanudki otsa" viib maha kantud pakendi tagasi kasutusse.
 
-Andmebaasi versioon 23 lisab tabeli `sb_salon_items` (üks rida = üks pakend). Kood: `includes/SalonItems.php`, testid `tests/SalonItemsTest.php`. Vajab veebipoe kirjutamisõigusega API-võtit (sama mis värvilaol).
+Andmebaasi versioon 23 lisab tabelid `sb_salon_stock`, `sb_salon_stock_moves` (laoseis = liikumiste summa) ja `sb_salon_items` (üks rida = üks kasutuses või maha kantud pakend). Kood: `includes/SalonItems.php`, testid `tests/SalonItemsTest.php`. Veebipoest ainult loetakse.
+
+Teadaolev piir: kassas müüdud toode läheb endiselt veebipoe laost maha (tellimus poodi), mitte salongi müügilaost.

@@ -4,25 +4,27 @@ namespace SB;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Salongi tooted: veebipoe müügitooted (šampoon, mask, viimistlus), mis võetakse salongis kasutusele.
+ * Salongi tooted: müügitooted (šampoon, mask, viimistlus), mis võetakse salongis kasutusele.
  *
- * - Kasutusele võtmisel läheb poe laost 1 tk maha 0 € sisekasutuse tellimusega (nagu värvituub).
- *   Müügitulu ei teki, kassasse ega kliendi arvele midagi ei lähe.
+ * - Salongi müügiladu (tabelid sb_salon_stock ja sb_salon_stock_moves) on salongi riiulil olev müügikaup
+ *   tükkides. Laoseis on liikumiste summa: lattu (+), kasutusele (−), inventuuri parandus.
+ *   Toote nimi, koodid ja hind loetakse veebipoest, aga veebipoe laoseisu siit EI muudeta
+ *   (Kaubi otsus 04.12.2026: kasutusele võetakse salongi müügilaost, mitte Fuente laost).
  * - Iga kasutuses olev pakend on üks rida tabelis sb_salon_items. Kui pakend saab otsa, kantakse see maha
- *   (ended_at) ja samast tootest saab kohe uue kasutusele võtta.
- * - Ekslikult võetud pakendi saab tagasi võtta: poe tellimus tühistatakse ja pood taastab laoseisu.
- * - Kuu kokkuvõte (tooted, tükid, poe hinnas summa) on aluseks arvele Sasipea Stock OÜ -> Akadeemia.
+ *   (ended_at) ja salongi müügilaost saab kohe uue kasutusele võtta.
+ * - Ekslikult võetud pakendi saab tagasi võtta: see läheb salongi müügilattu tagasi.
+ * - Kuu kokkuvõte näitab, mis tooted ja mis väärtuses (poe hinnas) kuus kasutusele võeti.
  */
 final class SalonItems {
 
 	public static function init(): void {
-		foreach ( array( 'take', 'end', 'undo', 'reopen' ) as $a ) {
+		foreach ( array( 'take', 'end', 'undo', 'reopen', 'intake', 'adjust' ) as $a ) {
 			add_action( 'admin_post_sb_salon_' . $a, array( self::class, 'handle_' . $a ) );
 		}
 	}
 
-	private static function t(): string {
-		return Install::table( 'salon_items' );
+	private static function t( string $n = 'salon_items' ): string {
+		return Install::table( $n );
 	}
 
 	/* ================= Puhtad abifunktsioonid (testitavad) ================= */
@@ -30,6 +32,16 @@ final class SalonItems {
 	/** "woo:12:0" -> [12, 0]; vigane võti -> null. */
 	public static function parse_key( string $key ): ?array {
 		return preg_match( '/^woo:(\d+):(\d+)$/', $key, $m ) && (int) $m[1] > 0 ? array( (int) $m[1], (int) $m[2] ) : null;
+	}
+
+	/** Tükkide arv vormist: "3" -> 3; lubatud $min kuni $max, muu -> null. */
+	public static function parse_qty( string $s, int $min = 1, int $max = 200 ): ?int {
+		$s = trim( $s );
+		if ( ! preg_match( '/^\d{1,4}$/', $s ) ) {
+			return null;
+		}
+		$n = (int) $s;
+		return $n >= $min && $n <= $max ? $n : null;
 	}
 
 	/** "2026-12" -> [kuu algus, järgmise kuu algus] kohalikus ajas (Y-m-d H:i:s); vigane -> null. */
@@ -108,43 +120,77 @@ final class SalonItems {
 		return $r ?: null;
 	}
 
+	/** @return list<array> salongi müügilao tooted koos laoseisuga (tk), nime järgi */
+	public static function stock(): array {
+		global $wpdb;
+		$rows = $wpdb->get_results( 'SELECT s.*, COALESCE(SUM(m.qty), 0) AS qty FROM ' . self::t( 'salon_stock' ) . ' s LEFT JOIN ' . self::t( 'salon_stock_moves' ) . ' m ON m.stock_id = s.id GROUP BY s.id ORDER BY s.name', ARRAY_A ) ?: array(); // phpcs:ignore WordPress.DB.PreparedSQL
+		foreach ( $rows as &$r ) {
+			$r['qty'] = (int) $r['qty'];
+		}
+		return $rows;
+	}
+
+	public static function stock_row( int $id ): ?array {
+		global $wpdb;
+		$r = $wpdb->get_row( $wpdb->prepare( 'SELECT s.*, (SELECT COALESCE(SUM(m.qty), 0) FROM ' . self::t( 'salon_stock_moves' ) . ' m WHERE m.stock_id = s.id) AS qty FROM ' . self::t( 'salon_stock' ) . ' s WHERE s.id = %d', $id ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL
+		if ( ! $r ) {
+			return null;
+		}
+		$r['qty'] = (int) $r['qty'];
+		return $r;
+	}
+
+	private static function move( int $stock_id, int $qty, string $kind, string $note = '' ): int {
+		global $wpdb;
+		$wpdb->insert(
+			self::t( 'salon_stock_moves' ),
+			array(
+				'stock_id'   => $stock_id,
+				'qty'        => $qty,
+				'kind'       => $kind,
+				'note'       => '' !== $note ? mb_substr( $note, 0, 150 ) : null,
+				'created_at' => Repo::utc( time() ),
+				'created_by' => get_current_user_id() ?: null,
+			)
+		);
+		return (int) $wpdb->insert_id;
+	}
+
 	/**
-	 * Võtab poe laost ühe pakendi salongi kasutusse: 0 € sisekasutuse tellimus ja rida tabelisse.
+	 * Võtab salongi müügilaost ühe pakendi kasutusse. Veebipoe laoseisu ei muudeta.
 	 *
 	 * @return int|\WP_Error uue rea id
 	 */
-	public static function take( int $pid, int $vid ) {
+	public static function take( int $stock_id ) {
 		global $wpdb;
-		if ( ! Integrations\Woo::enabled() ) {
-			return new \WP_Error( 'sb_salon_shop', __( 'Veebipood ei ole ühendatud.', 'sasipea-broneering' ) );
+		$st = self::stock_row( $stock_id );
+		if ( ! $st ) {
+			return new \WP_Error( 'sb_salon_none', __( 'Toodet ei leitud salongi müügilaost.', 'sasipea-broneering' ) );
 		}
-		$it = Integrations\Woo::get( $pid, $vid );
-		if ( is_wp_error( $it ) ) {
-			return $it;
+		if ( $st['qty'] < 1 ) {
+			/* translators: %s: product name */
+			return new \WP_Error( 'sb_salon_empty', sprintf( __( '%s: salongi müügilaos on 0 tk', 'sasipea-broneering' ), $st['name'] ) );
 		}
-		$sold = Integrations\Woo::sell( $pid, $vid, 1, __( 'Akadeemia sisekasutus (salongi tooted)', 'sasipea-broneering' ), true );
-		if ( is_wp_error( $sold ) ) {
-			return $sold;
-		}
+		$move = self::move( $stock_id, -1, 'use' );
 		$wpdb->insert(
 			self::t(),
 			array(
-				'name'             => mb_substr( (string) $it['name'], 0, 190 ),
-				'sku'              => mb_substr( (string) $it['sku'], 0, 100 ),
-				'gtin'             => mb_substr( (string) $it['gtin'], 0, 50 ),
-				'woo_product_id'   => $pid,
-				'woo_variation_id' => $vid,
-				'price_cents'      => (int) $it['price_cents'],
-				'woo_order_id'     => (int) $sold['order_id'],
+				'name'             => $st['name'],
+				'sku'              => $st['sku'],
+				'gtin'             => $st['gtin'],
+				'woo_product_id'   => (int) $st['woo_product_id'],
+				'woo_variation_id' => (int) $st['woo_variation_id'],
+				'price_cents'      => (int) $st['price_cents'],
+				'stock_id'         => $stock_id,
+				'move_id'          => $move,
 				'taken_at'         => Repo::utc( time() ),
 				'taken_by'         => get_current_user_id() ?: null,
 			)
 		);
 		$id = (int) $wpdb->insert_id;
 		if ( ! $id ) {
-			// Rida ei salvestunud: tellimus võetakse tagasi, et poe ladu ei jääks valeks.
-			Integrations\Woo::cancel( (int) $sold['order_id'] );
-			return new \WP_Error( 'sb_salon_db', __( 'Salvestamine ebaõnnestus. Poe laoseisu ei muudetud.', 'sasipea-broneering' ) );
+			$wpdb->delete( self::t( 'salon_stock_moves' ), array( 'id' => $move ) );
+			return new \WP_Error( 'sb_salon_db', __( 'Salvestamine ebaõnnestus. Laoseisu ei muudetud.', 'sasipea-broneering' ) );
 		}
 		return $id;
 	}
@@ -175,6 +221,10 @@ final class SalonItems {
 			.sb-salon .sb-s-linkbtn{background:none;border:0;padding:0;color:#b32d2e;text-decoration:underline;cursor:pointer;font:inherit}
 			.sb-salon .sb-s-tag{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;font-weight:600;background:#e3f3e8;color:#17663a}
 			.sb-salon .sb-s-tag.is-off{background:#ececee;color:#50575e}
+			.sb-salon .sb-s-tag.is-out{background:#fde2e1;color:#8a1f1b}
+			.sb-salon .sb-s-adjust{display:flex;gap:6px;align-items:center}
+			.sb-salon .sb-s-adjust input{width:76px}
+			.sb-salon .sb-s-card input[type=number]{width:110px;min-height:38px}
 			.sb-salon .sb-s-month{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0 10px}
 			.sb-salon tfoot td{font-weight:700}
 			.sb-salon h2.sb-s-h{margin-top:28px}
@@ -200,60 +250,95 @@ final class SalonItems {
 		echo '<h1>' . esc_html__( 'Salongi tooted', 'sasipea-broneering' ) . '</h1>';
 		Admin::notice();
 		// phpcs:disable WordPress.Security.NonceVerification
-		if ( isset( $_GET['sb_taken'] ) ) {
-			echo '<div class="notice notice-success"><p>' . esc_html( sprintf( /* translators: %s: product name */ __( 'Kasutusele võetud: %s. Poe laost läks 1 tk maha.', 'sasipea-broneering' ), sanitize_text_field( wp_unslash( $_GET['sb_taken'] ) ) ) ) . '</p></div>';
-		}
-		if ( isset( $_GET['sb_ended'] ) ) {
-			echo '<div class="notice notice-success"><p>' . esc_html( sprintf( /* translators: %s: product name */ __( 'Maha kantud: %s.', 'sasipea-broneering' ), sanitize_text_field( wp_unslash( $_GET['sb_ended'] ) ) ) ) . '</p></div>';
-		}
-		if ( isset( $_GET['sb_undone'] ) ) {
-			echo '<div class="notice notice-success"><p>' . esc_html( sprintf( /* translators: %s: product name */ __( 'Tagasi võetud: %s. Toode on poe laos tagasi.', 'sasipea-broneering' ), sanitize_text_field( wp_unslash( $_GET['sb_undone'] ) ) ) ) . '</p></div>';
+		$says = array(
+			/* translators: %s: product name */
+			'sb_taken'  => __( 'Kasutusele võetud: %s. Salongi müügilaost läks 1 tk maha.', 'sasipea-broneering' ),
+			/* translators: %s: product name */
+			'sb_ended'  => __( 'Maha kantud: %s.', 'sasipea-broneering' ),
+			/* translators: %s: product name */
+			'sb_undone' => __( 'Tagasi võetud: %s. Toode on salongi müügilaos tagasi.', 'sasipea-broneering' ),
+			/* translators: %s: product name and pieces */
+			'sb_in'     => __( 'Lattu võetud: %s.', 'sasipea-broneering' ),
+		);
+		foreach ( $says as $k => $t ) {
+			if ( isset( $_GET[ $k ] ) ) {
+				echo '<div class="notice notice-success"><p>' . esc_html( sprintf( $t, sanitize_text_field( wp_unslash( $_GET[ $k ] ) ) ) ) . '</p></div>';
+			}
 		}
 		// phpcs:enable
-		echo '<p class="description" style="max-width:760px">' . esc_html__( 'Siin on müügitooted, mis on võetud salongis kasutusele (nt šampoon pesukohal). Kasutusele võtmisel läheb toode veebipoe laost maha, müügitulu ei teki. Kui toode saab otsa, kanna see maha ja võta poe laost uus.', 'sasipea-broneering' ) . '</p>';
+		echo '<p class="description" style="max-width:760px">' . esc_html__( 'Siin on salongi müügiladu (müügitooted salongi riiulil) ja tooted, mis on sealt salongis kasutusele võetud (nt šampoon pesukohal). Kui kasutuses toode saab otsa, kanna see maha ja võta müügilaost uus. Veebipoe laoseisu see leht ei muuda.', 'sasipea-broneering' ) . '</p>';
 
-		// --- Võta kasutusele ---
-		echo '<div class="sb-s-card"><h2>' . esc_html__( 'Võta toode kasutusele', 'sasipea-broneering' ) . '</h2>';
+		// --- Praegu kasutuses ---
+		$open  = self::open();
+		$stock = self::stock();
+		$left  = array_column( $stock, 'qty', 'id' );
+		$now   = time();
+		echo '<h2 class="sb-s-h">' . esc_html( sprintf( /* translators: %d: count */ __( 'Praegu kasutuses (%d)', 'sasipea-broneering' ), count( $open ) ) ) . '</h2>';
+		echo '<table class="widefat striped sb-s-stack"><thead><tr><th>' . esc_html__( 'Toode', 'sasipea-broneering' ) . '</th><th>' . esc_html__( 'Kasutusele võetud', 'sasipea-broneering' ) . '</th><th>' . esc_html__( 'Kasutuses', 'sasipea-broneering' ) . '</th><th></th></tr></thead><tbody>';
+		if ( ! $open ) {
+			echo '<tr><td colspan="4">' . esc_html__( 'Ühtegi toodet pole praegu kasutuses. Võta toode kasutusele allpool salongi müügilaost.', 'sasipea-broneering' ) . '</td></tr>';
+		}
+		foreach ( $open as $r ) {
+			$at   = Format::local( $r['taken_at'] );
+			$more = (int) ( $left[ (int) $r['stock_id'] ] ?? 0 );
+			echo '<tr><td><strong>' . esc_html( $r['name'] ) . '</strong><span class="sb-s-sub">' . esc_html( implode( ' · ', array_filter( array( $r['gtin'] ?: $r['sku'], sprintf( /* translators: %d: pieces */ __( 'müügilaos veel %d tk', 'sasipea-broneering' ), $more ) ) ) ) ) . '</span></td>';
+			echo '<td data-l="' . esc_attr__( 'Võetud', 'sasipea-broneering' ) . '">' . esc_html( $at->format( 'd.m.Y' ) ) . '<span class="sb-s-sub">' . esc_html( (string) $r['taken_name'] ) . '</span></td>';
+			echo '<td class="sb-s-days">' . esc_html( self::days_label( self::days( $at->getTimestamp(), $now ) ) ) . '</td><td class="sb-s-acts">';
+			if ( $more > 0 ) {
+				$ask = sprintf( /* translators: %s: product name */ __( '%s sai otsa. Kannan maha ja võtan salongi müügilaost uue (1 tk). Kas jätkan?', 'sasipea-broneering' ), $r['name'] );
+				self::form_open( 'end' );
+				echo '<input type="hidden" name="id" value="' . (int) $r['id'] . '"><input type="hidden" name="again" value="1"><button type="submit" class="button button-primary" onclick="return confirm(' . esc_attr( wp_json_encode( $ask ) ) . ')">' . esc_html__( 'Sai otsa, võta uus', 'sasipea-broneering' ) . '</button></form>';
+			}
+			$ask = sprintf( /* translators: %s: product name */ __( '%s sai otsa. Kannan maha, uut ei võta. Kas jätkan?', 'sasipea-broneering' ), $r['name'] );
+			self::form_open( 'end' );
+			echo '<input type="hidden" name="id" value="' . (int) $r['id'] . '"><button type="submit" class="button' . ( $more > 0 ? '' : ' button-primary' ) . '" onclick="return confirm(' . esc_attr( wp_json_encode( $ask ) ) . ')">' . esc_html__( 'Sai otsa', 'sasipea-broneering' ) . '</button></form>';
+			echo '</td></tr>';
+		}
+		echo '</tbody></table>';
+
+		// --- Salongi müügiladu ---
+		echo '<h2 class="sb-s-h">' . esc_html__( 'Salongi müügiladu', 'sasipea-broneering' ) . '</h2>';
+		echo '<table class="widefat striped sb-s-stack"><thead><tr><th>' . esc_html__( 'Toode', 'sasipea-broneering' ) . '</th><th>' . esc_html__( 'Laos', 'sasipea-broneering' ) . '</th><th>' . esc_html__( 'Inventuur', 'sasipea-broneering' ) . '</th><th></th></tr></thead><tbody>';
+		if ( ! $stock ) {
+			echo '<tr><td colspan="4">' . esc_html__( 'Salongi müügiladu on tühi. Võta tooted lattu allpool.', 'sasipea-broneering' ) . '</td></tr>';
+		}
+		foreach ( $stock as $st ) {
+			echo '<tr><td><strong>' . esc_html( $st['name'] ) . '</strong><span class="sb-s-sub">' . esc_html( implode( ' · ', array_filter( array( $st['gtin'] ?: $st['sku'], Settings::money( (int) $st['price_cents'] ) ) ) ) ) . '</span></td>';
+			echo '<td data-l="' . esc_attr__( 'Laos', 'sasipea-broneering' ) . '"><strong>' . esc_html( sprintf( /* translators: %d: pieces */ __( '%d tk', 'sasipea-broneering' ), $st['qty'] ) ) . '</strong>' . ( $st['qty'] < 1 ? ' <span class="sb-s-tag is-out">' . esc_html__( 'otsas', 'sasipea-broneering' ) . '</span>' : '' ) . '</td><td>';
+			self::form_open( 'adjust', 'sb-s-adjust' );
+			echo '<input type="hidden" name="id" value="' . (int) $st['id'] . '"><label class="screen-reader-text" for="sb-s-a' . (int) $st['id'] . '">' . esc_html__( 'Tegelikult on riiulil (tk)', 'sasipea-broneering' ) . '</label><input type="number" id="sb-s-a' . (int) $st['id'] . '" name="actual" min="0" max="999" step="1" inputmode="numeric" required placeholder="' . esc_attr( (string) max( 0, $st['qty'] ) ) . '"> <button type="submit" class="button">' . esc_html__( 'Paranda', 'sasipea-broneering' ) . '</button></form>';
+			echo '</td><td class="sb-s-acts">';
+			if ( $st['qty'] > 0 ) {
+				$ask = sprintf( /* translators: %s: product name */ __( 'Võtan kasutusele: %s. Salongi müügilaost läheb 1 tk maha. Kas jätkan?', 'sasipea-broneering' ), $st['name'] );
+				self::form_open( 'take' );
+				echo '<input type="hidden" name="id" value="' . (int) $st['id'] . '"><button type="submit" class="button button-primary" onclick="return confirm(' . esc_attr( wp_json_encode( $ask ) ) . ')">' . esc_html__( 'Võta kasutusele', 'sasipea-broneering' ) . '</button></form>';
+			}
+			echo '</td></tr>';
+		}
+		echo '</tbody></table>';
+		echo '<p class="description">' . esc_html__( 'Inventuur: kirjuta, mitu tükki tegelikult riiulil on, ja vajuta "Paranda".', 'sasipea-broneering' ) . '</p>';
+
+		// --- Võta lattu ---
+		echo '<div class="sb-s-card"><h2>' . esc_html__( 'Võta tooteid salongi müügilattu', 'sasipea-broneering' ) . '</h2>';
 		if ( $shop ) {
-			self::form_open( 'take', 'sb-s-form' );
-			echo '<label for="sb-s-q">' . esc_html__( 'Nimi, triipkood või tootekood', 'sasipea-broneering' ) . '</label><input type="search" id="sb-s-q" autocomplete="off" placeholder="' . esc_attr__( 'nt fuente šampoon', 'sasipea-broneering' ) . '" data-rest="' . esc_url( rest_url( 'sasipea/v1/admin/shop-search' ) ) . '" data-nonce="' . esc_attr( wp_create_nonce( 'wp_rest' ) ) . '"><input type="hidden" name="shop_key" id="sb-s-key"><div id="sb-s-list" class="sb-s-hits" aria-live="polite"></div></form>';
-			echo '<p class="description">' . esc_html__( 'Vali toode otsingu tulemustest. Küsime enne kinnitust.', 'sasipea-broneering' ) . '</p>';
+			self::form_open( 'intake', 'sb-s-form' );
+			echo '<label for="sb-s-n">' . esc_html__( 'Mitu tükki', 'sasipea-broneering' ) . '</label><input type="number" id="sb-s-n" name="qty" min="1" max="200" step="1" value="1" inputmode="numeric" required>';
+			echo '<label for="sb-s-q">' . esc_html__( 'Toote nimi, triipkood või tootekood', 'sasipea-broneering' ) . '</label><input type="search" id="sb-s-q" autocomplete="off" placeholder="' . esc_attr__( 'nt fuente šampoon', 'sasipea-broneering' ) . '" data-rest="' . esc_url( rest_url( 'sasipea/v1/admin/shop-search' ) ) . '" data-nonce="' . esc_attr( wp_create_nonce( 'wp_rest' ) ) . '"><input type="hidden" name="shop_key" id="sb-s-key"><div id="sb-s-list" class="sb-s-hits" aria-live="polite"></div></form>';
+			echo '<p class="description">' . esc_html__( 'Toote nimi ja hind loetakse veebipoest. Veebipoe laoseis ei muutu.', 'sasipea-broneering' ) . '</p>';
 			$txt = array(
 				'search' => __( 'Otsin…', 'sasipea-broneering' ),
 				'none'   => __( 'Poest ei leitud midagi.', 'sasipea-broneering' ),
 				'fail'   => __( 'Otsing ebaõnnestus. Proovi uuesti.', 'sasipea-broneering' ),
-				/* translators: %s: product name */
-				'ask'    => __( 'Võtan kasutusele: %s. Poe laost läheb 1 tk maha. Kas jätkan?', 'sasipea-broneering' ),
-				'wait'   => __( 'Võtan poe laost…', 'sasipea-broneering' ),
+				/* translators: 1: pieces, 2: product name */
+				'ask'    => __( 'Võtan salongi müügilattu %1$s tk: %2$s. Kas jätkan?', 'sasipea-broneering' ),
+				'qty'    => __( 'Sisesta tükkide arv (1 kuni 200).', 'sasipea-broneering' ),
+				'wait'   => __( 'Salvestan…', 'sasipea-broneering' ),
 			);
-			echo '<script>(function(){var T=' . wp_json_encode( $txt ) . ",q=document.getElementById('sb-s-q'),key=document.getElementById('sb-s-key'),list=document.getElementById('sb-s-list'),seq=0,timer,busy=false;function msg(t){list.textContent='';var e=document.createElement('em');e.textContent=t;list.appendChild(e);}function run(){var v=q.value.trim();if(v.length<2){list.textContent='';return;}var my=++seq;msg(T.search);var u=q.getAttribute('data-rest');fetch(u+(u.indexOf('?')<0?'?':'&')+'q='+encodeURIComponent(v),{credentials:'same-origin',headers:{'X-WP-Nonce':q.getAttribute('data-nonce')}}).then(function(r){if(!r.ok)throw 0;return r.json();}).then(function(j){if(my!==seq)return;list.textContent='';if(!j.length){msg(T.none);return;}j.forEach(function(it){var b=document.createElement('button');b.type='button';var a=document.createElement('span');a.textContent=it.name;var m=document.createElement('small');m.textContent=[it.gtin||it.sku,it.price_label,it.stock_label].filter(Boolean).join(' · ');b.appendChild(a);b.appendChild(m);if(!it.in_stock){b.disabled=true;}b.addEventListener('click',function(){if(busy||!window.confirm(T.ask.replace('%s',it.name)))return;busy=true;key.value=it.key;msg(T.wait);q.form.submit();});list.appendChild(b);});}).catch(function(){if(my===seq)msg(T.fail);});}q.addEventListener('input',function(){clearTimeout(timer);timer=setTimeout(run,300);});q.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();clearTimeout(timer);run();}});})();</script>";
+			echo '<script>(function(){var T=' . wp_json_encode( $txt ) . ",q=document.getElementById('sb-s-q'),n=document.getElementById('sb-s-n'),key=document.getElementById('sb-s-key'),list=document.getElementById('sb-s-list'),seq=0,timer,busy=false;function msg(t){list.textContent='';var e=document.createElement('em');e.textContent=t;list.appendChild(e);}function run(){var v=q.value.trim();if(v.length<2){list.textContent='';return;}var my=++seq;msg(T.search);var u=q.getAttribute('data-rest');fetch(u+(u.indexOf('?')<0?'?':'&')+'q='+encodeURIComponent(v),{credentials:'same-origin',headers:{'X-WP-Nonce':q.getAttribute('data-nonce')}}).then(function(r){if(!r.ok)throw 0;return r.json();}).then(function(j){if(my!==seq)return;list.textContent='';if(!j.length){msg(T.none);return;}j.forEach(function(it){var b=document.createElement('button');b.type='button';var a=document.createElement('span');a.textContent=it.name;var m=document.createElement('small');m.textContent=[it.gtin||it.sku,it.price_label].filter(Boolean).join(' · ');b.appendChild(a);b.appendChild(m);b.addEventListener('click',function(){var c=parseInt(n.value,10);if(!(c>=1&&c<=200)){window.alert(T.qty);n.focus();return;}if(busy||!window.confirm(T.ask.replace('%1\$s',c).replace('%2\$s',it.name)))return;busy=true;key.value=it.key;msg(T.wait);q.form.submit();});list.appendChild(b);});}).catch(function(){if(my===seq)msg(T.fail);});}q.addEventListener('input',function(){clearTimeout(timer);timer=setTimeout(run,300);});q.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();clearTimeout(timer);run();}});})();</script>";
 		} else {
-			echo '<p>' . esc_html__( 'Veebipood ei ole ühendatud, seega tooteid kasutusele võtta ei saa. Ühenduse saab seadistada Seadete all.', 'sasipea-broneering' ) . '</p>';
+			echo '<p>' . esc_html__( 'Veebipood ei ole ühendatud, seega tooteid otsida ei saa. Ühenduse saab seadistada Seadete all.', 'sasipea-broneering' ) . '</p>';
 		}
 		echo '</div>';
-
-		// --- Praegu kasutuses ---
-		$open = self::open();
-		$now  = time();
-		echo '<h2 class="sb-s-h">' . esc_html( sprintf( /* translators: %d: count */ __( 'Praegu kasutuses (%d)', 'sasipea-broneering' ), count( $open ) ) ) . '</h2>';
-		echo '<table class="widefat striped sb-s-stack"><thead><tr><th>' . esc_html__( 'Toode', 'sasipea-broneering' ) . '</th><th>' . esc_html__( 'Kasutusele võetud', 'sasipea-broneering' ) . '</th><th>' . esc_html__( 'Kasutuses', 'sasipea-broneering' ) . '</th><th></th></tr></thead><tbody>';
-		if ( ! $open ) {
-			echo '<tr><td colspan="4">' . esc_html__( 'Ühtegi toodet pole praegu kasutuses.', 'sasipea-broneering' ) . '</td></tr>';
-		}
-		foreach ( $open as $r ) {
-			$at = Format::local( $r['taken_at'] );
-			echo '<tr><td><strong>' . esc_html( $r['name'] ) . '</strong><span class="sb-s-sub">' . esc_html( implode( ' · ', array_filter( array( $r['gtin'] ?: $r['sku'], Settings::money( (int) $r['price_cents'] ) ) ) ) ) . '</span></td>';
-			echo '<td data-l="' . esc_attr__( 'Võetud', 'sasipea-broneering' ) . '">' . esc_html( $at->format( 'd.m.Y' ) ) . '<span class="sb-s-sub">' . esc_html( (string) $r['taken_name'] ) . '</span></td>';
-			echo '<td class="sb-s-days">' . esc_html( self::days_label( self::days( $at->getTimestamp(), $now ) ) ) . '</td><td class="sb-s-acts">';
-			$ask = sprintf( /* translators: %s: product name */ __( '%s sai otsa. Kannan maha ja võtan poe laost uue (1 tk). Kas jätkan?', 'sasipea-broneering' ), $r['name'] );
-			self::form_open( 'end' );
-			echo '<input type="hidden" name="id" value="' . (int) $r['id'] . '"><input type="hidden" name="again" value="1"><button type="submit" class="button button-primary" onclick="return confirm(' . esc_attr( wp_json_encode( $ask ) ) . ')">' . esc_html__( 'Sai otsa, võta uus', 'sasipea-broneering' ) . '</button></form>';
-			$ask = sprintf( /* translators: %s: product name */ __( '%s sai otsa. Kannan maha, uut ei võta. Kas jätkan?', 'sasipea-broneering' ), $r['name'] );
-			self::form_open( 'end' );
-			echo '<input type="hidden" name="id" value="' . (int) $r['id'] . '"><button type="submit" class="button" onclick="return confirm(' . esc_attr( wp_json_encode( $ask ) ) . ')">' . esc_html__( 'Sai otsa', 'sasipea-broneering' ) . '</button></form>';
-			echo '</td></tr>';
-		}
-		echo '</tbody></table>';
 
 		// --- Kuu kokkuvõte ---
 		$ym = isset( $_GET['kuu'] ) ? sanitize_text_field( wp_unslash( $_GET['kuu'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
@@ -262,7 +347,7 @@ final class SalonItems {
 		}
 		$rows = self::taken_in( $ym );
 		$sum  = self::summary( $rows );
-		echo '<h2 class="sb-s-h">' . esc_html__( 'Kuu kokkuvõte', 'sasipea-broneering' ) . '</h2>';
+		echo '<h2 class="sb-s-h">' . esc_html__( 'Kuu kokkuvõte: kasutusele võetud', 'sasipea-broneering' ) . '</h2>';
 		echo '<form method="get" class="sb-s-month"><input type="hidden" name="' . ( Admin::$front ? 'vaade' : 'page' ) . '" value="' . ( Admin::$front ? 'salongi-tooted' : 'sb-salon-items' ) . '"><label for="sb-s-kuu">' . esc_html__( 'Kuu', 'sasipea-broneering' ) . '</label> <input type="month" id="sb-s-kuu" name="kuu" value="' . esc_attr( $ym ) . '"> <button class="button" type="submit">' . esc_html__( 'Näita', 'sasipea-broneering' ) . '</button></form>';
 		echo '<table class="widefat striped"><thead><tr><th>' . esc_html__( 'Toode', 'sasipea-broneering' ) . '</th><th>' . esc_html__( 'Tootekood', 'sasipea-broneering' ) . '</th><th class="sb-s-num">' . esc_html__( 'Kogus', 'sasipea-broneering' ) . '</th><th class="sb-s-num">' . esc_html__( 'Poe hinnas', 'sasipea-broneering' ) . '</th></tr></thead><tbody>';
 		if ( ! $sum['lines'] ) {
@@ -276,15 +361,15 @@ final class SalonItems {
 			echo '<tfoot><tr><td colspan="2">' . esc_html__( 'Kokku', 'sasipea-broneering' ) . '</td><td class="sb-s-num">' . esc_html( sprintf( /* translators: %d: pieces */ __( '%d tk', 'sasipea-broneering' ), $sum['qty'] ) ) . '</td><td class="sb-s-num">' . esc_html( Settings::money( $sum['total_cents'] ) ) . '</td></tr></tfoot>';
 		}
 		echo '</table>';
-		echo '<p class="description">' . esc_html__( 'Summa on veebipoe müügihinnas kasutusele võtmise päeval. Selle järgi saab pood salongile arve teha.', 'sasipea-broneering' ) . '</p>';
+		echo '<p class="description">' . esc_html__( 'Summa on veebipoe müügihinnas (hind lattu võtmise päeval).', 'sasipea-broneering' ) . '</p>';
 
-		// --- Kuu liikumised ---
+		// --- Kuu pakendid ---
 		if ( $rows ) {
 			echo '<h2 class="sb-s-h">' . esc_html__( 'Selle kuu pakendid', 'sasipea-broneering' ) . '</h2>';
 			echo '<table class="widefat striped sb-s-stack"><thead><tr><th>' . esc_html__( 'Toode', 'sasipea-broneering' ) . '</th><th>' . esc_html__( 'Kasutusele võetud', 'sasipea-broneering' ) . '</th><th>' . esc_html__( 'Seis', 'sasipea-broneering' ) . '</th><th></th></tr></thead><tbody>';
 			foreach ( $rows as $r ) {
 				$at = Format::local( $r['taken_at'] );
-				echo '<tr><td>' . esc_html( $r['name'] ) . '<span class="sb-s-sub">' . esc_html( sprintf( /* translators: %d: shop order number */ __( 'poe tellimus nr %d', 'sasipea-broneering' ), (int) $r['woo_order_id'] ) ) . '</span></td>';
+				echo '<tr><td>' . esc_html( $r['name'] ) . '</td>';
 				echo '<td data-l="' . esc_attr__( 'Võetud', 'sasipea-broneering' ) . '">' . esc_html( $at->format( 'd.m.Y H:i' ) ) . '<span class="sb-s-sub">' . esc_html( (string) $r['taken_name'] ) . '</span></td><td>';
 				if ( $r['ended_at'] ) {
 					$end = Format::local( $r['ended_at'] );
@@ -297,7 +382,7 @@ final class SalonItems {
 					self::form_open( 'reopen' );
 					echo '<input type="hidden" name="id" value="' . (int) $r['id'] . '"><button type="submit" class="sb-s-linkbtn">' . esc_html__( 'ei saanudki otsa', 'sasipea-broneering' ) . '</button></form>';
 				} else {
-					$ask = sprintf( /* translators: %s: product name */ __( 'Võtan tagasi: %s. Poe tellimus tühistatakse ja toode läheb poe lattu tagasi. Kas jätkan?', 'sasipea-broneering' ), $r['name'] );
+					$ask = sprintf( /* translators: %s: product name */ __( 'Võtan tagasi: %s. Toode läheb salongi müügilattu tagasi. Kas jätkan?', 'sasipea-broneering' ), $r['name'] );
 					self::form_open( 'undo' );
 					echo '<input type="hidden" name="id" value="' . (int) $r['id'] . '"><button type="submit" class="sb-s-linkbtn" onclick="return confirm(' . esc_attr( wp_json_encode( $ask ) ) . ')">' . esc_html__( 'võeti ekslikult, võta tagasi', 'sasipea-broneering' ) . '</button></form>';
 				}
@@ -314,21 +399,68 @@ final class SalonItems {
 		Admin::back( 'sb-salon-items', array( 'sb_saved' => null, 'sb_error' => $msg ) );
 	}
 
-	public static function handle_take(): void {
-		Admin::guard( 'sb_manage_bookings', 'sb_salon_take' );
-		$k = self::parse_key( Admin::post( 'shop_key' ) );
+	/** Lattu võtmine: toode otsitakse veebipoest (nimi, koodid, hind), tükid lisatakse salongi müügilattu. */
+	public static function handle_intake(): void {
+		global $wpdb;
+		Admin::guard( 'sb_manage_bookings', 'sb_salon_intake' );
+		$k   = self::parse_key( Admin::post( 'shop_key' ) );
+		$qty = self::parse_qty( Admin::post( 'qty' ) );
 		if ( ! $k ) {
 			self::fail( __( 'Vali toode otsingu tulemustest.', 'sasipea-broneering' ) );
 		}
-		$id = self::take( $k[0], $k[1] );
+		if ( null === $qty ) {
+			self::fail( __( 'Sisesta tükkide arv (1 kuni 200).', 'sasipea-broneering' ) );
+		}
+		$it = Integrations\Woo::get( $k[0], $k[1] );
+		if ( is_wp_error( $it ) ) {
+			self::fail( $it->get_error_message() );
+		}
+		$data = array(
+			'name'        => mb_substr( (string) $it['name'], 0, 190 ),
+			'sku'         => mb_substr( (string) $it['sku'], 0, 100 ),
+			'gtin'        => mb_substr( (string) $it['gtin'], 0, 50 ),
+			'price_cents' => (int) $it['price_cents'],
+		);
+		$id   = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM ' . self::t( 'salon_stock' ) . ' WHERE woo_product_id = %d AND woo_variation_id = %d', $k[0], $k[1] ) ); // phpcs:ignore WordPress.DB.PreparedSQL
+		if ( $id ) {
+			$wpdb->update( self::t( 'salon_stock' ), $data, array( 'id' => $id ) );
+		} else {
+			$wpdb->insert( self::t( 'salon_stock' ), $data + array( 'woo_product_id' => $k[0], 'woo_variation_id' => $k[1] ) );
+			$id = (int) $wpdb->insert_id;
+		}
+		if ( ! $id ) {
+			self::fail( __( 'Salvestamine ebaõnnestus.', 'sasipea-broneering' ) );
+		}
+		self::move( $id, $qty, 'in' );
+		/* translators: 1: product name, 2: pieces */
+		Admin::back( 'sb-salon-items', array( 'sb_saved' => null, 'sb_in' => rawurlencode( sprintf( __( '%1$s, %2$d tk', 'sasipea-broneering' ), $data['name'], $qty ) ) ) );
+	}
+
+	/** Inventuur: tegelik tükkide arv riiulil; vahe läheb parandusena kirja. */
+	public static function handle_adjust(): void {
+		Admin::guard( 'sb_manage_bookings', 'sb_salon_adjust' );
+		$st  = self::stock_row( (int) Admin::post( 'id' ) );
+		$qty = self::parse_qty( Admin::post( 'actual' ), 0, 999 );
+		if ( ! $st || null === $qty ) {
+			self::fail( __( 'Sisesta, mitu tükki tegelikult riiulil on.', 'sasipea-broneering' ) );
+		}
+		if ( $qty !== $st['qty'] ) {
+			self::move( (int) $st['id'], $qty - $st['qty'], 'adjust' );
+		}
+		Admin::back( 'sb-salon-items' );
+	}
+
+	public static function handle_take(): void {
+		Admin::guard( 'sb_manage_bookings', 'sb_salon_take' );
+		$id = self::take( (int) Admin::post( 'id' ) );
 		if ( is_wp_error( $id ) ) {
-			self::fail( $id->get_error_message() );
+			self::fail( $id->get_error_message() . '.' );
 		}
 		$r = self::row( $id );
 		Admin::back( 'sb-salon-items', array( 'sb_saved' => null, 'sb_taken' => rawurlencode( (string) $r['name'] ) ) );
 	}
 
-	/** Kannab pakendi maha; again=1 võtab samast tootest kohe uue. Kui poest uut ei saa, jääb vana kasutusse. */
+	/** Kannab pakendi maha; again=1 võtab salongi müügilaost kohe uue. Kui laos uut pole, jääb vana kasutusse. */
 	public static function handle_end(): void {
 		global $wpdb;
 		Admin::guard( 'sb_manage_bookings', 'sb_salon_end' );
@@ -338,10 +470,10 @@ final class SalonItems {
 		}
 		$args = array( 'sb_saved' => null, 'sb_ended' => rawurlencode( (string) $r['name'] ) );
 		if ( Admin::post( 'again' ) ) {
-			$new = self::take( (int) $r['woo_product_id'], (int) $r['woo_variation_id'] );
+			$new = self::take( (int) $r['stock_id'] );
 			if ( is_wp_error( $new ) ) {
 				/* translators: %s: error message */
-				self::fail( sprintf( __( 'Uut ei saanud poe laost võtta (%s). Midagi ei muudetud. Kui toode sai tõesti otsa, vajuta "Sai otsa".', 'sasipea-broneering' ), $new->get_error_message() ) );
+				self::fail( sprintf( __( 'Uut ei saanud võtta (%s). Midagi ei muudetud. Kui toode sai tõesti otsa, vajuta "Sai otsa".', 'sasipea-broneering' ), $new->get_error_message() ) );
 			}
 			$args['sb_taken'] = rawurlencode( (string) $r['name'] );
 		}
@@ -356,7 +488,7 @@ final class SalonItems {
 		Admin::back( 'sb-salon-items', $args );
 	}
 
-	/** Ekslikult kasutusele võetud pakend: poe tellimus tühistatakse (ladu taastub) ja rida kustutatakse. */
+	/** Ekslikult kasutusele võetud pakend läheb salongi müügilattu tagasi: liikumine ja rida kustutatakse. */
 	public static function handle_undo(): void {
 		global $wpdb;
 		Admin::guard( 'sb_manage_bookings', 'sb_salon_undo' );
@@ -364,17 +496,14 @@ final class SalonItems {
 		if ( ! $r || $r['ended_at'] ) {
 			self::fail( __( 'Tagasi saab võtta ainult kasutuses oleva toote.', 'sasipea-broneering' ) );
 		}
-		if ( $r['woo_order_id'] ) {
-			$res = Integrations\Woo::cancel( (int) $r['woo_order_id'] );
-			if ( is_wp_error( $res ) ) {
-				self::fail( $res->get_error_message() );
-			}
+		if ( $r['move_id'] ) {
+			$wpdb->delete( self::t( 'salon_stock_moves' ), array( 'id' => (int) $r['move_id'] ) );
 		}
 		$wpdb->delete( self::t(), array( 'id' => (int) $r['id'] ) );
 		Admin::back( 'sb-salon-items', array( 'sb_saved' => null, 'sb_undone' => rawurlencode( (string) $r['name'] ) ) );
 	}
 
-	/** Ekslik mahakandmine: pakend läheb tagasi kasutuses olevate hulka. Poe ladu see ei puuduta. */
+	/** Ekslik mahakandmine: pakend läheb tagasi kasutuses olevate hulka. Laoseisu see ei puuduta. */
 	public static function handle_reopen(): void {
 		global $wpdb;
 		Admin::guard( 'sb_manage_bookings', 'sb_salon_reopen' );

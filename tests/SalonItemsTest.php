@@ -13,6 +13,17 @@ final class SalonItemsTest extends TestCase {
 		$this->assertSame( null, SalonItems::parse_key( '' ) );
 	}
 
+	public function test_tukkide_arv(): void {
+		$this->assertSame( 3, SalonItems::parse_qty( '3' ) );
+		$this->assertSame( 200, SalonItems::parse_qty( ' 200 ' ) );
+		$this->assertSame( null, SalonItems::parse_qty( '0' ) );
+		$this->assertSame( null, SalonItems::parse_qty( '201' ) );
+		$this->assertSame( null, SalonItems::parse_qty( '-1' ) );
+		$this->assertSame( null, SalonItems::parse_qty( '2,5' ) );
+		$this->assertSame( null, SalonItems::parse_qty( '' ) );
+		$this->assertSame( 0, SalonItems::parse_qty( '0', 0, 999 ) ); // inventuuris võib riiul tühi olla
+	}
+
 	public function test_kuu_vahemik(): void {
 		$this->assertSame( array( '2026-12-01 00:00:00', '2027-01-01 00:00:00' ), SalonItems::month_range( '2026-12' ) );
 		$this->assertSame( array( '2026-02-01 00:00:00', '2026-03-01 00:00:00' ), SalonItems::month_range( '2026-02' ) );
