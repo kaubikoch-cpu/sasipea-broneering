@@ -191,3 +191,5 @@ h2{font-size:20px;margin-top:28px}
 .sl-month{font-size:20px;flex:1 1 100%;order:-1}.sl-monthnav{flex-wrap:wrap}.sl-sched .sl-sched-name{min-width:96px;padding:10px 10px;font-size:14px}.sl-add{width:36px;height:36px}
 }
 @media(prefers-reduced-motion:reduce){.sl-side,.sl-btn{transition:none}}
+
+.sl-file-err{margin:.4rem 0 0;padding:.5rem .7rem;border-radius:8px;background:#fdecea;color:#8a1f17;font-size:.9rem}

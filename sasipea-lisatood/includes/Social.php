@@ -17,7 +17,9 @@ final class Social {
 	public const OPTION = 'sl_social';
 
 	/** Ühe faili ülempiir (pilt 25 MB, video 300 MB); serveri enda piir võib olla väiksem. */
-	private const IMAGE_MAX = 26214400;
+	private const IMAGE_MAX = 41943040;
+	private const WEB_MAX_PX  = 2048;
+	private const WEB_QUALITY = 85;
 	private const VIDEO_MAX = 314572800;
 
 	private const MIMES = array(
@@ -676,7 +678,7 @@ final class Social {
 		echo '<form method="post" action="' . $url . '" enctype="multipart/form-data" class="sb-so-form">'; // phpcs:ignore WordPress.Security.EscapeOutput
 		self::hidden( 'social_import' );
 		self::field_account( $accounts, $account );
-		echo '<label>' . esc_html__( 'CSV-fail', 'sasipea-lisatood' ) . '<input type="file" name="csv" accept=".csv,text/csv" required></label>';
+		echo '<label>' . esc_html__( 'CSV-fail', 'sasipea-lisatood' ) . '<input type="file" name="csv" data-sl-max="2097152" accept=".csv,text/csv" required></label>';
 		echo '<p class="is-wide"><button type="submit" class="sl-btn sl-primary">' . esc_html__( 'Impordi', 'sasipea-lisatood' ) . '</button></p></form></details>';
 		if ( Access::is_admin() ) {
 			self::section_meta( $accounts );
@@ -910,7 +912,7 @@ final class Social {
 		echo '<label class="is-wide">' . esc_html__( 'Albumi link', 'sasipea-lisatood' ) . '<input type="url" name="album_url" maxlength="1000" placeholder="https://" value="' . esc_attr( $p['album_url'] ) . '"><small>' . esc_html__( 'Kaust või album, kus pildid asuvad (nt Fuente SharePoint, Google Drive).', 'sasipea-lisatood' ) . '</small></label>';
 		echo '<label class="is-wide">' . esc_html__( 'Milline pilt', 'sasipea-lisatood' ) . '<input type="text" name="image_ref" maxlength="500" placeholder="' . esc_attr__( 'nt 1. Product Photos › Moisture_Shampoo_250ml_1', 'sasipea-lisatood' ) . '" value="' . esc_attr( $p['image_ref'] ) . '"></label>';
 		/* translators: %s: max upload size */
-		echo '<label class="is-wide">' . esc_html__( 'Laadi pildid või video siia üles', 'sasipea-lisatood' ) . '<input type="file" name="media[]" multiple accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/quicktime"><small>' . esc_html( sprintf( __( 'Võid valida mitu faili korraga (JPG, PNG, WebP, GIF, MP4, MOV). Ühe korraga kuni %s.', 'sasipea-lisatood' ), size_format( wp_max_upload_size() ) ) ) . '</small></label>';
+		echo '<label class="is-wide">' . esc_html__( 'Laadi pildid või video siia üles', 'sasipea-lisatood' ) . '<input type="file" name="media[]" multiple data-sl-max="' . esc_attr( (string) wp_max_upload_size() ) . '" data-sl-total="' . esc_attr( (string) min( App::post_limit(), 2000000000 ) ) . '" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/quicktime"><small>' . esc_html( sprintf( __( 'Võid valida mitu faili korraga (JPG, PNG, WebP, GIF, MP4, MOV). Ühe korraga kuni %s. Suured pildid tehakse ise veebisuuruses JPG-ks.', 'sasipea-lisatood' ), size_format( wp_max_upload_size() ) ) ) . '</small></label>';
 		echo '<label class="is-wide">' . esc_html__( 'Märkus', 'sasipea-lisatood' ) . '<textarea name="note" rows="2">' . esc_textarea( $p['note'] ) . '</textarea></label>';
 		echo '<p class="is-wide"><button type="submit" class="sl-btn sl-primary">' . esc_html__( 'Salvesta', 'sasipea-lisatood' ) . '</button></p></form>';
 
@@ -1101,6 +1103,26 @@ final class Social {
 				$errors[] = sprintf( __( 'Fail %s on liiga suur.', 'sasipea-lisatood' ), $label );
 				continue;
 			}
+			// 0.6.3: pildid tehakse üleslaadimisel veebisuuruses JPG-ks (Instagram võtab ainult JPG-d).
+			$web = $video ? '' : self::web_image( (string) $files['tmp_name'][ $i ] );
+			if ( '' !== $web ) {
+				$aid = media_handle_sideload(
+					array(
+						'name'     => pathinfo( $label, PATHINFO_FILENAME ) . '.jpg',
+						'tmp_name' => $web,
+					),
+					0
+				);
+				if ( is_wp_error( $aid ) ) {
+					wp_delete_file( $web );
+					/* translators: %s: file name */
+					$errors[] = sprintf( __( 'Faili %s ei saanud salvestada.', 'sasipea-lisatood' ), $label );
+					continue;
+				}
+				update_post_meta( (int) $aid, '_sl_social', 1 );
+				$ids[] = (int) $aid;
+				continue;
+			}
 			$_FILES['sl_social_one'] = array(
 				'name'     => $files['name'][ $i ],
 				'type'     => $files['type'][ $i ],
@@ -1127,6 +1149,69 @@ final class Social {
 		}
 		unset( $_FILES['sl_social_one'] );
 		return array( $ids, $errors );
+	}
+
+	/**
+	 * Teeb üleslaaditud pildist veebisuuruses JPG (pikem külg kuni WEB_MAX_PX, läbipaistev taust valgeks,
+	 * telefoni pööramine arvesse). GIF ja tundmatu fail jäävad puutumata.
+	 *
+	 * @return string ajutise JPG-faili tee või '' kui pilti ei töödeldud
+	 */
+	public static function web_image( string $tmp ): string {
+		$info = @getimagesize( $tmp ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- vigane fail läheb tavalisse kontrolli.
+		$mime = is_array( $info ) ? (string) $info['mime'] : '';
+		if ( ! in_array( $mime, array( 'image/jpeg', 'image/png', 'image/webp' ), true ) ) {
+			return '';
+		}
+		$editor = wp_get_image_editor( $tmp );
+		if ( is_wp_error( $editor ) ) {
+			return '';
+		}
+		if ( 'image/jpeg' === $mime && method_exists( $editor, 'maybe_exif_rotate' ) ) {
+			$editor->maybe_exif_rotate();
+		}
+		$size = $editor->get_size();
+		if ( max( (int) $size['width'], (int) $size['height'] ) > self::WEB_MAX_PX ) {
+			$editor->resize( self::WEB_MAX_PX, self::WEB_MAX_PX, false );
+		}
+		$editor->set_quality( self::WEB_QUALITY );
+		$out = wp_tempnam( 'sl-social' );
+		if ( 'image/jpeg' === $mime ) {
+			$saved = $editor->save( $out . '.jpg', 'image/jpeg' );
+			wp_delete_file( $out );
+			return is_wp_error( $saved ) ? '' : (string) $saved['path'];
+		}
+		// PNG/WebP: läbipaistev taust valgeks, muidu jääb see JPG-s mustaks.
+		$saved = $editor->save( $out . '.png', 'image/png' );
+		wp_delete_file( $out );
+		if ( is_wp_error( $saved ) ) {
+			return '';
+		}
+		$png = (string) $saved['path'];
+		$jpg = $out . '.jpg';
+		$ok  = false;
+		if ( function_exists( 'imagecreatefrompng' ) ) {
+			$src = @imagecreatefrompng( $png ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+			if ( $src ) {
+				$w   = imagesx( $src );
+				$h   = imagesy( $src );
+				$dst = imagecreatetruecolor( $w, $h );
+				imagefill( $dst, 0, 0, imagecolorallocate( $dst, 255, 255, 255 ) );
+				imagecopy( $dst, $src, 0, 0, 0, 0, $w, $h );
+				$ok = imagejpeg( $dst, $jpg, self::WEB_QUALITY );
+				imagedestroy( $src );
+				imagedestroy( $dst );
+			}
+		}
+		if ( ! $ok ) {
+			$again = wp_get_image_editor( $png );
+			if ( ! is_wp_error( $again ) ) {
+				$again->set_quality( self::WEB_QUALITY );
+				$ok = ! is_wp_error( $again->save( $jpg, 'image/jpeg' ) );
+			}
+		}
+		wp_delete_file( $png );
+		return $ok ? $jpg : '';
 	}
 
 	private static function handle_status(): void {

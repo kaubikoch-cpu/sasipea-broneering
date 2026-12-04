@@ -104,3 +104,15 @@ Aastaplaan näitab nüüd ka sotsiaalmeedia postitusi, iga konto eraldi värvi j
 ## 0.6.2: tööülesanded aastaplaanis
 
 Aastaplaanis on uus kiht „Tööülesanded“: admini antud ülesanded (kanded olekuga „planeeritud“), kujul „Nimi – tööliik“ oma kuupäeval ja kellaajal. Kiht on ainult vaatamiseks ja Google'i kalendrisse seda ei kirjutata. Töötajate enda sisestatud kandeid (ootel, kinnitatud) aastaplaanis ei ole. Legendi all on valik „Tööülesanded: Kõik töötajad / Minu ülesanded / töötaja nimi“, mis jätab näha ainult valitud töötaja ülesanded; valik jääb seadmes meelde. Klõps avab kande adminile ja ülesande saajale; teised näevad ainult nime ja tööliiki, mitte kirjeldust.
+
+## 0.6.3: suured pildid veebisuurusse
+
+Sotsiaalmeedia postituse juurde üles laaditud JPG, PNG ja WebP pildid tehakse üleslaadimisel
+veebisuuruses JPG-ks: pikem külg kuni 2048 px, kvaliteet 85, telefoni pööramine arvesse võetud,
+läbipaistev taust valgeks. Algset suurt faili ei hoita. JPG on valitud, sest Instagram teisi
+formaate vastu ei võta. GIF ja videod jäävad puutumata. Ühe pildi piir pluginas on 40 MB;
+tegelik piir sõltub serveri PHP seadetest (upload_max_filesize, post_max_size).
+
+Liiga suur fail: brauser kontrollib faili suurust enne saatmist ja näitab teadet vormis
+(midagi ei saadeta ja täidetud väljad jäävad alles). Kui serveri piirist suurem päring siiski
+kohale jõuab, suunatakse tagasi selge veateatega, mitte PHP hoiatustega.
