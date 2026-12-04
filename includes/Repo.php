@@ -808,6 +808,19 @@ final class Repo {
 		foreach ( $rows as $r ) {
 			$out[ (int) $r['staff_id'] ]['services'][] = $r;
 		}
+		// Kassas ilma broneeringuta müüdud teenus: läheb müüja tasu arvestusse makse kuupäevaga.
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				'SELECT 0 AS id, staff_id, paid_at AS start_utc, service_cents AS price_cents, service_label AS service_name, client_name AS first_name, \'\' AS last_name
+				 FROM ' . self::t( 'payments' ) . " WHERE status = 'paid' AND booking_id IS NULL AND service_ids IS NOT NULL AND service_ids <> '' AND paid_at >= %s AND paid_at < %s ORDER BY paid_at",
+				$from,
+				$to
+			),
+			ARRAY_A
+		);
+		foreach ( $rows ?: array() as $r ) {
+			$out[ (int) $r['staff_id'] ]['services'][] = $r;
+		}
 		$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . self::t( 'sales' ) . ' WHERE sold_at >= %s AND sold_at < %s ORDER BY sold_at, id', $from, $to ), ARRAY_A );
 		foreach ( $rows as $r ) {
 			$out[ (int) $r['staff_id'] ]['sales'][] = self::sale_out( $r );

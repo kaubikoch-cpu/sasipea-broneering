@@ -42,6 +42,14 @@ final class ColorsTest extends TestCase {
 	public function test_laoseis_tuubides_ja_tase(): void {
 		$this->assertSame( '≈ 2,3 tuubi', Colors::packs_label( 230.0, 100.0 ) );
 		$this->assertSame( '≈ 0 tuubi', Colors::packs_label( -20.0, 100.0 ) );
+		$this->assertSame( 'pudel', Colors::pack_kind( 'Fuente Activator 6 %', true ) );
+		$this->assertSame( 'pudel', Colors::pack_kind( 'Fuente Shine Color 7.1' ) );
+		$this->assertSame( 'pudel', Colors::pack_kind( 'Fuente Shine Activator 1,5%' ) );
+		$this->assertSame( 'kott', Colors::pack_kind( 'Fuente Tierra Powder 500 g' ) );
+		$this->assertSame( 'tuub', Colors::pack_kind( 'Fuente Cream Color 5.0' ) );
+		$this->assertSame( '≈ 1,5 pudelit', Colors::packs_label( 1500.0, 1000.0, 'pudel' ) );
+		$this->assertSame( '≈ 4 kotti', Colors::packs_label( 2000.0, 500.0, 'kott' ) );
+		$this->assertSame( '≈ 1 pudel', Colors::packs_label( 1000.0, 1000.0, 'pudel' ) );
 		$this->assertSame( 'out', Colors::level( 0.0, 100.0 ) );
 		$this->assertSame( 'out', Colors::level( -15.0, 100.0 ) );
 		$this->assertSame( 'low', Colors::level( 49.0, 100.0 ) );
@@ -137,5 +145,28 @@ final class ColorsTest extends TestCase {
 		$this->assertSame( 'vesinik 6%', Colors::short_label( '6%', 'Activator 2 - 6% 1000 ml', true ) );
 		$this->assertSame( 'Shine Color CLEAR 400 ml', Colors::short_label( '', 'Shine Color CLEAR 400 ml', false ) );
 		$this->assertSame( 'Cream 11.0 30 g + vesinik 6% 45 g', Colors::formula_text( array( array( 'code' => '11.0', 'short' => 'Cream 11.0', 'grams' => 30 ), array( 'code' => '6%', 'short' => 'vesinik 6%', 'grams' => 45 ) ) ) );
+	}
+
+	public function test_nimekirja_liin_filter_ja_lehed(): void {
+		$mk = static fn( string $code, string $name, bool $ox = false, string $level = 'ok' ) => array( 'code' => $code, 'name' => $name, 'sku' => '', 'gtin' => '', 'is_ox' => $ox, 'active' => true, 'level' => $level );
+		$this->assertSame( 'Cream', Colors::line( $mk( '5.1', 'Cream Color 5.1 100 ml' ) ) );
+		$this->assertSame( 'Clean', Colors::line( $mk( '7.1', 'Fuente Clean Color 7.1 100 ml' ) ) );
+		$this->assertSame( 'Powder', Colors::line( $mk( 'T', 'Tierra Lightening Powder 500 g' ) ) );
+		$this->assertSame( 'Vesinik', Colors::line( $mk( '6%', 'Activator 2 - 6% 1000 ml', true ) ) );
+		$all = array();
+		for ( $i = 1; $i <= 45; $i++ ) {
+			$all[] = $mk( '1.' . $i, 'Cream Color 1.' . $i . ' 100 ml', false, 0 === $i % 5 ? 'out' : 'ok' );
+		}
+		$all[] = $mk( '8.0', 'Shine Color 8.0 60 ml' );
+		[ $rows, $total, $pages, $page ] = Colors::filter_list( $all, 'Cream', '', false, 3 );
+		$this->assertSame( array( 5, 45, 3, 3 ), array( count( $rows ), $total, $pages, $page ) );
+		[ $rows, $total, $pages, $page ] = Colors::filter_list( $all, 'Cream', '', false, 99 );
+		$this->assertSame( 3, $page, 'liiga suur lehe number läheb viimasele lehele' );
+		[ $rows, $total ] = Colors::filter_list( $all, '', 'shine', false, 1 );
+		$this->assertSame( array( 1, '8.0' ), array( $total, $rows[0]['code'] ) );
+		[ , $total ] = Colors::filter_list( $all, '', '', true, 1 );
+		$this->assertSame( 9, $total );
+		[ $rows, $total, $pages ] = Colors::filter_list( array(), '', '', false, 1 );
+		$this->assertSame( array( 0, 0, 1 ), array( count( $rows ), $total, $pages ) );
 	}
 }
