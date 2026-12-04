@@ -48,6 +48,73 @@
 	}
 
 	function pad(n) { return (n < 10 ? '0' : '') + n; }
+
+	/* Ühtne joonikoonide komplekt (24 px ruudustik, sama joonepaksus mis töölaua menüüs). */
+	var ICONS = {
+		left: '<path d="M14.5 6l-6 6 6 6"/>',
+		right: '<path d="M9.5 6l6 6-6 6"/>',
+		plus: '<path d="M12 5v14M5 12h14"/>',
+		close: '<path d="M6 6l12 12M18 6L6 18"/>',
+		lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>',
+		clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+		check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+		receipt: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
+		absent: '<circle cx="12" cy="12" r="8.5"/><path d="M9 9l6 6M15 9l-6 6"/>',
+		ban: '<circle cx="12" cy="12" r="8.5"/><path d="M6 18L18 6"/>',
+		alert: '<path d="M12 4l9 16H3z"/><path d="M12 10v4.5M12 17.2v.3"/>',
+		mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3.5 7l8.5 6.5L20.5 7"/>',
+		minus: '<path d="M6 12h12"/>',
+		help: '<circle cx="12" cy="12" r="8.5"/><path d="M9.7 9.5a2.4 2.4 0 114 1.8c-.9.7-1.7 1.2-1.7 2.4M12 16.800v.3"/>',
+		trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 002 2h6a2 2 0 002-2l1-12M9 7V4h6v3"/>'
+	};
+	function icoHtml(name, size) {
+		return '<svg class="sb-p-ico" viewBox="0 0 24 24" width="' + (size || 16) + '" height="' + (size || 16) + '" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + (ICONS[name] || '') + '</svg>';
+	}
+	function ico(name, size) {
+		var el = document.createElement('span');
+		el.className = 'sb-p-ico-wrap';
+		el.setAttribute('aria-hidden', 'true');
+		el.innerHTML = icoHtml(name, size);
+		return el;
+	}
+	var STATUS_ICON = { booked: 'clock', arrived: 'check', no_show: 'absent', paid: 'receipt', cancelled: 'ban' };
+	function statusIcon(b) {
+		var cancelled = b.status.indexOf('cancelled') === 0;
+		return STATUS_ICON[cancelled ? 'cancelled' : b.paid ? 'paid' : b.status] || 'clock';
+	}
+
+	/* Praegune aeg salongi ajavööndis (Europe/Tallinn), mitte seadme kella vööndis. */
+	var nowFmt = null;
+	try { nowFmt = new Intl.DateTimeFormat('en-CA', { timeZone: C.tz || 'Europe/Tallinn', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }); } catch (e) { nowFmt = null; }
+	function salonNow() {
+		var d = new Date(), o = {};
+		if (nowFmt && nowFmt.formatToParts) {
+			nowFmt.formatToParts(d).forEach(function (x) { o[x.type] = x.value; });
+			return { date: o.year + '-' + o.month + '-' + o.day, min: (parseInt(o.hour, 10) % 24) * 60 + parseInt(o.minute, 10) };
+		}
+		return { date: d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()), min: d.getHours() * 60 + d.getMinutes() };
+	}
+	/** Punane kellajoon liigub ise: asukoht arvutatakse uuesti iga poole minuti järel ja siis, kui leht uuesti nähtavale tuleb. */
+	function tickNow() {
+		var n = salonNow();
+		if (n.date !== C.today) {
+			// Kesköö on möödas: "täna" on uus päev.
+			var wasToday = state.date === C.today;
+			C.today = n.date;
+			if (!document.querySelector('dialog[open]')) { if (wasToday) state.date = n.date; load(); return; }
+		}
+		Array.prototype.forEach.call(root.querySelectorAll('.sb-p-now'), function (el) {
+			var lo = +el.getAttribute('data-lo'), hi = +el.getAttribute('data-hi');
+			var on = el.getAttribute('data-date') === n.date && n.min >= lo && n.min <= hi;
+			el.hidden = !on;
+			if (on) el.style.top = ((n.min - lo) / SLOT * ROW) + 'px';
+		});
+		var lab = root.querySelector('.sb-p-now-label');
+		if (lab) lab.textContent = hm(n.min);
+	}
+	setInterval(tickNow, 30000);
+	document.addEventListener('visibilitychange', function () { if (!document.hidden) tickNow(); });
+	window.addEventListener('focus', tickNow);
 	function hm(min) { return pad(Math.floor(min / 60)) + ':' + pad(min % 60); }
 	function addDays(ds, n) {
 		var d = new Date(ds + 'T12:00:00'); d.setDate(d.getDate() + n);
@@ -124,17 +191,17 @@
 		var dateInput = h('input', { type: 'date', value: state.date, 'aria-label': 'Kuupäev', onchange: function (e) { if (e.target.value) { state.date = e.target.value; load(); } } });
 		var bar = h('div', { class: 'sb-p-bar' },
 			h('div', { class: 'sb-p-nav' },
-				h('button', { type: 'button', class: 'button', 'aria-label': state.view === 'day' ? 'Eelmine päev' : 'Eelmine nädal', onclick: function () { state.date = addDays(state.date, state.view === 'day' ? -1 : -7); load(); } }, '‹'),
+				h('button', { type: 'button', class: 'button', 'aria-label': state.view === 'day' ? 'Eelmine päev' : 'Eelmine nädal', onclick: function () { state.date = addDays(state.date, state.view === 'day' ? -1 : -7); load(); } }, ico('left', 18)),
 				h('button', { type: 'button', class: 'button', onclick: function () { state.date = C.today; load(); } }, 'Täna'),
-				h('button', { type: 'button', class: 'button', 'aria-label': state.view === 'day' ? 'Järgmine päev' : 'Järgmine nädal', onclick: function () { state.date = addDays(state.date, state.view === 'day' ? 1 : 7); load(); } }, '›'),
+				h('button', { type: 'button', class: 'button', 'aria-label': state.view === 'day' ? 'Järgmine päev' : 'Järgmine nädal', onclick: function () { state.date = addDays(state.date, state.view === 'day' ? 1 : 7); load(); } }, ico('right', 18)),
 				dateInput),
 			h('div', { class: 'sb-p-views', role: 'group', 'aria-label': 'Vaade' },
 				h('button', { type: 'button', class: 'button' + (state.view === 'day' ? ' button-primary' : ''), 'aria-pressed': state.view === 'day' ? 'true' : 'false', onclick: function () { state.view = 'day'; load(); } }, 'Päev'),
 				h('button', { type: 'button', class: 'button' + (state.view === 'week' ? ' button-primary' : ''), 'aria-pressed': state.view === 'week' ? 'true' : 'false', onclick: function () { state.view = 'week'; load(); } }, 'Nädal'),
-				state.view === 'staff' ? h('button', { type: 'button', class: 'button button-primary', 'aria-pressed': 'true', title: 'Sulge juuksuriõpilase nädalavaade', onclick: function () { state.view = 'week'; load(); } }, staffName() + ' ×') : null),
+				state.view === 'staff' ? h('button', { type: 'button', class: 'button button-primary', 'aria-pressed': 'true', title: 'Sulge juuksuriõpilase nädalavaade', onclick: function () { state.view = 'week'; load(); } }, h('span', { class: 'sb-p-chip-name' }, staffName()), ico('close', 15)) : null),
 			C.canManage ? h('div', { class: 'sb-p-actions' },
-				h('button', { type: 'button', class: 'button', onclick: function () { bookingDialog(null, {}); } }, '+ Broneering'),
-				h('button', { type: 'button', class: 'button', onclick: function () { blockDialog({}); } }, 'Kinnine aeg')) : null);
+				h('button', { type: 'button', class: 'button', onclick: function () { bookingDialog(null, {}); } }, ico('plus', 17), 'Broneering'),
+				h('button', { type: 'button', class: 'button', onclick: function () { blockDialog({}); } }, ico('lock', 16), 'Kinnine aeg')) : null);
 		body = h('div', { class: 'sb-p-body', 'aria-live': 'polite' }, h('p', null, 'Laen…'));
 		root.appendChild(bar);
 		root.appendChild(body);
@@ -152,8 +219,8 @@
 
 	/** Nimi on teada alles pärast andmete laadimist: uuenda vaatenupu silti. */
 	function frameChip() {
-		var chip = root.querySelector('.sb-p-views button[title]');
-		if (chip) chip.textContent = staffName() + ' ×';
+		var chip = root.querySelector('.sb-p-views button[title] .sb-p-chip-name');
+		if (chip) chip.textContent = staffName();
 	}
 
 	function load() {
@@ -214,6 +281,7 @@
 			var full = m % 60 === 0;
 			times.appendChild(h('div', { class: full ? 'sb-p-hour' : 'sb-p-min' + (m % 60 === 30 ? ' is-half' : ''), style: 'top:' + ((m - lo) / SLOT * ROW) + 'px' }, full ? hm(m) : pad(m % 60)));
 		}
+		if (day.date === C.today) times.appendChild(h('div', { class: 'sb-p-now is-gutter', 'aria-hidden': 'true', hidden: true, 'data-date': day.date, 'data-lo': lo, 'data-hi': hi }, h('span', { class: 'sb-p-now-label' })));
 		grid.appendChild(times);
 
 		d.staff.forEach(function (s) {
@@ -234,17 +302,14 @@
 					type: 'button', class: 'sb-p-block', style: 'top:' + ((a - lo) / SLOT * ROW) + 'px;height:' + ((e - a) / SLOT * ROW) + 'px',
 					title: (b.reason || 'Kinnine aeg') + ' ' + hm(b.start_min) + '–' + hm(b.end_min),
 					onclick: function (ev) { ev.stopPropagation(); if (C.canManage) blockInfo(b); }
-				}, h('span', null, (b.staff_id ? '' : 'Salong: ') + (b.reason || 'Kinnine aeg'))));
+				}, ico('lock', 13), h('span', null, (b.staff_id ? '' : 'Salong: ') + (b.reason || 'Kinnine aeg'))));
 			});
 			// broneeringud
 			day.bookings.filter(function (b) { return b.staff_id === s.id; }).forEach(function (b) {
 				col.appendChild(bookingEl(b, lo));
 			});
 			// praegune kellaaeg tänasel päeval
-			if (day.date === C.today) {
-				var now = new Date(), nowMin = now.getHours() * 60 + now.getMinutes();
-				if (nowMin > lo && nowMin < hi) col.appendChild(h('div', { class: 'sb-p-now', 'aria-hidden': 'true', style: 'top:' + ((nowMin - lo) / SLOT * ROW) + 'px' }));
-			}
+			if (day.date === C.today) col.appendChild(h('div', { class: 'sb-p-now', 'aria-hidden': 'true', hidden: true, 'data-date': day.date, 'data-lo': lo, 'data-hi': hi }));
 			// klikk tühjal alal -> uus broneering
 			if (C.canManage) {
 				col.addEventListener('click', function (ev) {
@@ -261,6 +326,7 @@
 		var wrap = h('div', { class: 'sb-p-scroll' }, grid);
 		body.appendChild(wrap);
 		body.appendChild(legend());
+		tickNow();
 	}
 
 	function bookingEl(b, lo) {
@@ -271,11 +337,11 @@
 			style: tone(b.staff_id) + 'top:' + ((b.start_min - lo) / SLOT * ROW) + 'px;height:' + Math.max(ROW, (b.end_min - b.start_min) / SLOT * ROW - 2) + 'px',
 			'aria-label': b.time + ', ' + b.client + ', ' + b.service + ', ' + statusText(b)
 		},
-		h('span', { class: 'sb-p-b-time' }, b.time, h('span', { class: 'sb-p-b-status' }, statusText(b))),
+		h('span', { class: 'sb-p-b-time' }, b.time, h('span', { class: 'sb-p-b-status' }, ico(statusIcon(b), 12), statusText(b))),
 		h('strong', null, b.client),
 		h('span', null, b.service),
 		b.phone ? h('span', null, b.phone) : null,
-		b.mail_fail && !cancelled ? h('span', { class: 'sb-p-b-mailfail', title: 'Kliendi kirja saatmine ebaõnnestus' }, '! kiri saatmata') : null);
+		b.mail_fail && !cancelled ? h('span', { class: 'sb-p-b-mailfail', title: 'Kliendi kirja saatmine ebaõnnestus' }, ico('alert', 13), 'kiri saatmata') : null);
 		el.addEventListener('click', function (ev) { ev.stopPropagation(); if (!el._dragged) openBooking(b.id); el._dragged = false; });
 		if (C.canManage && !cancelled) { enableDrag(el, b, lo); enableResize(el, b); }
 		if (C.canDelete && cancelled) el.appendChild(trashButton(b, 'span'));
@@ -283,7 +349,7 @@
 	}
 
 	/* Tühistatud broneeringu päris kustutamine (ainult administraator ja omanik), alati kinnitusega. */
-	var TRASH = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>';
+	var TRASH = icoHtml('trash', 16);
 	function deleteBooking(b, after) {
 		var who = (b.client || 'Broneering') + ', ' + b.date.split('-').reverse().join('.') + ' ' + b.time + ', ' + b.service;
 		if (!window.confirm('Kas kustutada see tühistatud broneering päriselt?\n\n' + who + '\n\nKustutatud broneeringut ei saa taastada.')) return;
@@ -532,7 +598,7 @@
 		var dlg = h('dialog', { class: 'sb-p-dialog', 'aria-labelledby': 'sb-dlg-title' },
 			h('div', { class: 'sb-p-dlg-head' },
 				h('h2', { id: 'sb-dlg-title' }, title),
-				h('button', { type: 'button', class: 'sb-p-close', 'aria-label': 'Sulge', onclick: function () { dlg.close(); } }, '×')),
+				h('button', { type: 'button', class: 'sb-p-close', 'aria-label': 'Sulge', onclick: function () { dlg.close(); } }, ico('close', 18))),
 			content);
 		dlg.addEventListener('close', function () { dlg.remove(); if (onClose) onClose(); });
 		document.body.appendChild(dlg);
@@ -750,13 +816,13 @@
 
 	/* Kliendile saadetud kirjad: kinnitus, meeldetuletus, aja muutus, tühistus. */
 	function mailBox(b) {
-		var marks = { ok: '✓', fail: '!', off: '–', wait: '…', unknown: '?' };
+		var marks = { ok: 'check', fail: 'alert', off: 'minus', wait: 'clock', unknown: 'help' };
 		var box = h('div', { class: 'sb-p-mails' });
 		function draw(mails) {
 			box.textContent = '';
 			box.appendChild(h('h3', null, 'Kirjad kliendile'));
 			box.appendChild(h('ul', { class: 'sb-p-mail-list' }, mails.map(function (m) {
-				return h('li', { class: 'sb-p-mail sb-p-mail-' + m.state }, h('span', { class: 'sb-p-mail-mark', 'aria-hidden': 'true' }, marks[m.state] || ''), h('span', null, h('strong', null, m.label + ': '), m.text));
+				return h('li', { class: 'sb-p-mail sb-p-mail-' + m.state }, h('span', { class: 'sb-p-mail-mark', 'aria-hidden': 'true' }, marks[m.state] ? ico(marks[m.state], 12) : null), h('span', null, h('strong', null, m.label + ': '), m.text));
 			})));
 			if (!b.can_mail) return;
 			var row = h('p', { class: 'sb-p-mail-actions' });
