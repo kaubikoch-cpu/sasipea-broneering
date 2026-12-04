@@ -37,9 +37,8 @@
 			'.sasipea-pop-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px 12px 20px;border-bottom:1px solid #ece6dc;flex:none}' +
 			'.sasipea-pop-head small{display:block;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#8a7f72;margin:0 0 2px}' +
 			'.sasipea-pop-head strong{display:block;font:600 24px/1.15 "Cormorant Garamond",Georgia,"Times New Roman",serif;color:#2b2622}' +
-			'dialog.sasipea-pop button.sasipea-pop-close{all:unset;box-sizing:border-box;flex:none;display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:50%;background:transparent;color:#2b2622;font:400 28px/1 system-ui,sans-serif;cursor:pointer}' +
-			'dialog.sasipea-pop button.sasipea-pop-close:hover,dialog.sasipea-pop button.sasipea-pop-close:focus-visible{background:#f4efe6;color:#2b2622;outline:2px solid #c9a45c;outline-offset:1px}' +
-			'dialog.sasipea-pop .sasipea-pop-head small,dialog.sasipea-pop .sasipea-pop-head strong{margin-top:0;padding:0}' +
+			'.sasipea-pop-close{appearance:none;flex:none;width:40px;height:40px;border:0;border-radius:50%;background:transparent;color:#2b2622;font:400 28px/1 system-ui,sans-serif;cursor:pointer;padding:0}' +
+			'.sasipea-pop-close:hover,.sasipea-pop-close:focus-visible{background:#f4efe6}' +
 			'.sasipea-pop-body{position:relative;flex:1 1 auto;min-height:0}' +
 			'.sasipea-pop-body iframe{display:block;width:100%;height:100%;border:0;background:#fff}' +
 			'.sasipea-pop-loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#8a7f72;background:#fff;margin:0}' +
