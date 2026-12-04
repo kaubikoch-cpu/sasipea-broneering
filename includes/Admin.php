@@ -1348,6 +1348,11 @@ final class Admin {
 			esc_html__( 'Kasuta plugina oma avalehte (broneerimisnupp ja sisselogimise kohad) ning sama päist ja jalust kõigil lehtedel. Teema kujundust siis ei kasutata. Sobib lehele, mis ongi ainult broneerimise jaoks.', 'sasipea-broneering' )
 		);
 
+		echo '<h2>' . esc_html__( 'Vormid teisel kodulehel', 'sasipea-broneering' ) . '</h2><p class="description">' . esc_html__( 'Broneerimine ja modelliks registreerumine saavad avaneda pop-up aknas teise kodulehe sees (klient ei lahku sealt, andmed jõuavad siia). Kirjuta siia lehed, kus see on lubatud, üks rea kohta.', 'sasipea-broneering' ) . '</p>';
+		printf( '<p><textarea name="embed_origins" rows="3" class="large-text code" style="max-width:420px">%s</textarea></p>', esc_textarea( (string) $s['embed_origins'] ) );
+		echo '<p class="description">' . esc_html__( 'Teisele lehele lisa see rida (üks kord, nt jalusesse):', 'sasipea-broneering' ) . '</p><p><code>' . esc_html( Embed::script_tag() ) . '</code></p>';
+		echo '<p class="description">' . wp_kses( __( 'Akna avab iga link, mille aadress lõpeb <code>#broneeri</code> või <code>#modelliks</code>, ning iga link siinsele broneerimise või modelliks registreerumise lehele.', 'sasipea-broneering' ), array( 'code' => array() ) ) . '</p>';
+
 		echo '<h2>' . esc_html__( 'Juuksuriõpilase vaade', 'sasipea-broneering' ) . '</h2><p class="description">' . esc_html__( 'Sisseloginud juuksuriõpilane näeb päevaplaanis oma veergu ja oma broneeringuid ega saa midagi muuta. Siin määrad, mida ta veel näeb.', 'sasipea-broneering' ) . '</p>';
 		$tv = array(
 			'phone'   => __( 'Kliendi telefoninumber', 'sasipea-broneering' ),
@@ -1562,6 +1567,7 @@ final class Admin {
 		$vals['slot_step']     = max( 5, $vals['slot_step'] );
 		$vals['require_month'] = ! empty( $p['require_month'] );
 		$vals['site_frame']    = ! empty( $p['site_frame'] );
+		$vals['embed_origins'] = implode( "\n", array_values( array_filter( Embed::origins( (string) ( $p['embed_origins'] ?? '' ) ), static fn( $o ) => ! str_contains( $o, '://www.' ) ) ) );
 		$vals['trainee_view']  = array();
 		foreach ( array( 'phone', 'price', 'details', 'others', 'pay' ) as $k ) {
 			$vals['trainee_view'][ $k ] = ! empty( $p['trainee_view'][ $k ] );

@@ -1,6 +1,6 @@
 # Sasipea Broneering
 
-Sasipea Akadeemia online-broneerimine ja päevaplaan WordPressi pluginana. Versioon 0.44.0 (1. etapp + kuu töögraafik, tasemed, tasude arvestus, veebipoe ladu, käibemaksu aruanne, oma töölaud /salong/ sidumine modellide andmebaasiga ja kassa).
+Sasipea Akadeemia online-broneerimine ja päevaplaan WordPressi pluginana. Versioon 0.45.0 (1. etapp + kuu töögraafik, tasemed, tasude arvestus, veebipoe ladu, käibemaksu aruanne, oma töölaud /salong/ sidumine modellide andmebaasiga ja kassa).
 
 **NB! Paigalda esmalt staging-keskkonda, mitte päris lehele.**
 
@@ -414,3 +414,14 @@ Plugin kontrollib igal ööl ise, kas kõik töötab (`Health`), ja saadab kirja
 - Arvesse lähevad makstud arved makse kuupäeva järgi (sama alus mis päevalõpu aruandel), seega kuu päevade summa võrdub päevalõpu aruannete summaga.
 - "Laadi alla (Excel/CSV)" annab faili `kassa-kuuaruanne-2026-12.csv` (semikoolon, koma kümnenderaldajana, avaneb Excelis): rida iga päeva kohta ja KOKKU rida, lõpus kassa liikumised. "Prindi" teeb paberi või PDF-i raamatupidajale.
 - Kuuaruannet näeb ainult omanik ja administraator (`sb_manage_settings`). Andmebaasi versioon ei muutunud.
+
+## 0.45.0: vormid teise kodulehe sees (pop-up)
+
+Broneerimine ja modelliks registreerumine saavad avaneda pop-up aknas teise kodulehe sees (nt sasipeaakadeemia.ee), ilma et klient sealt lahkuks. Andmed jõuavad siia pluginasse.
+
+- Teisele lehele lisatakse üks rida (täpne rida on kirjas Seaded → Vormid teisel kodulehel):
+  `<script src="https://aeg.sasipea.ee/wp-content/plugins/sasipea-broneering/assets/js/embed.js" async></script>`
+- Akna avab link, mille aadress lõpeb `#broneeri` või `#modelliks`, link lehele `/broneeri/` või `/modelliks/` ning element atribuudiga `data-sasipea="broneeri"` või `data-sasipea="modell"`. Ilma JavaScriptita viib link tavalisele lehele.
+- Aknas on raam (iframe) aadressiga `/?sb_embed=broneeri` või `/?sb_embed=modell` (`includes/Embed.php`): vorm ilma päise ja jaluseta. Küpsiseid pole vaja, seega töötab ka brauserites, mis kolmanda osapoole küpsised keelavad.
+- Raami tohivad näidata ainult seades `embed_origins` nimetatud lehed (päis `Content-Security-Policy: frame-ancestors`), vaikimisi sasipeaakadeemia.ee.
+- Pärast õnnestunud broneeringut või registreerumist algab akna järgmine avamine puhtalt lehelt.
