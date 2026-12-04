@@ -152,7 +152,8 @@
 		function add() {
 			err.textContent = '';
 			if (!chosen) { err.textContent = 'Otsi värv ja vali see loendist.'; pick.focus(); return; }
-			var data = { booking_id: b.id, color_id: chosen.id, grams: grams.value };
+			var data = { color_id: chosen.id, grams: grams.value };
+			if (opts.paymentId) data.payment_id = opts.paymentId; else data.booking_id = b.id;
 			if (!oxRow.hidden && (oxManual || ratio > 0) && oxG.value.trim() !== '') {
 				if (!oxSel.value) { err.textContent = 'Vali, millist vesinikku kasutasid, või vali suhteks "ilma".'; oxSel.focus(); return; }
 				data.ox_id = oxSel.value; data.ox_grams = oxG.value;
@@ -172,7 +173,7 @@
 		});
 		grams.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); add(); } });
 		grams.addEventListener('input', calcOx);
-		box.appendChild(h('h3', null, 'Värvid ja vesinik'));
+		box.appendChild(h('h3', null, opts.title || 'Värvid ja vesinik'));
 		if (b.last_formula) box.appendChild(h('p', { class: 'sb-p-formula' }, h('strong', null, 'Eelmine kord '), b.last_formula));
 		box.appendChild(list);
 		if (colors.length) {
@@ -207,15 +208,16 @@
 
 	window.SBColors = { box: colorBox, api: makeApi };
 
-	/* Kassa arve: <div id="sb-k-colors" data-rest data-nonce data-booking data-colors-url>. Pärast muudatust laetakse arve uuesti, et read ja summa oleksid õiged. */
+	/* Kassa arve: <div id="sb-k-colors" data-rest data-nonce data-booking või data-payment (arve ilma broneeringuta), data-colors-url>. Pärast muudatust laetakse arve uuesti, et read ja summa oleksid õiged. */
 	var el = document.getElementById('sb-k-colors');
 	if (el) {
 		var api = makeApi(el.getAttribute('data-rest'), el.getAttribute('data-nonce'));
-		api('admin/bookings/' + el.getAttribute('data-booking')).then(function (b) {
+		var pay = el.getAttribute('data-payment');
+		api(pay ? 'admin/tickets/' + pay + '/colors' : 'admin/bookings/' + el.getAttribute('data-booking')).then(function (b) {
 			el.textContent = '';
 			var kept = '', bad = false;
 			try { kept = window.sessionStorage.getItem('sbColorNote') || ''; bad = kept.charAt(0) === '!'; if (bad) kept = kept.slice(1); window.sessionStorage.removeItem('sbColorNote'); } catch (e) {}
-			var box = colorBox(b, { api: api, colorsUrl: el.getAttribute('data-colors-url'), notice: kept, noticeBad: bad, onChange: function (sales, r) { try { if (r && r.notice) window.sessionStorage.setItem('sbColorNote', (r.notice_bad ? '!' : '') + r.notice); } catch (e) {} window.location.reload(); } });
+			var box = colorBox(b, { api: api, paymentId: pay ? parseInt(pay, 10) : 0, title: pay ? 'Materjal: värvid ja vesinik' : '', colorsUrl: el.getAttribute('data-colors-url'), notice: kept, noticeBad: bad, onChange: function (sales, r) { try { if (r && r.notice) window.sessionStorage.setItem('sbColorNote', (r.notice_bad ? '!' : '') + r.notice); } catch (e) {} window.location.reload(); } });
 			el.appendChild(box);
 		}).catch(function (e) { el.textContent = e.message; });
 	}

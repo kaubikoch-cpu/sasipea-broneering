@@ -515,3 +515,7 @@ Andmebaas ei muutu. Kood: `Dashboard::hubs()`, `Dashboard::view_hub()`, `Admin::
 ## 0.55.1: kast "Tooted" peidetud, kui pood on ühendatud
 
 Kui veebipood on ühendatud ja plugina oma tootenimekiri on tühi, siis lehel Raha kasti "Tooted" ei näidata (kõik tooted müüakse veebipoe kaudu). Aadress `?vaade=tooted` töötab edasi ja kast tuleb tagasi, kui ühendus eemaldada või oma toode lisada. Vanad müügiread ei muutu.
+
+## 0.56.0: arve ainult materjalidele
+
+Kaubi soov 04.12.2026: kassas "Müük ilma broneeringuta" peab saama müüa ka materjali (värv, vesinik grammides). Broneeringuta arve lehel on nüüd sama kast "Materjal: värvid ja vesinik" mis broneeringuga arvel. Kulu läheb värvilaost maha ja rida arvele (`Colors::add_use_ticket()`, `Colors::uses_for_ticket()`, REST `admin/tickets/{id}/colors`, `admin/color-uses` parameetriga `payment_id`). Kulurida on arvega seotud müügirea kaudu (`color_moves.sale_id`, `booking_id` on tühi); rea eemaldamine või arve kustutamine toob grammid lattu tagasi. Ilma müügihinnata (materjalita) värvi broneeringuta arvele lisada ei saa.

@@ -440,6 +440,47 @@ final class Colors {
 	}
 
 	/**
+	 * Materjali müük ilma broneeringuta (kassa arve ainult materjalidele): kulu läheb värvilaost maha
+	 * ja rida lisandub arvele. Ilma müügihinnata värvi nii müüa ei saa, sest siis ei jääks kulu arvega seotuks.
+	 *
+	 * @param array $ticket Kassa::ticket() rida (maksmata, ilma broneeringuta)
+	 * @return int|\WP_Error liikumise id
+	 */
+	public static function add_use_ticket( array $ticket, int $color_id, float $grams ) {
+		global $wpdb;
+		$c = self::get( $color_id );
+		if ( ! $c || $grams <= 0 ) {
+			return new \WP_Error( 'sb_invalid', __( 'Vali värv ja sisesta grammid.', 'sasipea-broneering' ), array( 'status' => 400 ) );
+		}
+		$mat = self::bill_material( $c['bill'] );
+		if ( ! $mat ) {
+			return new \WP_Error( 'sb_invalid', __( 'Sellel värvil ei ole müügihinda (materjali) määratud, seega arvele seda lisada ei saa. Määra see Lao lehel värvi juures või Seadetes.', 'sasipea-broneering' ), array( 'status' => 400 ) );
+		}
+		$sale = Repo::add_sale( (int) $ticket['staff_id'], null, 'material:' . $mat['id'], $grams, time() );
+		if ( is_wp_error( $sale ) ) {
+			return $sale;
+		}
+		self::restock_from_shop( $c, $grams );
+		$wpdb->update( self::t( 'sales' ), array( 'label' => self::sale_label( $mat, $c ), 'payment_id' => (int) $ticket['id'] ), array( 'id' => (int) $sale ) );
+		return self::move(
+			array(
+				'color_id' => $color_id,
+				'kind'     => 'use',
+				'grams'    => -$grams,
+				'staff_id' => (int) $ticket['staff_id'],
+				'sale_id'  => (int) $sale,
+			)
+		);
+	}
+
+	/** Broneeringuta arvele märgitud värvid ja vesinikud. */
+	public static function uses_for_ticket( int $payment_id ): array {
+		global $wpdb;
+		$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT m.*, c.code, c.name, c.is_ox FROM ' . self::t( 'color_moves' ) . ' m JOIN ' . self::t( 'colors' ) . ' c ON c.id = m.color_id JOIN ' . self::t( 'sales' ) . " s ON s.id = m.sale_id WHERE s.payment_id = %d AND m.booking_id IS NULL AND m.kind = 'use' ORDER BY m.id", $payment_id ), ARRAY_A );
+		return array_map( array( self::class, 'use_out' ), $rows ?: array() );
+	}
+
+	/**
 	 * Eemaldab kulurea: grammid tulevad lattu tagasi. Kliendi arve rida eemaldatakse ainult siis, kui arve pole makstud.
 	 *
 	 * @return int|null broneeringu id
@@ -469,8 +510,9 @@ final class Colors {
 		global $wpdb;
 		$m = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . self::t( 'color_moves' ) . " WHERE id = %d AND kind = 'use'", $move_id ), ARRAY_A );
 		$c = $m ? self::get( (int) $m['color_id'] ) : null;
-		$b = $m ? Repo::booking( (int) $m['booking_id'] ) : null;
-		if ( ! $m || ! $c || ! $b ) {
+		// Broneeringuta arve rida (kassa, ainult materjal): broneeringut ei ole, müüja ja arve tulevad kulurealt.
+		$b = $m && $m['booking_id'] ? Repo::booking( (int) $m['booking_id'] ) : null;
+		if ( ! $m || ! $c || ( $m['booking_id'] && ! $b ) || ( ! $b && ! $m['sale_id'] ) ) {
 			return new \WP_Error( 'sb_404', __( 'Kulurida ei leitud.', 'sasipea-broneering' ), array( 'status' => 404 ) );
 		}
 		if ( $grams <= 0 ) {
@@ -488,14 +530,18 @@ final class Colors {
 			}
 			// Arve rida tehakse uue kogusega uuesti, et hind arvutataks samamoodi nagu lisamisel.
 			$mat = self::bill_material( $c['bill'] );
-			$new = $mat ? Repo::add_sale( (int) $b['staff_id'], (int) $b['id'], 'material:' . $mat['id'], $grams, Repo::ts( $b['start_utc'] ) ) : null;
+			$new = $mat ? ( $b ? Repo::add_sale( (int) $b['staff_id'], (int) $b['id'], 'material:' . $mat['id'], $grams, Repo::ts( $b['start_utc'] ) ) : Repo::add_sale( (int) $m['staff_id'], null, 'material:' . $mat['id'], $grams, time() ) ) : null;
 			if ( is_wp_error( $new ) ) {
 				return $new;
 			}
+			if ( ! $b && ! $new ) {
+				return new \WP_Error( 'sb_invalid', __( 'Sellel värvil ei ole enam müügihinda määratud. Eemalda rida ja lisa uuesti.', 'sasipea-broneering' ), array( 'status' => 400 ) );
+			}
+			$ticket_id = $b ? 0 : (int) $wpdb->get_var( $wpdb->prepare( 'SELECT payment_id FROM ' . self::t( 'sales' ) . ' WHERE id = %d', $sale_id ) );
 			$wpdb->delete( self::t( 'sales' ), array( 'id' => $sale_id ) );
 			$sale_id = $new ? (int) $new : null;
 			if ( $sale_id ) {
-				$wpdb->update( self::t( 'sales' ), array( 'label' => self::sale_label( $mat, $c ) ), array( 'id' => $sale_id ) );
+				$wpdb->update( self::t( 'sales' ), array( 'label' => self::sale_label( $mat, $c ) ) + ( $ticket_id ? array( 'payment_id' => $ticket_id ) : array() ), array( 'id' => $sale_id ) );
 			}
 		}
 		if ( $grams > $old ) {
