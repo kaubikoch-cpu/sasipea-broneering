@@ -500,3 +500,14 @@ Menüüs on Värvilao ja Salongi toodete asemel üks punkt **Ladu**. Lehe ülaos
 - **Müügiladu**: müügitoodete laoseis loetakse veebipoest (ainult vaatamine, otsing nime või koodi järgi) ja kuu müük kassast toodete kaupa. Kassamüük võtab toote veebipoe laost nagu enne.
 
 Vanad aadressid (`?vaade=varviladu`, `?vaade=salongi-tooted`) töötavad edasi; uued on `?vaade=ladu` ja `?vaade=muugiladu`. Andmebaas ei muutu. Kood: `includes/Stock.php`, testid `tests/StockTest.php`.
+
+## 0.55.0: lühike menüü ja kastidega lehed
+
+Kaubi soov: vähem kerimist, silmaga peab kohe näha olema, mis kus asub.
+
+- Töölaua menüüs on üks rida vaate kohta, ikoon ees (omanikul 10 rida varasema 18 asemel). Rühmad **Raha**, **Seadistus** ja **Konto** avavad lehe, kus selle rühma vaated on kastidena (ikoon, nimi, lühike selgitus). Kasti taga oleval lehel on üleval link tagasi.
+- **Seaded** on jagatud kaheksaks lühikeseks leheks (`?vaade=seaded&jaotis=lahtiolek|reeglid|salong|kujundus|opilased|raha|kirjad|uhendused`). Vormis on endiselt kõik väljad (teised jaotised peidetuna), nii et ühe jaotise salvestamine ei muuda teisi. `?vaade=seaded` ilma jaotiseta ja WP admini leht näitavad kõike korraga nagu enne.
+- "Logi välja" on menüü all nime kõrval ja Konto lehel; "WordPressi töölaud" on Konto lehel.
+- Pop-up akna sulgemisnupp teisel kodulehel ei päri enam selle lehe teema nupukujundust (`assets/js/embed.js`).
+
+Andmebaas ei muutu. Kood: `Dashboard::hubs()`, `Dashboard::view_hub()`, `Admin::settings_sections()`.

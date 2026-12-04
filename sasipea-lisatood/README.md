@@ -120,3 +120,7 @@ kohale jõuab, suunatakse tagasi selge veateatega, mitte PHP hoiatustega.
 ## 0.6.4: ka olek "Ajastatud" postitab ise
 
 Postitus läheb planeeritud kellaajal ise üles nii olekust "Kinnitatud" kui "Ajastatud".
+
+## 0.6.5: lühike menüü ja leht "Seadistus"
+
+Menüüs on üks rida vaate kohta, ikoon ees. Töötajad, Tööliigid, Seaded ja WordPressi töölaud on lehel "Seadistus" kastidena (`?v=seadistus`). "Logi välja" on menüü all nime kõrval.

@@ -1311,14 +1311,62 @@ final class Admin {
 
 	/* ================= Seaded ================= */
 
+	/** Seadete jaotis, mida praegu näidatakse ('' = kõik korraga, nagu WP adminis). */
+	private static string $sec_only = '';
+	private static bool $sec_open   = false;
+
+	/**
+	 * Seadete lehe jaotised: võti => pealkiri, selgitus, ikoon, toon, rühm. Töölaua leht "Seadistus" näitab neid kastidena.
+	 *
+	 * @return array<string, array{0:string,1:string,2:string,3:string,4:string}>
+	 */
+	public static function settings_sections(): array {
+		return array(
+			'opilased'  => array( __( 'Juuksuriõpilased', 'sasipea-broneering' ), __( 'Tasemed ja see, mida õpilane ise näeb', 'sasipea-broneering' ), 'star', 'blue', 'inimesed' ),
+			'lahtiolek' => array( __( 'Lahtiolekuajad', 'sasipea-broneering' ), __( 'Millal salong on avatud', 'sasipea-broneering' ), 'clock', 'sand', 'salong' ),
+			'reeglid'   => array( __( 'Broneerimise reeglid', 'sasipea-broneering' ), __( 'Ajasamm, etteteatamine, tühistamine', 'sasipea-broneering' ), 'calendar', 'sand', 'salong' ),
+			'salong'    => array( __( 'Salongi andmed ja lingid', 'sasipea-broneering' ), __( 'Nimi, aadress, kirjade saatja, lehtede lingid', 'sasipea-broneering' ), 'home', 'sand', 'salong' ),
+			'kujundus'  => array( __( 'Lehe kujundus ja vormid', 'sasipea-broneering' ), __( 'Avaleht, lehe raam, pop-up teisel kodulehel', 'sasipea-broneering' ), 'brush', 'sand', 'salong' ),
+			'raha'      => array( __( 'Käibemaks ja materjalid', 'sasipea-broneering' ), __( 'Käibemaksu määr, materjalide hinnad', 'sasipea-broneering' ), 'percent', 'purple', 'muu' ),
+			'kirjad'    => array( __( 'Kirjad', 'sasipea-broneering' ), __( 'E-kirjade mallid ja proovikiri', 'sasipea-broneering' ), 'mail', 'amber', 'muu' ),
+			'uhendused' => array( __( 'Ühendused', 'sasipea-broneering' ), __( 'Veebipood ja Google\'iga sisselogimine', 'sasipea-broneering' ), 'link', 'green', 'muu' ),
+		);
+	}
+
+	/** Alustab seadete lehel uut jaotist (sulgeb eelmise); '' ainult sulgeb. Valimata jaotis jääb vormi alles, aga peidetuna, nii et salvestamine ei kaota midagi. */
+	private static function sec( string $key ): void {
+		if ( self::$sec_open ) {
+			echo '</div>';
+			self::$sec_open = false;
+		}
+		if ( '' !== $key ) {
+			// Kui jaotise pealkiri kordab lehe pealkirja, siis seda teist korda ei näidata.
+			$solo = $key === self::$sec_only && in_array( $key, array( 'lahtiolek', 'reeglid', 'salong' ), true );
+			echo '<div class="sb-set-sec' . ( $solo ? ' is-solo' : '' ) . '"' . ( '' !== self::$sec_only && $key !== self::$sec_only ? ' hidden' : '' ) . '>';
+			self::$sec_open = true;
+		}
+	}
+
+	/** Seadete lehe aadress pärast salvestamist: tagasi samasse jaotisse. */
+	private static function settings_page(): string {
+		$sec = sanitize_key( wp_unslash( $_POST['jaotis'] ?? '' ) ); // phpcs:ignore WordPress.Security.NonceVerification -- nonce on kutsujas kontrollitud.
+		return 'sb-settings' . ( isset( self::settings_sections()[ $sec ] ) ? '&jaotis=' . $sec : '' );
+	}
+
 	public static function page_settings(): void {
-		$s = Settings::get();
-		echo '<div class="wrap"><h1>' . esc_html__( 'Broneerimise seaded', 'sasipea-broneering' ) . '</h1>';
+		$s    = Settings::get();
+		$secs = self::settings_sections();
+		$only = sanitize_key( wp_unslash( $_GET['jaotis'] ?? '' ) ); // phpcs:ignore WordPress.Security.NonceVerification
+		$only = isset( $secs[ $only ] ) ? $only : '';
+		self::$sec_only = $only;
+		self::$sec_open = false;
+		echo '<div class="wrap"><h1>' . esc_html( '' !== $only ? $secs[ $only ][0] : __( 'Broneerimise seaded', 'sasipea-broneering' ) ) . '</h1>';
 		self::notice();
 		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
 		wp_nonce_field( 'sb_save_settings' );
-		echo '<input type="hidden" name="action" value="sb_save_settings">';
+		echo '<input type="hidden" name="action" value="sb_save_settings"><input type="hidden" name="jaotis" value="' . esc_attr( $only ) . '">';
 
+		self::sec( 'lahtiolek' );
 		self::range_picker();
 		echo '<h2>' . esc_html__( 'Lahtiolekuajad', 'sasipea-broneering' ) . '</h2><p class="description">' . esc_html__( 'Vali iga päeva algus ja lõpp. "suletud" = salong on sel päeval kinni.', 'sasipea-broneering' ) . '</p><table class="form-table">';
 		foreach ( Format::days() as $wd => $name ) {
@@ -1327,6 +1375,7 @@ final class Admin {
 		}
 		echo '</table>';
 
+		self::sec( 'reeglid' );
 		echo '<h2>' . esc_html__( 'Broneerimise reeglid', 'sasipea-broneering' ) . '</h2><table class="form-table">';
 		$num = array(
 			'slot_step'        => array( __( 'Ajasamm (min)', 'sasipea-broneering' ), __( 'Mitme minuti tagant algusaegu pakutakse, nt 15 või 30.', 'sasipea-broneering' ) ),
@@ -1347,6 +1396,7 @@ final class Admin {
 			esc_html__( 'Aegu pakutakse ainult nendes kuudes, mille töögraafik on koostatud (Broneeringud → Töögraafik). Muidu kehtib koostamata kuus iga juuksuriõpilase nädalapõhi.', 'sasipea-broneering' )
 		);
 
+		self::sec( 'kujundus' );
 		echo '<h2>' . esc_html__( 'Lehe kujundus', 'sasipea-broneering' ) . '</h2>';
 		printf(
 			'<p><label><input type="checkbox" name="site_frame" value="1"%s> %s</label></p>',
@@ -1354,11 +1404,13 @@ final class Admin {
 			esc_html__( 'Kasuta plugina oma avalehte (broneerimisnupp ja sisselogimise kohad) ning sama päist ja jalust kõigil lehtedel. Teema kujundust siis ei kasutata. Sobib lehele, mis ongi ainult broneerimise jaoks.', 'sasipea-broneering' )
 		);
 
+		self::sec( 'kujundus' );
 		echo '<h2>' . esc_html__( 'Vormid teisel kodulehel', 'sasipea-broneering' ) . '</h2><p class="description">' . esc_html__( 'Broneerimine ja modelliks registreerumine saavad avaneda pop-up aknas teise kodulehe sees (klient ei lahku sealt, andmed jõuavad siia). Kirjuta siia lehed, kus see on lubatud, üks rea kohta.', 'sasipea-broneering' ) . '</p>';
 		printf( '<p><textarea name="embed_origins" rows="3" class="large-text code" style="max-width:420px">%s</textarea></p>', esc_textarea( (string) $s['embed_origins'] ) );
 		echo '<p class="description">' . esc_html__( 'Teisele lehele lisa see rida (üks kord, nt jalusesse):', 'sasipea-broneering' ) . '</p><p><code>' . esc_html( Embed::script_tag() ) . '</code></p>';
 		echo '<p class="description">' . wp_kses( __( 'Akna avab iga link, mille aadress lõpeb <code>#broneeri</code> või <code>#modelliks</code>, ning iga link siinsele broneerimise või modelliks registreerumise lehele.', 'sasipea-broneering' ), array( 'code' => array() ) ) . '</p>';
 
+		self::sec( 'opilased' );
 		echo '<h2>' . esc_html__( 'Juuksuriõpilase vaade', 'sasipea-broneering' ) . '</h2><p class="description">' . esc_html__( 'Sisseloginud juuksuriõpilane näeb päevaplaanis oma veergu ja oma broneeringuid ega saa midagi muuta. Siin määrad, mida ta veel näeb.', 'sasipea-broneering' ) . '</p>';
 		$tv = array(
 			'phone'   => __( 'Kliendi telefoninumber', 'sasipea-broneering' ),
@@ -1371,6 +1423,7 @@ final class Admin {
 			printf( '<p><label><input type="checkbox" name="trainee_view[%s]" value="1"%s> %s</label></p>', esc_attr( $k ), checked( ! empty( $s['trainee_view'][ $k ] ), true, false ), esc_html( $l ) );
 		}
 
+		self::sec( 'opilased' );
 		echo '<h2>' . esc_html__( 'Juuksuriõpilaste tasemed', 'sasipea-broneering' ) . '</h2><p class="description">' . esc_html__( 'Tase annab kliendile soodustuse teenuse hinnast ja pikendab teenuse aega selle juuksuriõpilase juures. Taseme eemaldamiseks tühjenda nimi.', 'sasipea-broneering' ) . '</p>';
 		echo '<table class="widefat" style="max-width:640px"><thead><tr><th>' . esc_html__( 'Taseme nimi', 'sasipea-broneering' ) . '</th><th>' . esc_html__( 'Soodustus (%)', 'sasipea-broneering' ) . '</th><th>' . esc_html__( 'Lisaaeg (min)', 'sasipea-broneering' ) . '</th></tr></thead><tbody>';
 		$levels   = (array) $s['levels'];
@@ -1391,6 +1444,7 @@ final class Admin {
 		}
 		echo '</tbody></table>';
 
+		self::sec( 'raha' );
 		echo '<h2>' . esc_html__( 'Materjalid', 'sasipea-broneering' ) . '</h2><p class="description">' . esc_html__( 'Materjal, mida müüakse kliendile grammi kaupa ja märgitakse päevaplaanis broneeringu juurde. Eemaldamiseks tühjenda nimi.', 'sasipea-broneering' ) . '</p>';
 		echo '<table class="widefat" style="max-width:480px"><thead><tr><th>' . esc_html__( 'Materjal', 'sasipea-broneering' ) . '</th><th>' . esc_html__( 'Hind (€/g)', 'sasipea-broneering' ) . '</th></tr></thead><tbody>';
 		$mats   = (array) $s['materials'];
@@ -1409,6 +1463,7 @@ final class Admin {
 		}
 		echo '</tbody></table>';
 
+		self::sec( 'uhendused' );
 		echo '<h2>' . esc_html__( 'Sisselogimine Google\'i kontoga', 'sasipea-broneering' ) . '</h2><p class="description">' . esc_html__( 'Kui see on seadistatud, on töölaua sisselogimise lehel nupp "Logi sisse Google\'iga". Sisse saab ainult see, kelle Google\'i konto e-post on sama mis siin töölaual loodud konto e-post; uusi kontosid Google\'i kaudu ei teki. OAuth kliendi teed Google Cloud Console\'is: APIs & Services → Credentials → Create credentials → OAuth client ID → Web application.', 'sasipea-broneering' ) . '</p><table class="form-table">';
 		printf( '<tr><th>%s</th><td><code style="user-select:all">%s</code><p class="description">%s</p></td></tr>', esc_html__( 'Tagasisuunamise aadress', 'sasipea-broneering' ), esc_html( Dashboard::google_redirect() ), esc_html__( 'Kopeeri see Google Cloudis väljale "Authorized redirect URIs" täpselt sellisel kujul.', 'sasipea-broneering' ) );
 		printf( '<tr><th><label for="sb-g-id">%s</label></th><td><input id="sb-g-id" name="google_client_id" class="large-text" autocomplete="off" value="%s" placeholder="…apps.googleusercontent.com"></td></tr>', esc_html__( 'Kliendi ID (Client ID)', 'sasipea-broneering' ), esc_attr( (string) $s['google_client_id'] ) );
@@ -1416,6 +1471,7 @@ final class Admin {
 		printf( '<tr><th>%s</th><td><label><input type="checkbox" name="google_admins" value="1"%s> %s</label><p class="description">%s</p></td></tr>', esc_html__( 'Administraatorid', 'sasipea-broneering' ), checked( ! empty( $s['google_admins'] ), true, false ), esc_html__( 'Luba Google\'iga sisse logida ka WordPressi administraatoril', 'sasipea-broneering' ), esc_html__( 'Vaikimisi väljas: administraatori kontol on ligipääs kogu veebilehele, seega on turvalisem logida sellega sisse parooliga.', 'sasipea-broneering' ) );
 		echo '</tbody></table>';
 
+		self::sec( 'uhendused' );
 		echo '<h2>' . esc_html__( 'Veebipoe ladu (WooCommerce)', 'sasipea-broneering' ) . '</h2><p class="description">' . esc_html__( 'Kui ühendus on seadistatud, saab päevaplaanis toodet otsida poest nime, tootekoodi või triipkoodi järgi. Iga salongimüük salvestatakse poodi lõpetatud tellimusena ja kogus arvatakse poe laost maha. API-võtme teed poe adminis: WooCommerce → Seaded → Täpsemalt → REST API → Lisa võti, õigus "Lugemine/kirjutamine".', 'sasipea-broneering' ) . '</p><table class="form-table">';
 		printf( '<tr><th><label for="sb-woo-url">%s</label></th><td><input id="sb-woo-url" name="woo_url" type="url" class="regular-text" value="%s" placeholder="https://sasipea.ee"></td></tr>', esc_html__( 'Poe aadress', 'sasipea-broneering' ), esc_attr( $s['woo_url'] ) );
 		printf( '<tr><th><label for="sb-woo-key">%s</label></th><td><input id="sb-woo-key" name="woo_key" class="regular-text" autocomplete="off" value="%s" placeholder="ck_…"></td></tr>', esc_html__( 'Kliendi võti (Consumer key)', 'sasipea-broneering' ), esc_attr( $s['woo_key'] ) );
@@ -1440,6 +1496,7 @@ final class Admin {
 		}
 		echo '</table>';
 
+		self::sec( 'raha' );
 		echo '<h2>' . esc_html__( 'Käibemaks', 'sasipea-broneering' ) . '</h2><p class="description">' . esc_html__( 'Jäta tühjaks, kui ettevõte ei ole käibemaksukohustuslane. Kohustuse tekkimisel lisa rida: mis kuupäevast ja mis määraga. Määra muutumisel lisa uus rida, vanu ära muuda. Hinnad loetakse käibemaksuga hindadeks. Aruanne on lehel Broneeringud → Käibemaks.', 'sasipea-broneering' ) . '</p>';
 		echo '<table class="widefat" style="max-width:420px"><thead><tr><th>' . esc_html__( 'Kehtib alates', 'sasipea-broneering' ) . '</th><th>' . esc_html__( 'Määr (%)', 'sasipea-broneering' ) . '</th></tr></thead><tbody>';
 		$vh   = Vat::normalize( $s['vat_history'] );
@@ -1456,6 +1513,7 @@ final class Admin {
 		}
 		echo '</tbody></table>';
 
+		self::sec( 'salong' );
 		echo '<h2>' . esc_html__( 'Salongi andmed ja lingid', 'sasipea-broneering' ) . '</h2><table class="form-table">';
 		$txt = array(
 			'dashboard_slug'   => __( 'Töölaua aadressi lõpp', 'sasipea-broneering' ),
@@ -1478,6 +1536,7 @@ final class Admin {
 		}
 		echo '<tr><td colspan="2"><p class="description">' . esc_html__( 'Kui muudad nõusolekute teksti, muuda ka versiooni. Iga nõusolek salvestatakse koos versiooniga.', 'sasipea-broneering' ) . '</p></td></tr></table>';
 
+		self::sec( 'kirjad' );
 		echo '<h2>' . esc_html__( 'E-kirjade mallid', 'sasipea-broneering' ) . '</h2><p class="description">' . esc_html__( 'Kohatäited: {eesnimi} {nimi} {teenus} {kuupaev} {kell} {praktikant} {hind} {materjal} {halda_link} {aadress} {telefon} {koduleht} {kliendi_telefon} {kliendi_email} {kommentaar} {staatus}. Lubatud on lihtne HTML, nt <strong>.', 'sasipea-broneering' ) . '</p><table class="form-table">';
 		$labels = array(
 			'client_confirm'  => __( 'Kliendile: kinnitus', 'sasipea-broneering' ),
@@ -1500,15 +1559,19 @@ final class Admin {
 			);
 		}
 		echo '</table>';
+		self::sec( '' );
 		submit_button();
 		echo '</form>';
 
+		self::sec( 'kirjad' );
 		echo '<h2>' . esc_html__( 'Proovikiri', 'sasipea-broneering' ) . '</h2><p class="description">' . esc_html__( 'Saadab proovikirja teavituste aadressile ja sinu enda konto aadressile, sama saatjaga nagu päris kirjad. Klientidele midagi ei lähe. Salvesta enne muudatused.', 'sasipea-broneering' ) . '</p>';
 		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
 		wp_nonce_field( 'sb_test_mail' );
-		echo '<input type="hidden" name="action" value="sb_test_mail">';
+		echo '<input type="hidden" name="action" value="sb_test_mail"><input type="hidden" name="jaotis" value="' . esc_attr( $only ) . '">';
 		submit_button( __( 'Saada proovikiri', 'sasipea-broneering' ), 'secondary' );
-		echo '</form></div>';
+		echo '</form>';
+		self::sec( '' );
+		echo '</div>';
 	}
 
 	public static function handle_test_mail(): void {
@@ -1516,7 +1579,7 @@ final class Admin {
 		$set = Settings::get();
 		$to  = array_values( array_unique( array_filter( array( $set['notify_email'], wp_get_current_user()->user_email ), 'is_email' ) ) );
 		if ( ! $to ) {
-			self::back( 'sb-settings', array( 'sb_saved' => null, 'sb_error' => __( 'Teavituste aadress puudub või on vigane.', 'sasipea-broneering' ) ) );
+			self::back( self::settings_page(), array( 'sb_saved' => null, 'sb_error' => __( 'Teavituste aadress puudub või on vigane.', 'sasipea-broneering' ) ) );
 		}
 		$err  = '';
 		$hook = static function ( $e ) use ( &$err ) {
@@ -1531,9 +1594,9 @@ final class Admin {
 		);
 		remove_action( 'wp_mail_failed', $hook );
 		if ( ! $ok ) {
-			self::back( 'sb-settings', array( 'sb_saved' => null, 'sb_error' => trim( __( 'Proovikirja saatmine ebaõnnestus.', 'sasipea-broneering' ) . ' ' . $err ) ) );
+			self::back( self::settings_page(), array( 'sb_saved' => null, 'sb_error' => trim( __( 'Proovikirja saatmine ebaõnnestus.', 'sasipea-broneering' ) . ' ' . $err ) ) );
 		}
-		self::back( 'sb-settings', array( 'sb_saved' => null, 'sb_mail' => rawurlencode( implode( ', ', $to ) ) ) );
+		self::back( self::settings_page(), array( 'sb_saved' => null, 'sb_mail' => rawurlencode( implode( ', ', $to ) ) ) );
 	}
 
 	public static function handle_shop_sync(): void {
@@ -1543,9 +1606,9 @@ final class Admin {
 		check_admin_referer( 'sb_shop_sync' );
 		$res = Integrations\Woo::sync();
 		if ( is_wp_error( $res ) ) {
-			self::back( 'sb-settings', array( 'sb_saved' => null, 'sb_error' => $res->get_error_message() ) );
+			self::back( self::settings_page(), array( 'sb_saved' => null, 'sb_error' => $res->get_error_message() ) );
 		}
-		self::back( 'sb-settings' );
+		self::back( self::settings_page() );
 	}
 
 	public static function handle_save_settings(): void {
@@ -1663,8 +1726,8 @@ final class Admin {
 		Settings::update( $vals );
 		if ( $bad ) {
 			/* translators: %s: comma separated weekday names */
-			self::back( 'sb-settings', array( 'sb_saved' => null, 'sb_error' => sprintf( __( 'Lahtiolekuaeg jäi muutmata, sest kellaajast ei saanud aru: %s. Kirjuta näiteks 12:00-19:00.', 'sasipea-broneering' ), implode( ', ', $bad ) ) ) );
+			self::back( self::settings_page(), array( 'sb_saved' => null, 'sb_error' => sprintf( __( 'Lahtiolekuaeg jäi muutmata, sest kellaajast ei saanud aru: %s. Kirjuta näiteks 12:00-19:00.', 'sasipea-broneering' ), implode( ', ', $bad ) ) ) );
 		}
-		self::back( 'sb-settings' );
+		self::back( self::settings_page() );
 	}
 }
