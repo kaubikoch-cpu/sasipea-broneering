@@ -116,3 +116,7 @@ tegelik piir sõltub serveri PHP seadetest (upload_max_filesize, post_max_size).
 Liiga suur fail: brauser kontrollib faili suurust enne saatmist ja näitab teadet vormis
 (midagi ei saadeta ja täidetud väljad jäävad alles). Kui serveri piirist suurem päring siiski
 kohale jõuab, suunatakse tagasi selge veateatega, mitte PHP hoiatustega.
+
+## 0.6.4: ka olek "Ajastatud" postitab ise
+
+Postitus läheb planeeritud kellaajal ise üles nii olekust "Kinnitatud" kui "Ajastatud".

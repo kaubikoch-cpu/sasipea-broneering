@@ -725,7 +725,7 @@ final class Social {
 				echo '<p><span class="sb-so-badge is-blue">' . esc_html__( 'Ajastatud', 'sasipea-lisatood' ) . '</span> ' . esc_html( sprintf( 'Läheb ise üles %1$s kell %2$s (%3$s).', self::day_label( (string) $p['post_date'], true ), (string) $p['post_time'], $where ) ) . '</p>';
 			}
 		}
-		if ( 'working' !== $state && 'lock' !== $state && ! array_diff( $miss, array( 'olek peab olema „Kinnitatud“', 'kellaaeg on määramata' ) ) ) {
+		if ( 'working' !== $state && 'lock' !== $state && ! array_diff( $miss, array( 'olek peab olema „Kinnitatud“ või „Ajastatud“', 'kellaaeg on määramata' ) ) ) {
 			echo '<form method="post" action="' . esc_url( App::base() ) . '" onsubmit="return confirm(\'' . esc_js( sprintf( 'Postitan selle kohe (%s)? Seda ei saa siit tagasi võtta.', $where ) ) . '\')">';
 			self::hidden( 'social_publish' );
 			echo '<input type="hidden" name="id" value="' . (int) $p['id'] . '"><button type="submit" class="sl-btn">' . esc_html( 'error' === $state ? __( 'Proovi uuesti', 'sasipea-lisatood' ) : __( 'Postita kohe', 'sasipea-lisatood' ) ) . '</button></form>';
@@ -738,7 +738,7 @@ final class Social {
 		$s   = Meta::settings();
 		$url = esc_url( App::base() );
 		echo '<details class="sb-so-box" id="meta"' . ( isset( $_GET['meta_ava'] ) || $s['pages'] ? ' open' : '' ) . '><summary>' . esc_html__( 'Automaatne postitamine (Instagram ja Facebook)', 'sasipea-lisatood' ) . '</summary>'; // phpcs:ignore WordPress.Security.NonceVerification
-		echo '<p class="sl-muted">' . esc_html__( 'Kui konto on ühendatud, läheb postitus planeeritud kellaajal ise üles: olek peab olema „Kinnitatud“, kellaaeg määratud ja pilt või video siia üles laaditud. Pärast seda märgitakse postitus avaldatuks.', 'sasipea-lisatood' ) . '</p>';
+		echo '<p class="sl-muted">' . esc_html__( 'Kui konto on ühendatud, läheb postitus planeeritud kellaajal ise üles: olek peab olema „Kinnitatud“ või „Ajastatud“, kellaaeg määratud ja pilt või video siia üles laaditud. Pärast seda märgitakse postitus avaldatuks.', 'sasipea-lisatood' ) . '</p>';
 
 		echo '<h3>1. ' . esc_html__( 'Meta rakendus', 'sasipea-lisatood' ) . '</h3>';
 		echo '<form method="post" action="' . $url . '" class="sb-so-form" autocomplete="off">'; // phpcs:ignore WordPress.Security.EscapeOutput

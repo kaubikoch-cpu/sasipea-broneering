@@ -207,6 +207,8 @@ same( 'stale', Meta::due( '2026-11-27', '10:00', '2026-12-04 12:00' ), 'vana pos
 $link = array( 'page' => '111', 'ig' => true, 'fb' => true, 'has_ig' => true );
 $post = array( 'status' => 'kinnitatud', 'post_time' => '18:00' );
 same( array(), Meta::missing( $post, $link, 1, 'Tekst' ), 'kõik olemas' );
+same( array(), Meta::missing( array( 'status' => 'ajastatud', 'post_time' => '18:00' ), $link, 1, 'Tekst' ), 'ajastatud läheb ka ise üles' );
+same( 1, count( Meta::missing( array( 'status' => 'avaldatud', 'post_time' => '18:00' ), $link, 1, 'Tekst' ) ), 'avaldatud ei lähe uuesti' );
 same( 1, count( Meta::missing( $post, array( 'page' => '' ), 1, 'Tekst' ) ), 'ühendamata konto' );
 same( 1, count( Meta::missing( $post, array( 'page' => '111', 'ig' => false, 'fb' => false ), 1, 'Tekst' ) ), 'kumbki kanal pole valitud' );
 same( 3, count( Meta::missing( array( 'status' => 'uus', 'post_time' => '' ), $link, 0, 'Tekst' ) ), 'olek, kellaaeg ja pilt puudu' );
