@@ -1237,7 +1237,7 @@ JS;
 
 		echo '<p class="sb-noprint"><a href="' . esc_url( $back ) . '">‹ ' . esc_html__( 'Tagasi kassasse', 'sasipea-broneering' ) . '</a></p>';
 		/* translators: %d: receipt number */
-		echo '<h1>' . esc_html( $open ? __( 'Arve', 'sasipea-broneering' ) : sprintf( __( 'Kviitung nr %d', 'sasipea-broneering' ), (int) $t['id'] ) ) . ( $open ? '' : ' <span class="sb-k-paid">' . esc_html__( 'Makstud', 'sasipea-broneering' ) . '</span>' ) . '</h1>';
+		echo '<h1>' . esc_html( $open ? __( 'Arve', 'sasipea-broneering' ) : sprintf( __( 'Arve nr %d', 'sasipea-broneering' ), (int) $t['id'] ) ) . ( $open ? '' : ' <span class="sb-k-paid">' . esc_html__( 'Makstud', 'sasipea-broneering' ) . '</span>' ) . '</h1>';
 		Admin::notice();
 		if ( ! $open ) {
 			echo '<p class="sb-k-meta">' . esc_html( $set['from_name'] . ' · ' . $set['salon_address'] . ' · ' . $set['salon_phone'] ) . '</p>';
@@ -1320,7 +1320,8 @@ JS;
 		global $wpdb;
 		$id      = (int) $t['id'];
 		$waiting = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . self::t( 'payments' ) . " p WHERE p.status = 'open' AND p.booking_id IS NULL AND p.id <> %d AND " . self::started_sql(), $id ) ); // phpcs:ignore WordPress.DB.PreparedSQL
-		echo '<div class="sb-noprint sb-k-toplinks"><h1>' . esc_html__( 'Arve', 'sasipea-broneering' ) . '</h1>';
+		/* translators: %d: invoice number */
+		echo '<div class="sb-noprint sb-k-toplinks"><h1>' . esc_html( sprintf( __( 'Arve nr %d', 'sasipea-broneering' ), $id ) ) . '</h1>';
 		self::ops_menu( $waiting );
 		echo '</div>';
 		Admin::notice();
@@ -2060,7 +2061,7 @@ JS;
 			$lines[] = array( 'label' => $s['label'], 'qty' => $s['qty_label'], 'total' => $s['total_label'] );
 		}
 		/* translators: %d: receipt number */
-		$title = sprintf( __( 'Kviitung nr %d', 'sasipea-broneering' ), $id );
+		$title = sprintf( __( 'Arve nr %d', 'sasipea-broneering' ), $id );
 		$head  = array_filter(
 			array(
 				'' !== (string) $t['client_name'] ? __( 'Klient', 'sasipea-broneering' ) . ': ' . $t['client_name'] : '',
