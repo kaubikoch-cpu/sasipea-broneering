@@ -762,6 +762,29 @@ final class Repo {
 		return true;
 	}
 
+	/**
+	 * Broneeringuta arve teenus tasu arvestuses: kui arvel on teenused eraldi ridadel (service_lines), läheb iga
+	 * rida oma teenindajale oma hinnaga; vanal arvel üks rida arve teenindajale. Puhas funktsioon (testitav).
+	 *
+	 * @return list<array>
+	 */
+	public static function split_service_row( array $r ): array {
+		$lines = json_decode( (string) ( $r['service_lines'] ?? '' ), true );
+		unset( $r['service_lines'] );
+		if ( ! is_array( $lines ) || ! $lines ) {
+			return array( $r );
+		}
+		$out = array();
+		foreach ( $lines as $l ) {
+			$out[] = array(
+				'staff_id'     => (int) ( $l['staff_id'] ?? 0 ) ?: (int) $r['staff_id'],
+				'price_cents'  => (int) ( $l['cents'] ?? 0 ),
+				'service_name' => (string) ( $l['name'] ?? $r['service_name'] ),
+			) + $r;
+		}
+		return $out;
+	}
+
 	public static function sale_out( array $r ): array {
 		$qty = (float) $r['qty'];
 		return array(
@@ -816,7 +839,7 @@ final class Repo {
 		// Kassas ilma broneeringuta müüdud teenus: läheb müüja tasu arvestusse makse kuupäevaga.
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
-				'SELECT 0 AS id, staff_id, paid_at AS start_utc, service_cents AS price_cents, service_label AS service_name, client_name AS first_name, \'\' AS last_name
+				'SELECT 0 AS id, staff_id, paid_at AS start_utc, service_cents AS price_cents, service_label AS service_name, client_name AS first_name, \'\' AS last_name, service_lines
 				 FROM ' . self::t( 'payments' ) . " WHERE status = 'paid' AND booking_id IS NULL AND service_ids IS NOT NULL AND service_ids <> '' AND paid_at >= %s AND paid_at < %s ORDER BY paid_at",
 				$from,
 				$to
@@ -824,7 +847,9 @@ final class Repo {
 			ARRAY_A
 		);
 		foreach ( $rows ?: array() as $r ) {
-			$out[ (int) $r['staff_id'] ]['services'][] = $r;
+			foreach ( self::split_service_row( $r ) as $line ) {
+				$out[ (int) $line['staff_id'] ]['services'][] = $line;
+			}
 		}
 		$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . self::t( 'sales' ) . " WHERE kind <> 'giftcard' AND sold_at >= %s AND sold_at < %s ORDER BY sold_at, id", $from, $to ), ARRAY_A );
 		foreach ( $rows as $r ) {

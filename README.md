@@ -580,3 +580,7 @@ Kaubi soov 04.12.2026: mitu teenust ei ole arvel enam üks koondrida. Iga teenus
 ## 0.65.0: arve lehe toonid
 
 Kaubi soov 04.12.2026: arve leht oli liiga ühtlaselt valge. Iga osa on nüüd oma heleda tooniga: klient (liiv), kuupäev ja märkused (helesinine), infotekst (helelilla), lisamise rida (liivakuld), nupud Teenus (roheline), Materjal (lilla), Toode (sinine), Kinkekaart (roosa) ja nende paneelid sama tooniga, tabeli päis ja "Kokku maksta" liivakuld, makseviisid heleroheline kast. Ainult CSS.
+
+## 0.66.0: teenindaja vahetus arve real
+
+Kaubi soov 04.12.2026: kui üks õpilane tegi ema ja teine lapse, peab arvel saama teenindajat rea kaupa vahetada. Arve tabeli veerus "Teenindaja" on nüüd igal real valik: toote, materjali ja kinkekaardi real igal arvel, teenuse real broneeringuta arvel (broneeringuga arvel tuleb teenuse teenindaja broneeringust). Teenuse hind arvutatakse rea teenindaja taseme järgi ja tasu arvestuses läheb iga rida oma teenindajale. Arve üldise teenindaja vahetamine seab kõik teenuseread uuesti temale. Andmebaasi versioon 31 (`sb_payments.service_staff`); makstud arve teenuseread salvestavad ka teenindaja.

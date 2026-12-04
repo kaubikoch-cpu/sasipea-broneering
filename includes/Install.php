@@ -285,6 +285,7 @@ final class Install {
   service_cents int(11) NOT NULL DEFAULT 0,
   service_ids varchar(190) NULL,
   service_lines text NULL,
+  service_staff text NULL,
   total_cents int(11) NOT NULL DEFAULT 0,
   method varchar(10) NULL,
   cash_cents int(11) NOT NULL DEFAULT 0,

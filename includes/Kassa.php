@@ -17,7 +17,7 @@ final class Kassa {
 	);
 
 	public static function init(): void {
-		foreach ( array( 'new', 'add', 'remove', 'service', 'pay', 'reopen', 'delete', 'mail', 'client', 'meta', 'staff', 'gift', 'open_day', 'close_day', 'reopen_day', 'move', 'move_delete', 'month_csv' ) as $a ) {
+		foreach ( array( 'new', 'add', 'remove', 'service', 'pay', 'reopen', 'delete', 'mail', 'client', 'meta', 'staff', 'row_staff', 'gift', 'open_day', 'close_day', 'reopen_day', 'move', 'move_delete', 'month_csv' ) as $a ) {
 			add_action( 'admin_post_sb_kassa_' . $a, array( self::class, 'handle_' . $a ) );
 		}
 	}
@@ -702,6 +702,8 @@ final class Kassa {
 			.sb-kassa .sb-k-panel h3{margin:0 0 8px}
 			.sb-kassa .sb-k-panel .sb-k-colors{margin:0;padding:0;border:0}
 			.sb-kassa .sb-k-lines .sb-k-svcprice{width:90px;text-align:right}
+			.sb-kassa .sb-k-lines .sb-k-rowstaff select{max-width:170px;min-height:34px;padding:2px 26px 2px 8px;border-color:transparent;background-color:transparent;font:inherit;cursor:pointer}
+			.sb-kassa .sb-k-lines .sb-k-rowstaff select:hover,.sb-kassa .sb-k-lines .sb-k-rowstaff select:focus{border-color:#d9c086;background-color:#fff}
 			.sb-kassa .sb-k-main .sb-k-total{justify-content:flex-end;gap:24px;border-top:0;margin:10px 0 4px}
 			.sb-kassa .sb-k-payrow{border:0;padding:0;margin:8px 0 0;display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}
 			.sb-kassa .sb-k-payrow legend{padding:0;margin-bottom:6px}
@@ -1443,7 +1445,8 @@ JS;
 		echo '<p class="description">' . esc_html__( 'Kinkekaardi kood tekib siis, kui vajutad "Kinnita arve". Kood on kviitungil ja selle saab kliendile e-postiga saata. Kaart kehtib 12 kuud.', 'sasipea-broneering' ) . '</p></div>';
 
 		// --- Arve tabel ---
-		$who = (string) ( $staff['name'] ?? '' );
+		$who        = (string) ( $staff['name'] ?? '' );
+		$staff_list = Repo::staff_list( true );
 		echo '<table class="widefat sb-k-lines"><thead><tr><th>' . esc_html__( 'Kood', 'sasipea-broneering' ) . '</th><th>' . esc_html__( 'Nimetus', 'sasipea-broneering' ) . '</th><th>' . esc_html__( 'Teenindaja', 'sasipea-broneering' ) . '</th><th class="num">' . esc_html__( 'Hind', 'sasipea-broneering' ) . '</th><th class="num">' . esc_html__( 'Kogus', 'sasipea-broneering' ) . '</th><th class="num">' . esc_html__( 'Kokku', 'sasipea-broneering' ) . '</th><th></th></tr></thead><tbody>';
 		if ( self::has_service( $t ) ) {
 			$svc_lines = self::ticket_service_lines( $t, $b );
@@ -1451,7 +1454,14 @@ JS;
 			foreach ( $svc_lines as $i => $l ) {
 				/* translators: %s: amount */
 				$note = $l['saved'] > 0 ? ' · ' . sprintf( __( 'koos soodustus −%s', 'sasipea-broneering' ), Settings::money( $l['saved'] ) ) : '';
-				echo '<tr><td></td><td><strong>' . esc_html( $l['name'] ) . '</strong><br><span class="description">' . esc_html( __( 'teenus', 'sasipea-broneering' ) . $note ) . '</span></td><td>' . esc_html( $who ) . '</td><td class="num"><input class="sb-k-svcprice" form="sb-k-payform" name="service_part[]" inputmode="decimal" value="' . esc_attr( number_format( $l['cents'] / 100, 2, ',', '' ) ) . '" aria-label="' . esc_attr( sprintf( /* translators: %s: service name */ __( 'Hind (€): %s', 'sasipea-broneering' ), $l['name'] ) ) . '" title="' . esc_attr__( 'Muuda, kui teed soodustust või hind erines.', 'sasipea-broneering' ) . '"><input type="hidden" form="sb-k-payform" name="service_part_name[]" value="' . esc_attr( $l['name'] ) . '"></td><td class="num">1</td><td class="num sb-k-svctotal">' . esc_html( Settings::money( $l['cents'] ) ) . '</td><td class="num sb-noprint">';
+				echo '<tr><td></td><td><strong>' . esc_html( $l['name'] ) . '</strong><br><span class="description">' . esc_html( __( 'teenus', 'sasipea-broneering' ) . $note ) . '</span></td><td>';
+				if ( ! $t['booking_id'] && $l['id'] ) {
+					/* translators: %s: line name */
+					self::row_staff_select( $id, 'service', (int) $l['id'], (int) ( $l['staff_id'] ?: $t['staff_id'] ), $staff_list, sprintf( __( 'Teenindaja: %s', 'sasipea-broneering' ), $l['name'] ) );
+				} else {
+					echo esc_html( $who );
+				}
+				echo '</td><td class="num"><input class="sb-k-svcprice" form="sb-k-payform" name="service_part[]" inputmode="decimal" value="' . esc_attr( number_format( $l['cents'] / 100, 2, ',', '' ) ) . '" aria-label="' . esc_attr( sprintf( /* translators: %s: service name */ __( 'Hind (€): %s', 'sasipea-broneering' ), $l['name'] ) ) . '" title="' . esc_attr__( 'Muuda, kui teed soodustust või hind erines.', 'sasipea-broneering' ) . '"><input type="hidden" form="sb-k-payform" name="service_part_name[]" value="' . esc_attr( $l['name'] ) . '"></td><td class="num">1</td><td class="num sb-k-svctotal">' . esc_html( Settings::money( $l['cents'] ) ) . '</td><td class="num sb-noprint">';
 				if ( $can_drop && $l['id'] ) {
 					self::form_open( 'service', 'sb-inline' );
 					echo '<input type="hidden" name="arve" value="' . $id . '"><input type="hidden" name="remove" value="' . (int) $l['id'] . '"><button class="button button-small button-link-delete" type="submit" aria-label="' . esc_attr( sprintf( /* translators: %s: service name */ __( 'Eemalda teenus %s', 'sasipea-broneering' ), $l['name'] ) ) . '">' . esc_html__( 'Eemalda', 'sasipea-broneering' ) . '</button></form>';
@@ -1462,7 +1472,10 @@ JS;
 		foreach ( $sales as $s ) {
 			$tone = $s['tone'] ?? '';
 			$kind = 'ox' === $tone ? __( 'vesinik', 'sasipea-broneering' ) : ( 'color' === $tone ? __( 'värv', 'sasipea-broneering' ) : ( Giftcards::KIND === $s['kind'] ? __( 'kinkekaart, kood tekib arve kinnitamisel', 'sasipea-broneering' ) : ( 'material' === $s['kind'] ? __( 'materjal', 'sasipea-broneering' ) : ( $s['woo_order_id'] ? __( 'toode poe laost', 'sasipea-broneering' ) : ( ! empty( $s['woo_pending'] ) ? __( 'toode poe laost, ladu väheneb maksmisel', 'sasipea-broneering' ) : __( 'toode', 'sasipea-broneering' ) ) ) ) ) );
-			echo '<tr' . ( $tone ? ' class="sb-k-' . esc_attr( $tone ) . '"' : '' ) . '><td>' . esc_html( (string) $s['sku'] ) . '</td><td><span class="sb-k-name">' . esc_html( $s['label'] ) . '</span><br><span class="description">' . esc_html( $kind ) . '</span></td><td>' . esc_html( $who ) . '</td><td class="num">' . esc_html( self::unit_label( $s ) ) . '</td><td class="num">' . esc_html( $s['qty_label'] ) . '</td><td class="num">' . esc_html( $s['total_label'] ) . '</td><td class="num sb-noprint">';
+			echo '<tr' . ( $tone ? ' class="sb-k-' . esc_attr( $tone ) . '"' : '' ) . '><td>' . esc_html( (string) $s['sku'] ) . '</td><td><span class="sb-k-name">' . esc_html( $s['label'] ) . '</span><br><span class="description">' . esc_html( $kind ) . '</span></td><td>';
+			/* translators: %s: line name */
+			self::row_staff_select( $id, 'sale', (int) $s['id'], (int) $s['staff_id'], $staff_list, sprintf( __( 'Teenindaja: %s', 'sasipea-broneering' ), $s['label'] ) );
+			echo '</td><td class="num">' . esc_html( self::unit_label( $s ) ) . '</td><td class="num">' . esc_html( $s['qty_label'] ) . '</td><td class="num">' . esc_html( $s['total_label'] ) . '</td><td class="num sb-noprint">';
 			self::form_open( 'remove', 'sb-inline' );
 			echo '<input type="hidden" name="arve" value="' . $id . '"><input type="hidden" name="id" value="' . (int) $s['id'] . '"><button class="button button-small button-link-delete" type="submit" aria-label="' . esc_attr( sprintf( /* translators: %s: line name */ __( 'Eemalda rida %s', 'sasipea-broneering' ), $s['label'] ) ) . '">' . esc_html__( 'Eemalda', 'sasipea-broneering' ) . '</button></form></td></tr>';
 		}
@@ -1605,7 +1618,7 @@ JS;
 		if ( $t['booking_id'] || ! $staff ) {
 			Admin::back( 'sb-kassa', $args + array( 'sb_error' => __( 'Teenindajat ei saa sellel arvel muuta.', 'sasipea-broneering' ) ) );
 		}
-		$data  = array( 'staff_id' => (int) $staff['id'] );
+		$data  = array( 'staff_id' => (int) $staff['id'], 'service_staff' => null ); // arve teenindaja vahetus viib kõik read talle
 		$combo = Repo::combo( (string) ( $t['service_ids'] ?? '' ) );
 		if ( $combo ) {
 			$data['service_cents'] = (int) Repo::service_terms( $combo, $staff )['price_cents'];
@@ -1613,6 +1626,58 @@ JS;
 		$wpdb->update( self::t( 'payments' ), $data, array( 'id' => (int) $t['id'] ) );
 		$wpdb->update( self::t( 'sales' ), array( 'staff_id' => (int) $staff['id'] ), array( 'payment_id' => (int) $t['id'] ) );
 		Admin::back( 'sb-kassa', $args );
+	}
+
+	/**
+	 * Ühe rea teenindaja vahetus (nt üks õpilane tegi ema ja teine lapse teenuse). Teenuse real muutub ka hind
+	 * uue teenindaja taseme järgi; tasu läheb rea teenindajale. Broneeringuga arve teenuse teenindaja tuleb broneeringult.
+	 */
+	public static function handle_row_staff(): void {
+		global $wpdb;
+		Admin::guard( 'sb_manage_bookings', 'sb_kassa_row_staff' );
+		$t     = self::open_ticket_from_post();
+		$args  = array( 'sb_saved' => null, 'arve' => (int) $t['id'] );
+		$staff = Repo::staff( (int) Admin::post( 'staff_id' ) );
+		$row   = (int) Admin::post( 'row' );
+		if ( ! $staff || $row <= 0 ) {
+			Admin::back( 'sb-kassa', $args + array( 'sb_error' => __( 'Vali teenindaja.', 'sasipea-broneering' ) ) );
+		}
+		if ( 'sale' === Admin::post( 'kind' ) ) {
+			$wpdb->update( self::t( 'sales' ), array( 'staff_id' => (int) $staff['id'] ), array( 'id' => $row, 'payment_id' => (int) $t['id'] ) );
+			Admin::back( 'sb-kassa', $args );
+		}
+		$ids = Repo::parse_ids( (string) ( $t['service_ids'] ?? '' ) );
+		if ( $t['booking_id'] || ! in_array( $row, $ids, true ) ) {
+			Admin::back( 'sb-kassa', $args + array( 'sb_error' => __( 'Selle rea teenindajat ei saa siin muuta.', 'sasipea-broneering' ) ) );
+		}
+		$map         = array_intersect_key( self::row_staff_map( $t ), array_flip( $ids ) );
+		$map[ $row ] = (int) $staff['id'];
+		$json        = wp_json_encode( $map );
+		$wpdb->update(
+			self::t( 'payments' ),
+			array(
+				'service_staff' => $json,
+				'service_cents' => (int) array_sum( array_column( self::open_service_parts( array( 'service_staff' => $json ) + $t ), 'cents' ) ),
+			),
+			array( 'id' => (int) $t['id'] )
+		);
+		Admin::back( 'sb-kassa', $args );
+	}
+
+	/** Rea teenindaja valik: nimele vajutades avaneb nimekiri, valik salvestub kohe. */
+	private static function row_staff_select( int $ticket, string $kind, int $row, int $current, array $list, string $label ): void {
+		self::form_open( 'row_staff', 'sb-inline sb-k-rowstaff' );
+		echo '<input type="hidden" name="arve" value="' . $ticket . '"><input type="hidden" name="kind" value="' . esc_attr( $kind ) . '"><input type="hidden" name="row" value="' . $row . '"><select name="staff_id" onchange="this.form.submit()" aria-label="' . esc_attr( $label ) . '">';
+		$seen = false;
+		foreach ( $list as $st ) {
+			$seen = $seen || (int) $st['id'] === $current;
+			echo '<option value="' . (int) $st['id'] . '"' . selected( (int) $st['id'], $current, false ) . '>' . esc_html( $st['name'] ) . '</option>';
+		}
+		if ( ! $seen && $current ) {
+			$cur = Repo::staff( $current );
+			echo '<option value="' . $current . '" selected>' . esc_html( (string) ( $cur['name'] ?? '' ) ) . '</option>';
+		}
+		echo '</select></form>';
 	}
 
 	/** Nupp "Kustuta arve": read eemaldatakse ja poe laost müüdud tooted lähevad lattu tagasi. */
@@ -1743,21 +1808,67 @@ JS;
 	public static function service_lines( array $parts, int $total, string $fallback ): array {
 		$out = array();
 		foreach ( $parts as $p ) {
-			$out[] = array( 'id' => (int) ( $p['id'] ?? 0 ), 'name' => (string) $p['name'], 'cents' => max( 0, (int) $p['cents'] ), 'saved' => max( 0, (int) ( $p['saved'] ?? 0 ) ) );
+			$out[] = array( 'id' => (int) ( $p['id'] ?? 0 ), 'name' => (string) $p['name'], 'cents' => max( 0, (int) $p['cents'] ), 'saved' => max( 0, (int) ( $p['saved'] ?? 0 ) ), 'staff_id' => (int) ( $p['staff_id'] ?? 0 ) );
 		}
 		if ( ! $out ) {
-			return array( array( 'id' => 0, 'name' => $fallback, 'cents' => max( 0, $total ), 'saved' => 0 ) );
+			return array( array( 'id' => 0, 'name' => $fallback, 'cents' => max( 0, $total ), 'saved' => 0, 'staff_id' => 0 ) );
 		}
 		$diff = $total - array_sum( array_column( $out, 'cents' ) );
 		if ( 0 !== $diff ) {
 			$last = count( $out ) - 1;
 			if ( $out[ $last ]['cents'] + $diff < 0 ) {
-				return array( array( 'id' => 0, 'name' => $fallback, 'cents' => max( 0, $total ), 'saved' => 0 ) );
+				return array( array( 'id' => 0, 'name' => $fallback, 'cents' => max( 0, $total ), 'saved' => 0, 'staff_id' => 0 ) );
 			}
 			$out[ $last ]['cents'] += $diff;
 			$out[ $last ]['saved']  = 0;
 		}
 		return $out;
+	}
+
+	/**
+	 * Rea teenindajad broneeringuta arvel: teenuse id => teenindaja id. Teenus, mida siin pole, on arve teenindaja oma.
+	 *
+	 * @return array<int,int>
+	 */
+	public static function row_staff_map( array $t ): array {
+		$raw = json_decode( (string) ( $t['service_staff'] ?? '' ), true );
+		$out = array();
+		foreach ( is_array( $raw ) ? $raw : array() as $sid => $staff_id ) {
+			if ( (int) $sid > 0 && (int) $staff_id > 0 ) {
+				$out[ (int) $sid ] = (int) $staff_id;
+			}
+		}
+		return $out;
+	}
+
+	/** Maksmata arve teenuste osad: iga teenus oma teenindaja hinnaga (teenindaja tase määrab hinna). */
+	private static function open_service_parts( array $t, ?array $b = null ): array {
+		$b     = $b ?? ( $t['booking_id'] ? Repo::booking( (int) $t['booking_id'] ) : null );
+		$combo = $b ? Repo::booking_service( $b ) : Repo::combo( (string) ( $t['service_ids'] ?? '' ) );
+		$map   = $b ? array() : self::row_staff_map( $t );
+		$staff = array();
+		$parts = array();
+		if ( $combo ) {
+			$ids = Repo::ids_of( $combo );
+			foreach ( $combo['parts'] ?? array() as $i => $part ) {
+				$sid = (int) ( $ids[ $i ] ?? 0 );
+				$who = (int) ( $map[ $sid ] ?? $t['staff_id'] );
+				$staff[ $who ] ??= Repo::staff( $who );
+				if ( ! $staff[ $who ] ) {
+					$who             = (int) $t['staff_id'];
+					$staff[ $who ] ??= Repo::staff( $who );
+				}
+				$svc     = Repo::service( $sid );
+				$parts[] = array(
+					'id'       => $sid,
+					'name'     => (string) ( $svc['name'] ?? $t['service_label'] ),
+					'cents'    => Pricing::price( (int) $part['price_cents'], (int) ( $staff[ $who ]['discount_pct'] ?? 0 ) ),
+					'saved'    => (int) ( $part['saved_cents'] ?? 0 ),
+					'staff_id' => $who,
+				);
+			}
+		}
+		return $parts;
 	}
 
 	/** Arve teenuse read: makstud arvel salvestatud read, maksmata arvel teenuste järgi arvutatud. */
@@ -1768,22 +1879,7 @@ JS;
 		if ( 'paid' === $t['status'] ) {
 			return self::service_lines( is_array( $saved ) ? $saved : array(), $total, $label );
 		}
-		$b     = $b ?? ( $t['booking_id'] ? Repo::booking( (int) $t['booking_id'] ) : null );
-		$combo = $b ? Repo::booking_service( $b ) : Repo::combo( (string) ( $t['service_ids'] ?? '' ) );
-		$staff = Repo::staff( (int) $t['staff_id'] );
-		$parts = array();
-		if ( $combo ) {
-			$ids = Repo::ids_of( $combo );
-			foreach ( $combo['parts'] ?? array() as $i => $part ) {
-				$svc     = Repo::service( (int) ( $ids[ $i ] ?? 0 ) );
-				$parts[] = array(
-					'id'    => (int) ( $ids[ $i ] ?? 0 ),
-					'name'  => (string) ( $svc['name'] ?? $label ),
-					'cents' => Pricing::price( (int) $part['price_cents'], (int) ( $staff['discount_pct'] ?? 0 ) ),
-					'saved' => (int) ( $part['saved_cents'] ?? 0 ),
-				);
-			}
-		}
+		$parts = self::open_service_parts( $t, $b );
 		return self::service_lines( $parts, $total, $label );
 	}
 
@@ -1861,13 +1957,15 @@ JS;
 			if ( null === $ids || ( $ids && ! $combo ) ) {
 				Admin::back( 'sb-kassa', $args + array( 'sb_error' => __( 'Vali teenus, mida arvel veel ei ole.', 'sasipea-broneering' ) ) );
 			}
-			$terms = $combo ? Repo::service_terms( $combo, Repo::staff( (int) $t['staff_id'] ) ) : array( 'price_cents' => 0 );
+			$map   = array_intersect_key( self::row_staff_map( $t ), array_flip( $ids ) );
+			$next  = array( 'service_ids' => $ids ? implode( ',', $ids ) : '', 'service_staff' => $map ? wp_json_encode( $map ) : '' ) + $t;
 			$wpdb->update(
 				self::t( 'payments' ),
 				array(
 					'service_ids'   => $ids ? implode( ',', $ids ) : null,
 					'service_label' => $combo ? mb_substr( (string) $combo['name'], 0, 190 ) : '',
-					'service_cents' => (int) $terms['price_cents'],
+					'service_cents' => (int) array_sum( array_column( self::open_service_parts( $next ), 'cents' ) ),
+					'service_staff' => $map ? wp_json_encode( $map ) : null,
 				),
 				array( 'id' => (int) $t['id'] )
 			);
@@ -2012,7 +2110,8 @@ JS;
 			$raw_parts = isset( $_POST['service_part'] ) && is_array( $_POST['service_part'] ) ? array_map( 'sanitize_text_field', wp_unslash( $_POST['service_part'] ) ) : null; // phpcs:ignore WordPress.Security.NonceVerification -- kontrollitud guard()'is.
 			$raw_names = isset( $_POST['service_part_name'] ) && is_array( $_POST['service_part_name'] ) ? array_map( 'sanitize_text_field', wp_unslash( $_POST['service_part_name'] ) ) : array(); // phpcs:ignore WordPress.Security.NonceVerification
 			if ( $raw_parts ) {
-				$service = 0;
+				$service    = 0;
+				$open_lines = self::ticket_service_lines( $t );
 				foreach ( array_values( $raw_parts ) as $i => $v ) {
 					$c = self::parse_money( (string) $v );
 					if ( null === $c ) {
@@ -2020,7 +2119,13 @@ JS;
 						break;
 					}
 					$service      += $c;
-					$svc_lines[] = array( 'name' => mb_substr( (string) ( array_values( $raw_names )[ $i ] ?? $t['service_label'] ), 0, 190 ), 'cents' => $c );
+					$open_line   = $open_lines[ $i ] ?? array();
+					$svc_lines[] = array(
+						'id'       => (int) ( $open_line['id'] ?? 0 ),
+						'name'     => mb_substr( (string) ( $open_line['name'] ?? ( array_values( $raw_names )[ $i ] ?? $t['service_label'] ) ), 0, 190 ),
+						'cents'    => $c,
+						'staff_id' => (int) ( $open_line['staff_id'] ?? 0 ) ?: (int) $t['staff_id'],
+					);
 				}
 			} else {
 				$parsed = self::parse_money( Admin::post( 'service_price' ) );
@@ -2217,7 +2322,7 @@ JS;
 		if ( $t && 'paid' === $t['status'] ) {
 			Giftcards::refund_payment( $id ); // kinkekaardiga makstud osa läheb kaardile tagasi
 		}
-		$wpdb->update( self::t( 'payments' ), array( 'status' => 'open', 'method' => null, 'cash_cents' => 0, 'card_cents' => 0, 'transfer_cents' => 0, 'gift_cents' => 0, 'service_lines' => null, 'cash_given_cents' => null, 'paid_at' => null, 'paid_by' => null, 'total_cents' => 0, 'emailed_at' => null ), array( 'id' => $id, 'status' => 'paid' ) );
+		$wpdb->update( self::t( 'payments' ), array( 'status' => 'open', 'method' => null, 'cash_cents' => 0, 'card_cents' => 0, 'transfer_cents' => 0, 'gift_cents' => 0, 'service_lines' => null, 'service_cents' => (int) ( $t ? array_sum( array_column( self::open_service_parts( array( 'status' => 'open' ) + $t ), 'cents' ) ) ?: $t['service_cents'] : 0 ), 'cash_given_cents' => null, 'paid_at' => null, 'paid_by' => null, 'total_cents' => 0, 'emailed_at' => null ), array( 'id' => $id, 'status' => 'paid' ) );
 		Admin::back( 'sb-kassa', array( 'sb_saved' => null, 'arve' => $id ) );
 	}
 

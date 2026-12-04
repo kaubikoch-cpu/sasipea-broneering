@@ -304,7 +304,21 @@ final class KassaTest extends TestCase {
 		$l = Kassa::service_lines( $parts, 6000, 'x' );
 		$this->assertSame( array( 2000, 4000 ), array_column( $l, 'cents' ) );
 		// Osi pole (vana arve) või vahe ei mahu: üks koondrida.
-		$this->assertSame( array( array( 'id' => 0, 'name' => 'Koond', 'cents' => 3000, 'saved' => 0 ) ), Kassa::service_lines( array(), 3000, 'Koond' ) );
+		$this->assertSame( array( array( 'id' => 0, 'name' => 'Koond', 'cents' => 3000, 'saved' => 0, 'staff_id' => 0 ) ), Kassa::service_lines( array(), 3000, 'Koond' ) );
 		$this->assertCount( 1, Kassa::service_lines( $parts, 1000, 'Koond' ) );
+	}
+
+	public function test_rea_teenindaja_ja_tasu_jagamine(): void {
+		$this->assertSame( array( 5 => 2 ), Kassa::row_staff_map( array( 'service_staff' => '{"5":2,"0":3,"7":0}' ) ) );
+		$this->assertSame( array(), Kassa::row_staff_map( array( 'service_staff' => null ) ) );
+		$l = Kassa::service_lines( array( array( 'id' => 5, 'name' => 'Lõikus', 'cents' => 2000, 'staff_id' => 2 ) ), 2000, 'x' );
+		$this->assertSame( 2, $l[0]['staff_id'] );
+		// Tasu arvestus: iga rida oma teenindajale; vana arve (ridadeta) jääb arve teenindajale.
+		$row = array( 'id' => 0, 'staff_id' => 1, 'start_utc' => '2026-12-04 10:00:00', 'price_cents' => 5500, 'service_name' => 'A + B', 'first_name' => 'Eraisik', 'last_name' => '' );
+		$out = \SB\Repo::split_service_row( $row + array( 'service_lines' => '[{"id":5,"name":"A","cents":2000,"staff_id":2},{"id":6,"name":"B","cents":3500,"staff_id":0}]' ) );
+		$this->assertSame( array( 2, 1 ), array_column( $out, 'staff_id' ) );
+		$this->assertSame( array( 2000, 3500 ), array_column( $out, 'price_cents' ) );
+		$this->assertSame( array( 'A', 'B' ), array_column( $out, 'service_name' ) );
+		$this->assertSame( array( $row ), \SB\Repo::split_service_row( $row + array( 'service_lines' => null ) ) );
 	}
 }
