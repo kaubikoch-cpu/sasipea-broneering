@@ -79,3 +79,44 @@ Broneerimisplugina tervisekontrollis (0.39.0) on rida "Lisatööde kalender": ho
 ## 0.4.3
 
 Nimi "Muud tööd" on igal pool "Lisatööd": sisselogimise leht, menüü päis, vahetaja, Meeskonna rollimärk ja jaotis, tervisekontrolli rida "Lisatööde kalender" ja kutsekiri. Aadress /tood/ ja andmed ei muutunud.
+
+## 0.5.0: Sotsiaalmeedia
+
+Uus vaade **Sotsiaalmeedia** (`/tood/?v=sotsiaalmeedia`), toodud siia üle broneerimisplugina töölaualt (seal 0.47.0 ja 0.48.0).
+
+- Kuukalender postitustega (Kinnitamata, Kinnitatud, Ajastatud, Avaldatud), „Järgmisena üles laadida“, postituse kaart (tekst koos konto ühise lõpuga, story pealkiri, albumi link, üles laaditud pildid ja videod), nimekiri „Pildid ja videod“ ning import CSV-failist. Plugin ise Instagrami ega Facebooki ei postita.
+- Näevad ja muudavad admin ning töötaja, kellel on lehel Töötajad linnuke „Sotsiaalmeedia“ (veerg `social` tabelis `sl_employees`). Sama saab lubada ka Meeskonna kaardilt (jaotis Lisatööd).
+- Andmed: tabelid `sl_social_posts` ja `sl_social_tasks`, seade `sl_social`. Uuendamisel tuuakse read üks kord üle tabelitest `sb_social_*` ja seadest `sb_social`; vana tabel kustutatakse alles siis, kui kõik read on kohal. Kellel oli broneerimisplugina roll Sotsiaalmeedia ja kes on lisatööde töötaja, saab linnukese ise. DB versioon 2.
+- Kood: `includes/Social.php`, `assets/social.css`; testid failis `tests/run.php`.
+
+## 0.6.0: automaatne postitamine Instagrami ja Facebooki
+
+- Postitusel on nüüd **kellaaeg**. Kui konto on Metaga ühendatud, läheb postitus planeeritud ajal ise üles ja märgitakse avaldatuks. Tingimused: olek „Kinnitatud“, kellaaeg määratud, vähemalt üks pilt või video siia üles laaditud. Kinnitamata või kellaajata postitust ei puudutata; üle 12 tunni hilinenud postitust ise enam ei postitata (kaardil nupp „Postita kohe“).
+- **Seadistus** (ainult admin, vaate lõpus „Automaatne postitamine“): Meta rakenduse App ID ja App Secret, nupp „Ühenda Facebookiga“ (toob hallatavad lehed ja nendega seotud Instagrami ärikontod) ning iga kalendri konto juurde leht ja linnukesed Instagram, Facebook, „Postita ise planeeritud ajal“. Võtmeid lehel tagasi ei näidata. Seade `sl_social_meta`.
+- Postitamine käib sama 5 minuti cron'iga mis kalendri sünk (`sl_sync`), kood `includes/Meta.php`. Üks pilt, karussell (kuni 10 faili) või video (Instagramis Reel). PNG/WebP/GIF pildist tehakse Instagrami jaoks JPG koopia. Instagram ja Facebook märgitakse eraldi (`pub_ig`, `pub_fb`), nii et kordus ei postita sama asja kaks korda; viga on näha postituse kaardil, kuni 3 katset.
+- Story'sid, muusikat ja kleepse liidese kaudu ei lisata. DB versioon 3 (veerud `post_time`, `pub_*` tabelis `sl_social_posts`).
+- Testimiseks saab Meta aadressid asendada konstantidega `SL_META_BASE` ja `SL_META_DIALOG`.
+
+## 0.6.1: postitused aastaplaanis
+
+Aastaplaan näitab nüüd ka sotsiaalmeedia postitusi, iga konto eraldi värvi ja linnukesega („Postitused: Fuente“ jne). Postitus on kalendris oma kuupäeval (kellaajaga, kui see on määratud); klõps avab postituse kaardi neile, kellel on Sotsiaalmeedia vaate õigus, teised näevad ainult teemat. Postitusi Google'i kalendrisse ei kirjutata. Aastaplaan avaneb postitustega ka siis, kui Google'i kalendrid on seadistamata.
+
+## 0.6.2: tööülesanded aastaplaanis
+
+Aastaplaanis on uus kiht „Tööülesanded“: admini antud ülesanded (kanded olekuga „planeeritud“), kujul „Nimi – tööliik“ oma kuupäeval ja kellaajal. Kiht on ainult vaatamiseks ja Google'i kalendrisse seda ei kirjutata. Töötajate enda sisestatud kandeid (ootel, kinnitatud) aastaplaanis ei ole. Legendi all on valik „Tööülesanded: Kõik töötajad / Minu ülesanded / töötaja nimi“, mis jätab näha ainult valitud töötaja ülesanded; valik jääb seadmes meelde. Klõps avab kande adminile ja ülesande saajale; teised näevad ainult nime ja tööliiki, mitte kirjeldust.
+
+## 0.6.3: suured pildid veebisuurusse
+
+Sotsiaalmeedia postituse juurde üles laaditud JPG, PNG ja WebP pildid tehakse üleslaadimisel
+veebisuuruses JPG-ks: pikem külg kuni 2048 px, kvaliteet 85, telefoni pööramine arvesse võetud,
+läbipaistev taust valgeks. Algset suurt faili ei hoita. JPG on valitud, sest Instagram teisi
+formaate vastu ei võta. GIF ja videod jäävad puutumata. Ühe pildi piir pluginas on 40 MB;
+tegelik piir sõltub serveri PHP seadetest (upload_max_filesize, post_max_size).
+
+Liiga suur fail: brauser kontrollib faili suurust enne saatmist ja näitab teadet vormis
+(midagi ei saadeta ja täidetud väljad jäävad alles). Kui serveri piirist suurem päring siiski
+kohale jõuab, suunatakse tagasi selge veateatega, mitte PHP hoiatustega.
+
+## 0.6.4: ka olek "Ajastatud" postitab ise
+
+Postitus läheb planeeritud kellaajal ise üles nii olekust "Kinnitatud" kui "Ajastatud".

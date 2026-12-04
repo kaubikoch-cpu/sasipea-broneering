@@ -73,6 +73,7 @@ final class Views {
 				'kanded'    => 'Kanded',
 				'kokkuvote' => 'Kuu kokkuvõte',
 				'plaan'     => 'Aastaplaan',
+				'sotsiaalmeedia' => 'Sotsiaalmeedia',
 				'tootajad'  => 'Töötajad',
 				'liigid'    => 'Tööliigid',
 				'seaded'    => 'Seaded',
@@ -82,7 +83,7 @@ final class Views {
 				'graafik' => 'Töögraafik',
 				'kuu'     => 'Minu kuu',
 				'plaan'   => 'Aastaplaan',
-			);
+			) + ( Social::can() ? array( 'sotsiaalmeedia' => 'Sotsiaalmeedia' ) : array() );
 		$map   = array(
 			'avaleht'   => $admin ? 'admin_home' : 'emp_home',
 			'kanne'     => 'entry_form',
@@ -92,6 +93,7 @@ final class Views {
 			'kokkuvote' => 'summary',
 			'kuu'       => 'my_month',
 			'plaan'     => 'plan',
+			'sotsiaalmeedia' => 'social',
 			'tootajad'  => 'employees',
 			'liigid'    => 'types',
 			'seaded'    => 'settings',
@@ -109,12 +111,12 @@ final class Views {
 		$title   = $nav[ $view ] ?? ( $admin ? 'Kanne' : 'Lisa töö' );
 		$groups  = $admin
 			? array(
-				'too'       => array( 'Igapäevatöö', 'calendar', array( 'avaleht', 'ootel', 'graafik', 'kanded', 'plaan' ) ),
+				'too'       => array( 'Igapäevatöö', 'calendar', array( 'avaleht', 'ootel', 'graafik', 'kanded', 'plaan', 'sotsiaalmeedia' ) ),
 				'raha'      => array( 'Lisatasu', 'coins', array( 'kokkuvote' ) ),
 				'seadistus' => array( 'Seadistus', 'gear', array( 'tootajad', 'liigid', 'seaded' ) ),
 			)
 			: array(
-				'too'  => array( 'Igapäevatöö', 'calendar', array( 'avaleht', 'kanne', 'graafik', 'plaan' ) ),
+				'too'  => array( 'Igapäevatöö', 'calendar', array_merge( array( 'avaleht', 'kanne', 'graafik', 'plaan' ), Social::can() ? array( 'sotsiaalmeedia' ) : array() ) ),
 				'raha' => array( 'Lisatasu', 'coins', array( 'kuu' ) ),
 			);
 		$labels  = $nav + array( 'kanne' => 'Lisa töö' );
@@ -151,6 +153,10 @@ final class Views {
 		}
 		echo $body; // phpcs:ignore WordPress.Security.EscapeOutput -- vaated escape'ivad ise.
 		echo '</main><script src="' . esc_url( SL_URL . 'assets/app.js?v=' . SL_VERSION ) . '"></script></body></html>';
+	}
+
+	public static function social(): void {
+		Social::page();
 	}
 
 	/* ====================== töötaja ====================== */
@@ -642,7 +648,7 @@ final class Views {
 		if ( '' !== $team ) {
 			echo '<div class="sl-note">Kogu meeskond (juuksuriõpilased, juhendajad, kontod ja palgalehed) on ühes kohas: <a href="' . esc_url( $team ) . '">Meeskond</a>. Siin on ainult lisatööde töötajad ja nende tunnihinnad.</div>';
 		}
-		foreach ( $emps + array( 0 => array( 'id' => 0, 'name' => '', 'email' => '', 'color' => 7, 'active' => 1, 'user_id' => null, 'invited_at' => null ) ) as $id => $emp ) {
+		foreach ( $emps + array( 0 => array( 'id' => 0, 'name' => '', 'email' => '', 'color' => 7, 'active' => 1, 'social' => 0, 'user_id' => null, 'invited_at' => null ) ) as $id => $emp ) {
 			$now = Calc::rate_for( $rates[ $id ] ?? array(), Calc::today() );
 			echo '<details class="sl-card sl-emp"' . ( ( $edit === $id && $id ) ? ' open' : '' ) . '><summary>';
 			if ( $id ) {
@@ -657,7 +663,7 @@ final class Views {
 			foreach ( Calc::COLORS as $cid => $c ) {
 				echo '<option value="' . (int) $cid . '"' . selected( (int) $emp['color'], $cid, false ) . '>' . self::h( $c[0] ) . '</option>';
 			}
-			echo '</select></label><label class="sl-check"><input type="checkbox" name="active" value="1"' . checked( (int) $emp['active'], 1, false ) . '> Aktiivne</label></div><button class="sl-btn sl-primary sl-small" type="submit">Salvesta</button></form>';
+			echo '</select></label><label class="sl-check"><input type="checkbox" name="active" value="1"' . checked( (int) $emp['active'], 1, false ) . '> Aktiivne</label></div><div class="sl-row"><label class="sl-check"><input type="checkbox" name="social" value="1"' . checked( (int) ( $emp['social'] ?? 0 ), 1, false ) . '> Sotsiaalmeedia: näeb postituste kalendrit, laadib pilte üles ja muudab postitusi</label></div><button class="sl-btn sl-primary sl-small" type="submit">Salvesta</button></form>';
 			if ( $id ) {
 				echo '<h3>Tunnihind</h3><table class="sl-table">';
 				foreach ( $rates[ $id ] ?? array() as $r ) {
@@ -703,6 +709,8 @@ final class Views {
 		if ( is_email( (string) $emp['email'] ) ) {
 			$out .= self::form( 'emp_invite', $ret + array( 'id' => $id ), 'onsubmit="return confirm(\'Kas saata kutse e-kiri aadressile ' . esc_attr( esc_js( (string) $emp['email'] ) ) . '?\')"' ) . '<button class="button" type="submit">Saada lisatööde kutse e-kiri</button> <span class="description">' . ( $emp['invited_at'] ? 'Viimati saadetud ' . self::h( gmdate( 'd.m.Y', strtotime( $emp['invited_at'] ) ) ) . '.' : 'Kutset ei ole saadetud.' ) . '</span></form>';
 		}
+		$soc  = ! empty( $emp['social'] );
+		$out .= self::form( 'emp_social', $ret + array( 'user_id' => $user_id, 'mode' => $soc ? 'off' : 'on' ) ) . '<p>Sotsiaalmeedia (postituste kalender ja piltide üleslaadimine): <strong>' . ( $soc ? 'näeb ja muudab' : 'ei näe' ) . '</strong> <button class="button button-small" type="submit">' . ( $soc ? 'Peida' : 'Luba' ) . '</button></p></form>';
 		$out .= self::form( 'emp_quick', $ret + array( 'user_id' => $user_id, 'mode' => 'off' ) ) . '<button class="button button-small" type="submit">Eemalda lisatööde töötajate hulgast</button></form>';
 		return $out;
 	}
@@ -755,14 +763,38 @@ final class Views {
 		echo '<h1>Aastaplaan</h1>';
 		if ( ! $cals || ! Google::has_key() ) {
 			echo '<div class="sl-note sl-warn">Aastaplaani kalendrid on seadistamata.' . ( Access::is_admin() ? ' Sisesta teenuskonto võti ja kalendrite ID-d vaates <a href="' . esc_url( App::url( 'seaded' ) ) . '">Seaded</a>.' : ' Admin saab need seadetes lisada.' ) . '</div>';
-			return;
+			$cals = array();
 		}
-		$data   = Plan::year( $year );
+		$data   = $cals ? Plan::year( $year ) : array( 'events' => array(), 'errors' => array() );
 		$events = $data['events'];
 		foreach ( $data['errors'] as $err ) {
 			echo '<div class="sl-note sl-err">' . self::h( $err ) . '</div>';
 		}
 		$editable = array_filter( $cals, array( Plan::class, 'can_edit' ) );
+		// 0.6.1: sotsiaalmeedia postitused (kõik kontod) on aastaplaanis näha; muuta saab neid vaates Sotsiaalmeedia.
+		foreach ( Social::plan_events( $year ) as $key => $acc ) {
+			$i          = 1000 + count( $cals );
+			$cals[ $i ] = array( 'name' => 'Postitused: ' . $acc['name'], 'color' => $acc['color'] );
+			foreach ( $acc['events'] as $x ) {
+				$events[] = array( 'cal' => $i ) + $x;
+			}
+		}
+		// 0.6.2: admini antud tööülesanded (olek "planeeritud") on aastaplaanis vaatamiseks; muuta saab neid kande vaates.
+		$me      = Access::employee();
+		$me_id   = $me ? (int) $me['id'] : 0;
+		$emps    = Repo::employees();
+		$tasks   = Calc::task_events( Repo::entries( array( 'from' => $year . '-01-01', 'to' => $year . '-12-31', 'status' => Calc::PLANNED, 'order' => 'asc' ) ), $emps, Repo::types(), $me_id, Access::is_admin() );
+		$task_of = array();
+		if ( $tasks ) {
+			$ti          = 2000;
+			$cals[ $ti ] = array( 'name' => 'Tööülesanded', 'color' => '#3d6b5c' );
+			foreach ( $tasks as $x ) {
+				$task_of[ $x['emp'] ] = (string) $emps[ $x['emp'] ]['name'];
+				$events[]             = array( 'cal' => $ti, 'url' => $x['own'] ? App::url( 'kanne', array( 'id' => $x['entry'] ) ) : '' ) + $x;
+			}
+			asort( $task_of );
+		}
+		usort( $events, static fn( $a, $b ) => array( $a['start'], $a['start_time'] ) <=> array( $b['start'], $b['start_time'] ) );
 
 		// Vorm: uus või muudetav sündmus.
 		$edit = isset( $_GET['muuda'] ) ? sanitize_text_field( wp_unslash( $_GET['muuda'] ) ) : ''; // phpcs:ignore
@@ -813,11 +845,26 @@ final class Views {
 			echo '<label class="sl-check"><input type="checkbox" checked data-sl-cal="' . (int) $i . '"><span class="sl-dot" style="background:' . esc_attr( $cal['color'] ) . '"></span>' . self::h( $cal['name'] ) . '</label>';
 		}
 		echo '</div>';
+		if ( $task_of ) {
+			echo '<label class="sl-taskfilter">Tööülesanded<select data-sl-emp-filter><option value="">Kõik töötajad</option>';
+			if ( $me_id ) {
+				echo '<option value="' . (int) $me_id . '">Minu ülesanded</option>';
+			}
+			foreach ( $task_of as $id => $name ) {
+				if ( $id !== $me_id ) {
+					echo '<option value="' . (int) $id . '">' . self::h( $name ) . '</option>';
+				}
+			}
+			echo '</select></label>';
+		}
 
 		$chip = static function ( array $x, bool $with_date ) use ( $cals, $editable, $year, $month ): string {
 			$when = $with_date ? gmdate( 'd.m', strtotime( $x['start'] ) ) . ( $x['end'] !== $x['start'] ? '–' . gmdate( 'd.m', strtotime( $x['end'] ) ) : '' ) . ' ' : '';
 			$txt  = '<span class="sl-ev-when">' . esc_html( $when . $x['start_time'] ) . '</span> ' . esc_html( $x['title'] );
-			$attr = ' class="sl-ev" data-cal="' . (int) $x['cal'] . '" style="--c:' . esc_attr( $cals[ $x['cal'] ]['color'] ) . '" title="' . esc_attr( $cals[ $x['cal'] ]['name'] . ( '' !== $x['desc'] ? ': ' . wp_strip_all_tags( $x['desc'] ) : '' ) ) . '"';
+			$attr = ' class="sl-ev" data-cal="' . (int) $x['cal'] . '"' . ( isset( $x['emp'] ) ? ' data-emp="' . (int) $x['emp'] . '"' : '' ) . ' style="--c:' . esc_attr( $cals[ $x['cal'] ]['color'] ) . '" title="' . esc_attr( $cals[ $x['cal'] ]['name'] . ( '' !== $x['desc'] ? ': ' . wp_strip_all_tags( $x['desc'] ) : '' ) ) . '"';
+			if ( isset( $x['url'] ) ) {
+				return '' !== $x['url'] ? '<a' . $attr . ' href="' . esc_url( $x['url'] ) . '">' . $txt . '</a>' : '<span' . $attr . '>' . $txt . '</span>';
+			}
 			return isset( $editable[ $x['cal'] ] )
 				? '<a' . $attr . ' href="' . esc_url( App::url( 'plaan', array( 'a' => $year, 'k' => $month, 'muuda' => $x['cal'] . ':' . $x['id'] ) ) ) . '#sl-plan-form">' . $txt . '</a>'
 				: '<span' . $attr . '>' . $txt . '</span>';

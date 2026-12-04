@@ -1,6 +1,6 @@
 # Sasipea Broneering
 
-Sasipea Akadeemia online-broneerimine ja päevaplaan WordPressi pluginana. Versioon 0.46.0 (1. etapp + kuu töögraafik, tasemed, tasude arvestus, veebipoe ladu, käibemaksu aruanne, oma töölaud /salong/ sidumine modellide andmebaasiga ja kassa).
+Sasipea Akadeemia online-broneerimine ja päevaplaan WordPressi pluginana. Versioon 0.48.0 (1. etapp + kuu töögraafik, tasemed, tasude arvestus, veebipoe ladu, käibemaksu aruanne, oma töölaud /salong/ sidumine modellide andmebaasiga ja kassa).
 
 **NB! Paigalda esmalt staging-keskkonda, mitte päris lehele.**
 
@@ -429,3 +429,27 @@ Broneerimine ja modelliks registreerumine saavad avaneda pop-up aknas teise kodu
 ## 0.46.0: "Muud tööd" on nüüd "Lisatööd"
 
 - Kõik kasutajale nähtavad kohad, kus oli kirjas "Muud tööd" (töölaudade valik päise lingi "Töölaud" all, vahetaja menüü ülaosas, Meeskonna rollimärk ja kaardi jaotis, palgalehe veerg, sisselogimise akna kaart "Töötaja"), ütlevad nüüd "Lisatööd". Aadressid ja andmed ei muutunud. Käib koos Lisatööd 0.4.3-ga.
+
+## 0.47.0: Sotsiaalmeedia
+
+Uus vaade **Sotsiaalmeedia** töölaual (`/salong/?vaade=sotsiaalmeedia`, näevad omanik ja lehe admin).
+
+- **Kuukalender**: iga postitus oma päeval, värv oleku järgi (Kinnitamata, Kinnitatud, Ajastatud, Avaldatud). Telefonis on kalender päevade nimekiri.
+- **Järgmisena üles laadida**: hilinenud ja lähimad avaldamata postitused.
+- **Postituse kaart**: konto (nt Fuente), kuupäev, teema, tekst, story pealkiri, albumi link, vihje pildi kohta, märkus ja siia üles laaditud pildid või video (JPG, PNG, WebP, GIF, MP4, MOV). Nupp „Kopeeri tekst“ lisab teksti lõppu konto ühise lõpu (lingid ja teemaviited); faile saab alla laadida.
+- **Pildid ja videod**: mida on vaja pildistada või filmida, tähtaeg ja linnuke „Tehtud“.
+- **Import CSV-failist**: postituste kalendri tabel (Kuupäev, Olek, Teema, Postituse tekst, Pilt, Story pealkiri, Märkus) ja piltide tabel (Tähtaeg, Postituse kuupäev, Postitus, Vajalikkus, Mida teha, Formaat, Tehtud). Sama rida teist korda ei lisata.
+
+Plugin ise Instagrami ega Facebooki ei postita. Andmebaas: tabelid `sb_social_posts` ja `sb_social_tasks`, seade `sb_social` (DB versioon 20). Kood: `includes/Social.php`, `assets/css/social.css`, testid `tests/SocialTest.php`.
+
+## 0.48.0: roll Sotsiaalmeedia
+
+- Uus roll **Sotsiaalmeedia** (`sb_sotsiaal`, õigus `sb_social`): inimene logib sisse aadressil `/salong/` ja näeb ainult vaadet Sotsiaalmeedia ning „Minu konto“. Broneeringuid, kassat, kliente, tasusid ega seadeid ta ei näe; WordPressi adminni ei pääse.
+- Rolli saab anda lehel Meeskond: „Lisa meeskonnaliige“ (linnuke Sotsiaalmeedia) või inimese kaardil vahelehel „Rollid ja konto“. Sobib ka inimesele, kellel on juba lisatööde töötaja konto.
+- Vaadet Sotsiaalmeedia näevad nüüd need, kellel on õigus `sb_social`: admin, omanik ja uus roll. DB versioon 21 (lisab rolli ja õiguse).
+
+## 0.49.0: Sotsiaalmeedia kolis Lisatööde alla
+
+- Vaade Sotsiaalmeedia ei ole enam salongi töölaual: see on nüüd Lisatööde pluginas (`/tood/?v=sotsiaalmeedia`, Lisatööd 0.5.0). Postitused, pildiread ja kontode ühised lõpud toob Lisatööd ise üle, midagi uuesti sisestada pole vaja.
+- Vana aadress `/salong/?vaade=sotsiaalmeedia` suunab uuele (filter `sasipea_social_url`), nii et järjehoidjad ja varem antud lingid töötavad edasi.
+- Roll Sotsiaalmeedia (`sb_sotsiaal`) ja õigus `sb_social` on eemaldatud; ligipääsu annab nüüd linnuke „Sotsiaalmeedia“ lisatööde töötaja juures. DB versioon 22.

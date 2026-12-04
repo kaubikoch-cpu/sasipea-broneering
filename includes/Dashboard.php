@@ -266,6 +266,20 @@ final class Dashboard {
 			self::invite_page();
 			exit;
 		}
+		// 0.49.0: vaade Sotsiaalmeedia on Lisatööde pluginas; vanad lingid ja järjehoidjad viivad sinna.
+		if ( 'sotsiaalmeedia' === $vaade ) {
+			$to = wp_validate_redirect( (string) apply_filters( 'sasipea_social_url', '' ), '' );
+			if ( '' !== $to ) {
+				$keep = array();
+				foreach ( array( 'konto', 'kuu', 'postitus' ) as $k ) {
+					if ( isset( $_GET[ $k ] ) && is_scalar( $_GET[ $k ] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
+						$keep[ $k ] = rawurlencode( sanitize_text_field( wp_unslash( (string) $_GET[ $k ] ) ) ); // phpcs:ignore WordPress.Security.NonceVerification
+					}
+				}
+				wp_safe_redirect( add_query_arg( $keep, $to ) );
+				exit;
+			}
+		}
 		if ( ! is_user_logged_in() ) {
 			if ( 'google' === $vaade && self::google_enabled() ) {
 				$error = self::handle_google();

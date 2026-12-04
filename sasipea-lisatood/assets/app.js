@@ -52,4 +52,46 @@
 			document.querySelectorAll('.sl-ev[data-cal="' + cb.dataset.slCal + '"]').forEach(function (x) { x.classList.toggle('sl-hide', !cb.checked); });
 		});
 	});
+	// Aastaplaan: tööülesannete filter töötaja järgi (valik jääb selles seadmes meelde).
+	var empFilter = document.querySelector('[data-sl-emp-filter]');
+	if (empFilter) {
+		var applyEmp = function () {
+			var v = empFilter.value;
+			document.querySelectorAll('.sl-ev[data-emp]').forEach(function (x) { x.classList.toggle('sl-hide-emp', v !== '' && x.dataset.emp !== v); });
+		};
+		try {
+			var saved = window.localStorage.getItem('slPlanEmp');
+			if (saved && empFilter.querySelector('option[value="' + saved.replace(/[^0-9]/g, '') + '"]')) { empFilter.value = saved.replace(/[^0-9]/g, ''); }
+		} catch (e) {}
+		empFilter.addEventListener('change', function () {
+			try { window.localStorage.setItem('slPlanEmp', empFilter.value); } catch (e) {}
+			applyEmp();
+		});
+		applyEmp();
+	}
+
+	// 0.6.3: liiga suur fail peatatakse enne saatmist, et töö ei läheks kaduma.
+	var mb = function (n) { return (Math.round(n / 104857.6) / 10).toString().replace('.', ',') + ' MB'; };
+	document.querySelectorAll('input[type=file][data-sl-max]').forEach(function (inp) {
+		var form = inp.form;
+		if (!form) { return; }
+		var note = document.createElement('p');
+		note.className = 'sl-file-err';
+		note.setAttribute('role', 'alert');
+		note.hidden = true;
+		inp.parentNode.appendChild(note);
+		var check = function () {
+			var max = parseInt(inp.dataset.slMax, 10) || 0, total = parseInt(inp.dataset.slTotal || '0', 10) || 0, sum = 0, msg = '';
+			Array.prototype.forEach.call(inp.files || [], function (f) {
+				sum += f.size;
+				if (!msg && max && f.size > max) { msg = 'Fail "' + f.name + '" on ' + mb(f.size) + ', aga server võtab ühe failina kuni ' + mb(max) + '. Vali väiksem fail.'; }
+			});
+			if (!msg && total && sum > total - 200000) { msg = 'Valitud failid on kokku ' + mb(sum) + ', aga korraga mahub kuni ' + mb(total) + '. Laadi failid üles mitmes jaos.'; }
+			note.textContent = msg;
+			note.hidden = !msg;
+			return !msg;
+		};
+		inp.addEventListener('change', check);
+		form.addEventListener('submit', function (e) { if (!check()) { e.preventDefault(); note.scrollIntoView({ block: 'center' }); } });
+	});
 })();

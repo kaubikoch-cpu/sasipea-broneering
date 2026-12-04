@@ -17,6 +17,15 @@ final class Roles {
 	public const OMANIK     = 'sb_omanik';
 
 	public static function install(): void {
+		// 0.49.0: vaade Sotsiaalmeedia kolis Lisatööde pluginasse (/tood/); siinne roll ja õigus (0.48.0) eemaldatakse.
+		remove_role( 'sb_sotsiaal' );
+		foreach ( array( 'administrator', self::OMANIK ) as $slug ) {
+			$r = get_role( $slug );
+			if ( $r ) {
+				$r->remove_cap( 'sb_social' );
+			}
+		}
+
 		$admin = get_role( 'administrator' );
 		if ( $admin ) {
 			foreach ( array( 'sb_manage_settings', 'sb_manage_bookings', 'sb_view_own' ) as $cap ) {

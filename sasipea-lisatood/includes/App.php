@@ -20,12 +20,18 @@ final class App {
 		add_filter( 'sasipea_person_roles', array( self::class, 'person_roles' ) );
 		add_filter( 'sasipea_person_sections', array( self::class, 'person_sections' ), 10, 2 );
 		add_filter( 'sasipea_person_add', array( self::class, 'person_add' ), 10, 2 );
+		add_filter( 'sasipea_social_url', array( self::class, 'social_url' ) );
 	}
 
 	/* ---------- ühine meeskonna vaade teise Sasipea pluginaga ----------
 	 * Nõrk sidumine nagu vahetajal: see plugin annab filtritesse oma töötajad ja oma jaotise inimese kaardile.
 	 * Kes filtreid ei kutsu, see midagi ei saa; vaade Töötajad siin töötab edasi ka üksi.
 	 */
+
+	/** Kus on vaade Sotsiaalmeedia (vanad lingid broneerimisplugina töölaualt suunatakse siia). */
+	public static function social_url( $url ) {
+		return self::url( 'sotsiaalmeedia' );
+	}
 
 	/** Lisatööde töötajad ühisesse nimekirja (ainult adminile). */
 	public static function people( $rows ) {
@@ -343,6 +349,12 @@ final class App {
 
 	/* ---------- teated ---------- */
 
+	/** Suurim korraga saadetav maht baitides (PHP post_max_size; 0 = piiramata -> väga suur). */
+	public static function post_limit(): int {
+		$v = wp_convert_hr_to_bytes( (string) ini_get( 'post_max_size' ) );
+		return $v > 0 ? (int) $v : PHP_INT_MAX;
+	}
+
 	public static function flash( string $msg, string $type = 'ok' ): void {
 		$uid = get_current_user_id();
 		$all = (array) get_transient( 'sl_flash_' . $uid );
@@ -389,10 +401,12 @@ final class App {
 		}
 		nocache_headers();
 		// Lehte ei saa võõra lehe raami sisse panna ega otsingumootorisse; tööandmed ei lähe aadressiga kaasa.
-		header( 'X-Frame-Options: SAMEORIGIN' );
-		header( 'X-Content-Type-Options: nosniff' );
-		header( 'Referrer-Policy: same-origin' );
-		header( 'X-Robots-Tag: noindex, nofollow' );
+		if ( ! headers_sent() ) {
+			header( 'X-Frame-Options: SAMEORIGIN' );
+			header( 'X-Content-Type-Options: nosniff' );
+			header( 'Referrer-Policy: same-origin' );
+			header( 'X-Robots-Tag: noindex, nofollow' );
+		}
 		$view = isset( $_GET['v'] ) ? sanitize_key( wp_unslash( $_GET['v'] ) ) : 'avaleht'; // phpcs:ignore WordPress.Security.NonceVerification
 
 		if ( 'manifest' === $view ) {
@@ -477,6 +491,20 @@ final class App {
 	}
 
 	private static function handle_post(): void {
+		// 0.6.3: serveri piirist suurem üleslaadimine jõuab siia tühjana; ütleme seda selgelt.
+		if ( empty( $_POST ) && empty( $_FILES ) && (int) ( $_SERVER['CONTENT_LENGTH'] ?? 0 ) > 0 ) { // phpcs:ignore WordPress.Security.NonceVerification
+			/* translators: 1: sent size, 2: server limit */
+			self::flash( sprintf( 'Fail on serveri jaoks liiga suur (saatsid %1$s, korraga mahub kuni %2$s). Midagi ei salvestatud. Proovi väiksema failiga või laadi failid ühekaupa.', size_format( (int) $_SERVER['CONTENT_LENGTH'] ), size_format( self::post_limit() ) ), 'err' );
+			$ref = wp_get_referer();
+			$to  = $ref ? $ref : self::base();
+			if ( headers_sent() ) {
+				// PHP hoiatus on juba väljas: puhastame ekraani ja suuname brauseris.
+				echo '<style>body{visibility:hidden}</style><script>location.replace(' . wp_json_encode( esc_url_raw( $to ) ) . ');</script><noscript><meta http-equiv="refresh" content="0;url=' . esc_url( $to ) . '"></noscript>';
+				exit;
+			}
+			wp_safe_redirect( $to );
+			exit;
+		}
 		if ( ! isset( $_POST['sl_nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['sl_nonce'] ) ), 'sl_action' ) ) {
 			self::flash( 'Leht aegus. Proovi uuesti.', 'err' );
 			self::back();
@@ -484,6 +512,10 @@ final class App {
 		global $wpdb;
 		$do    = sanitize_key( self::p( 'sl_do' ) );
 		$admin = Access::is_admin();
+
+		if ( Social::handle( $do ) ) {
+			self::back( 'sotsiaalmeedia' );
+		}
 
 		switch ( $do ) {
 			case 'entry_save':
@@ -556,6 +588,7 @@ final class App {
 					'email'  => $email,
 					'color'  => max( 1, min( 11, (int) self::p( 'color' ) ) ),
 					'active' => '' !== self::p( 'active' ) ? 1 : 0,
+					'social' => '' !== self::p( 'social' ) ? 1 : 0,
 				);
 				$u   = $email ? get_user_by( 'email', $email ) : false;
 				if ( $u ) {
@@ -569,6 +602,17 @@ final class App {
 					$wpdb->insert( Install::t( 'employees' ), $row );
 				}
 				self::flash( 'Töötaja salvestatud.' );
+				self::back( 'tootajad' );
+				break;
+
+			case 'emp_social':
+				self::need_admin();
+				$emp = self::employee_of( (int) self::p( 'user_id' ) );
+				if ( $emp ) {
+					$on = 'on' === self::p( 'mode' ) ? 1 : 0;
+					$wpdb->update( Install::t( 'employees' ), array( 'social' => $on ), array( 'id' => (int) $emp['id'] ) );
+					self::flash( $on ? 'Sotsiaalmeedia vaade on talle nüüd nähtav.' : 'Sotsiaalmeedia vaade on tal nüüd peidetud.' );
+				}
 				self::back( 'tootajad' );
 				break;
 
