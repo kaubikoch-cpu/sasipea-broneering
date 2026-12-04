@@ -14,8 +14,8 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Social {
 
-	/** Kes vaadet näeb ja muudab: omanik ja lehe admin. */
-	public const CAP = 'sb_manage_settings';
+	/** Kes vaadet näeb ja muudab: omanik, lehe admin ja roll Sotsiaalmeedia (Roles::SOTSIAAL). */
+	public const CAP = 'sb_social';
 
 	public const OPTION = 'sb_social';
 

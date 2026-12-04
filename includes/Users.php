@@ -40,6 +40,7 @@ final class Users {
 			Roles::PRAKTIKANT => __( 'Juuksuriõpilane', 'sasipea-broneering' ),
 			Roles::JUHENDAJA  => __( 'Juhendaja', 'sasipea-broneering' ),
 			Roles::OMANIK     => __( 'Omanik', 'sasipea-broneering' ),
+			Roles::SOTSIAAL   => __( 'Sotsiaalmeedia', 'sasipea-broneering' ),
 		);
 	}
 
@@ -54,7 +55,7 @@ final class Users {
 		if ( in_array( 'administrator', $user_roles, true ) ) {
 			return null;
 		}
-		foreach ( array( Roles::OMANIK, Roles::JUHENDAJA, Roles::PRAKTIKANT ) as $r ) {
+		foreach ( array( Roles::OMANIK, Roles::JUHENDAJA, Roles::PRAKTIKANT, Roles::SOTSIAAL ) as $r ) {
 			if ( in_array( $r, $user_roles, true ) ) {
 				return $r;
 			}

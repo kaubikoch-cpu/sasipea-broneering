@@ -10,7 +10,7 @@ defined( 'ABSPATH' ) || exit;
 final class Dashboard {
 
 	/** Rollid, mille kasutajad töötavad ainult töölaual (WP adminni neid ei lasta). */
-	private const SALON_ROLES = array( Roles::PRAKTIKANT, Roles::JUHENDAJA, Roles::OMANIK, Kiosk::ROLE );
+	private const SALON_ROLES = array( Roles::PRAKTIKANT, Roles::JUHENDAJA, Roles::OMANIK, Roles::SOTSIAAL, Kiosk::ROLE );
 
 	public static function init(): void {
 		add_action( 'template_redirect', array( self::class, 'maybe_render' ), 0 );
@@ -168,10 +168,18 @@ final class Dashboard {
 	}
 
 	public static function can_view(): bool {
-		return current_user_can( 'sb_view_own' ) || current_user_can( 'sb_manage_bookings' ) || current_user_can( 'sb_manage_settings' );
+		return current_user_can( 'sb_view_own' ) || current_user_can( 'sb_manage_bookings' ) || current_user_can( 'sb_manage_settings' ) || current_user_can( Social::CAP );
+	}
+
+	/** Ainult sotsiaalmeedia tegija: salongi broneeringuid, kassat ega kliente ei näe. */
+	public static function social_only(): bool {
+		return current_user_can( Social::CAP ) && ! current_user_can( 'sb_view_own' ) && ! current_user_can( 'sb_manage_bookings' ) && ! current_user_can( 'sb_manage_settings' );
 	}
 
 	public static function role_label(): string {
+		if ( self::social_only() ) {
+			return __( 'Sotsiaalmeedia', 'sasipea-broneering' );
+		}
 		if ( current_user_can( 'sb_manage_settings' ) ) {
 			return __( 'Omanik', 'sasipea-broneering' );
 		}
@@ -197,6 +205,11 @@ final class Dashboard {
 		$add     = static function ( string $key, string $label, string $icon, string $group, callable $render ) use ( &$v ): void {
 			$v[ $key ] = compact( 'label', 'icon', 'group', 'render' );
 		};
+		if ( self::social_only() ) {
+			$add( 'sotsiaalmeedia', __( 'Sotsiaalmeedia', 'sasipea-broneering' ), 'share', '', array( Social::class, 'page' ) );
+			$add( 'konto', __( 'Minu konto', 'sasipea-broneering' ), 'user', 'konto', array( self::class, 'view_account' ) );
+			return $v;
+		}
 		$add( 'avaleht', __( 'Avaleht', 'sasipea-broneering' ), 'home', '', array( self::class, 'view_home' ) );
 		$add( 'paevaplaan', __( 'Päevaplaan', 'sasipea-broneering' ), 'calendar', '', array( Admin::class, 'page_planner' ) );
 		if ( $manager ) {
@@ -230,8 +243,10 @@ final class Dashboard {
 		if ( $manager && ! $kiosk && ModellidModule::$legacy ) {
 			$add( 'modellid', __( 'Modellid', 'sasipea-broneering' ), 'camera', '', array( ModellidModule::class, 'view_legacy' ) );
 		}
-		if ( $owner ) {
+		if ( current_user_can( Social::CAP ) && ! $kiosk ) {
 			$add( 'sotsiaalmeedia', __( 'Sotsiaalmeedia', 'sasipea-broneering' ), 'share', '', array( Social::class, 'page' ) );
+		}
+		if ( $owner ) {
 			$add( 'tasud', __( 'Tasud', 'sasipea-broneering' ), 'coins', 'raha', array( Admin::class, 'page_pay' ) );
 			$add( 'kaibemaks', __( 'Käibemaks', 'sasipea-broneering' ), 'percent', 'raha', array( Admin::class, 'page_vat' ) );
 			$add( 'tooted', __( 'Tooted', 'sasipea-broneering' ), 'box', 'raha', array( Admin::class, 'page_products' ) );
@@ -296,6 +311,10 @@ final class Dashboard {
 				wp_safe_redirect( add_query_arg( 'vaade', 'meeskond' ) );
 				exit;
 			}
+		}
+		if ( 'avaleht' === $view && ! isset( $views['avaleht'] ) && $views ) {
+			wp_safe_redirect( self::url( (string) array_key_first( $views ) ) );
+			exit;
 		}
 		if ( ! isset( $views[ $view ] ) ) {
 			// Tundmatu vaade viib avalehele; olemasolev, kuid keelatud vaade annab selge teate.
@@ -477,7 +496,7 @@ final class Dashboard {
 		if ( ! $user ) {
 			return $none;
 		}
-		$can = user_can( $user, 'sb_view_own' ) || user_can( $user, 'sb_manage_bookings' ) || user_can( $user, 'sb_manage_settings' );
+		$can = user_can( $user, 'sb_view_own' ) || user_can( $user, 'sb_manage_bookings' ) || user_can( $user, 'sb_manage_settings' ) || user_can( $user, Social::CAP );
 		if ( ! self::google_allowed( (array) $user->roles, $can, Users::is_disabled( (int) $user->ID ), ! empty( $s['google_admins'] ) ) ) {
 			return in_array( 'administrator', (array) $user->roles, true ) && $can && ! Users::is_disabled( (int) $user->ID )
 				? __( 'Administraatori kontoga saab sisse logida ainult parooliga.', 'sasipea-broneering' )

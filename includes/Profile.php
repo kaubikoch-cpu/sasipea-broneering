@@ -255,7 +255,7 @@ final class Profile {
 		if ( ! $u instanceof \WP_User || ! $u->exists() || Kiosk::is_kiosk( $u ) ) {
 			return false;
 		}
-		if ( user_can( $u, 'sb_view_own' ) || user_can( $u, 'sb_manage_bookings' ) || user_can( $u, 'sb_manage_settings' ) ) {
+		if ( user_can( $u, 'sb_view_own' ) || user_can( $u, 'sb_manage_bookings' ) || user_can( $u, 'sb_manage_settings' ) || user_can( $u, Social::CAP ) ) {
 			return true;
 		}
 		// Teise Sasipea plugina töötaja (nt lisatööde töötaja), kellel salongi töölauale ligipääsu ei ole.
@@ -630,6 +630,7 @@ final class Profile {
 		$box( 'is_staff', __( 'Juuksuriõpilane', 'sasipea-broneering' ), __( 'Kliendid saavad tema juurde aega broneerida. Lisatakse mitteaktiivsena: taseme, teenused ja tasumäärad sead kaardil ja märgid ta siis aktiivseks.', 'sasipea-broneering' ) );
 		$box( 'is_juhendaja', __( 'Juhendaja', 'sasipea-broneering' ), __( 'Näeb kõiki broneeringuid, kassat, kliente ja töögraafikut.', 'sasipea-broneering' ) );
 		$box( 'is_omanik', __( 'Omanik', 'sasipea-broneering' ), __( 'Kõik õigused: ka seaded, meeskond, tasud ja palgalehed.', 'sasipea-broneering' ) );
+		$box( 'is_sotsiaal', __( 'Sotsiaalmeedia', 'sasipea-broneering' ), __( 'Näeb ainult vaadet Sotsiaalmeedia: postituste kalender, piltide ja videote üleslaadimine. Broneeringuid, kassat ega kliente ei näe.', 'sasipea-broneering' ) );
 		foreach ( self::ext_roles() as $k => $label ) {
 			$box( 'ext[]', $label, '', $k );
 		}
@@ -1009,14 +1010,18 @@ final class Profile {
 	 *
 	 * @return string roll või '' (kontot ei looda)
 	 */
-	public static function new_role( bool $staff, bool $juhendaja, bool $omanik, bool $account ): string {
+	public static function new_role( bool $staff, bool $juhendaja, bool $omanik, bool $account, bool $sotsiaal = false ): string {
 		if ( $omanik ) {
 			return Roles::OMANIK;
 		}
 		if ( $juhendaja ) {
 			return Roles::JUHENDAJA;
 		}
-		return $staff && $account ? Roles::PRAKTIKANT : '';
+		if ( $staff && $account ) {
+			return Roles::PRAKTIKANT;
+		}
+		// Sotsiaalmeedia roll on neile, kellel suuremat rolli pole (omanik näeb vaadet niigi).
+		return $sotsiaal && ! $staff ? Roles::SOTSIAAL : '';
 	}
 
 	/** "Lisa meeskonnaliige": ühe vormiga juuksuriõpilane, töölaua konto ja teiste pluginate rollid. */
@@ -1028,7 +1033,7 @@ final class Profile {
 		$name     = sanitize_text_field( Admin::post( 'name' ) );
 		$email    = sanitize_email( Admin::post( 'email' ) );
 		$is_staff = (bool) Admin::post( 'is_staff' );
-		$role     = self::new_role( $is_staff, (bool) Admin::post( 'is_juhendaja' ), (bool) Admin::post( 'is_omanik' ), (bool) Admin::post( 'account' ) && '' !== $email );
+		$role     = self::new_role( $is_staff, (bool) Admin::post( 'is_juhendaja' ), (bool) Admin::post( 'is_omanik' ), (bool) Admin::post( 'account' ) && '' !== $email, (bool) Admin::post( 'is_sotsiaal' ) );
 		$ext      = array_values( array_intersect( array_keys( self::ext_roles() ), array_map( 'sanitize_key', (array) wp_unslash( $_POST['ext'] ?? array() ) ) ) ); // phpcs:ignore WordPress.Security.NonceVerification, WordPress.Security.ValidatedSanitizedInput -- guard() kontrollis; väärtused puhastatakse.
 		if ( '' === $name ) {
 			$fail( __( 'Sisesta nimi.', 'sasipea-broneering' ) );
