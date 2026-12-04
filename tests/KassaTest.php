@@ -40,7 +40,7 @@ final class KassaTest extends TestCase {
 				array( 'method' => 'transfer', 'total_cents' => 3000 ),
 			)
 		);
-		$this->assertSame( array( 'cash' => 2000, 'card' => 6000, 'transfer' => 3000 ), $s['methods'] );
+		$this->assertSame( array( 'cash' => 2000, 'card' => 6000, 'transfer' => 3000, 'gift' => 0 ), $s['methods'] );
 		$this->assertSame( 4, $s['count'] );
 		$this->assertSame( 11000, $s['total'] );
 	}
@@ -57,9 +57,9 @@ final class KassaTest extends TestCase {
 				array( 'kind' => 'product', 'total_cents' => 4500 ),
 			)
 		);
-		$this->assertSame( array( 'cash' => 3000, 'card' => 4350, 'transfer' => 2500 ), $r['methods'] );
-		$this->assertSame( array( 'cash' => 2, 'card' => 2, 'transfer' => 1 ), $r['counts'] );
-		$this->assertSame( array( 'service' => 4000, 'product' => 4500, 'material' => 1350 ), $r['kinds'] );
+		$this->assertSame( array( 'cash' => 3000, 'card' => 4350, 'transfer' => 2500, 'gift' => 0 ), $r['methods'] );
+		$this->assertSame( array( 'cash' => 2, 'card' => 2, 'transfer' => 1, 'gift' => 0 ), $r['counts'] );
+		$this->assertSame( array( 'service' => 4000, 'product' => 4500, 'material' => 1350, 'giftcard' => 0 ), $r['kinds'] );
 		$this->assertSame( 9850, $r['total'] );
 		$this->assertSame( $r['total'], array_sum( $r['kinds'] ) );
 		$this->assertSame( 3, $r['count'] );
@@ -113,7 +113,7 @@ final class KassaTest extends TestCase {
 
 	public function test_jagatud_makse_osad_peavad_andma_kogusumma(): void {
 		$r = Kassa::settle( 5000, array( 'cash' => '10', 'card' => '10', 'transfer' => '30' ) );
-		$this->assertSame( array( 'cash' => 1000, 'card' => 1000, 'transfer' => 3000 ), $r['parts'] );
+		$this->assertSame( array( 'cash' => 1000, 'card' => 1000, 'transfer' => 3000, 'gift' => 0 ), $r['parts'] );
 		$this->assertSame( 'mixed', $r['method'] );
 		$this->assertSame( true, is_string( Kassa::settle( 5000, array( 'cash' => '10', 'card' => '10' ) ) ) );
 		$this->assertSame( true, is_string( Kassa::settle( 5000, array( 'card' => '60' ) ) ) );
@@ -136,7 +136,7 @@ final class KassaTest extends TestCase {
 		// Jagatud makse: kaart 40, sularaha 20 antud, arve 50: tagasi 10, sularaha kirjas 10.
 		$m = Kassa::settle( 5000, array( 'cash' => '20', 'card' => '40' ) );
 		$this->assertSame( 1000, $m['change'] );
-		$this->assertSame( array( 'cash' => 1000, 'card' => 4000, 'transfer' => 0 ), $m['parts'] );
+		$this->assertSame( array( 'cash' => 1000, 'card' => 4000, 'transfer' => 0, 'gift' => 0 ), $m['parts'] );
 		// Kaardiga üle makstud summat ei saa sularahas tagasi anda.
 		$this->assertSame( true, is_string( Kassa::settle( 5000, array( 'card' => '60', 'cash' => '5' ) ) ) );
 		// Kogu arve kaeti kaardiga, sularaha anti asjata: kõik sularaha tagasi, kirja läheb ainult kaart.
@@ -152,7 +152,7 @@ final class KassaTest extends TestCase {
 				array( 'method' => 'card', 'total_cents' => 2000, 'cash_cents' => 0, 'card_cents' => 0, 'transfer_cents' => 0 ),
 			)
 		);
-		$this->assertSame( array( 'cash' => 1000, 'card' => 3000, 'transfer' => 3000 ), $s['methods'] );
+		$this->assertSame( array( 'cash' => 1000, 'card' => 3000, 'transfer' => 3000, 'gift' => 0 ), $s['methods'] );
 		$this->assertSame( 7000, $s['total'] );
 		$this->assertSame( 2, $s['count'] );
 		$this->assertSame( 'kaart', Kassa::method_label( array( 'method' => 'card', 'total_cents' => 2000 ) ) );
@@ -238,5 +238,51 @@ final class KassaTest extends TestCase {
 	public function test_rea_uhikuhind(): void {
 		$this->assertSame( '0,30 €/g', \SB\Kassa::unit_label( array( 'kind' => 'material', 'qty' => 30, 'total_cents' => 900 ) ) );
 		$this->assertSame( '', \SB\Kassa::unit_label( array( 'kind' => 'product', 'qty' => 0, 'total_cents' => 0 ) ) );
+	}
+
+	public function test_kinkekaardi_muuk_on_ettemaks_ja_kasutamine_makseviis(): void {
+		// Päev 1: müüakse 50 € kinkekaart (kaardimaksega). Päev 2: 30 € teenus, 20 € kinkekaardiga ja 10 € sularahas.
+		$pay = array(
+			array( 'id' => 1, 'day' => '2026-12-01', 'method' => 'card', 'total_cents' => 5000, 'card_cents' => 5000, 'service_cents' => 0 ),
+			array( 'id' => 2, 'day' => '2026-12-02', 'method' => 'mixed', 'total_cents' => 3000, 'cash_cents' => 1000, 'gift_cents' => 2000, 'service_cents' => 3000 ),
+		);
+		$sales = array( array( 'payment_id' => 1, 'kind' => 'giftcard', 'total_cents' => 5000 ) );
+		$r = Kassa::month_report( $pay, $sales );
+		$t = $r['total'];
+		$this->assertSame( array( 5000, 3000, 2000 ), array( $t['giftcard'], $t['service'], $t['gift'] ) );
+		// Käive (ilma kinkekaardi müügita) on ainult teenus; kassasse laekus kaardi müük ja sularaha.
+		$this->assertSame( 3000, $t['total'] - $t['giftcard'] );
+		$this->assertSame( 6000, $t['cash'] + $t['card'] + $t['transfer'] );
+		$this->assertSame( $t['total'], $t['cash'] + $t['card'] + $t['transfer'] + $t['gift'] );
+		$d = Kassa::day_report( array( $pay[0] ), $sales );
+		$this->assertSame( array( 'service' => 0, 'product' => 0, 'material' => 0, 'giftcard' => 5000 ), $d['kinds'] );
+		$s = Kassa::settle( 3000, array( 'cash' => '20', 'gift' => '20' ) );
+		$this->assertSame( array( 'cash' => 1000, 'card' => 0, 'transfer' => 0, 'gift' => 2000 ), $s['parts'] );
+		$this->assertSame( 1000, $s['change'] );
+		$this->assertSame( 'sularaha 10 €, kinkekaart 20 €', Kassa::method_label( $pay[1] ) );
+		// Kinkekaardiga ei saa maksta rohkem kui arve.
+		$this->assertSame( true, is_string( Kassa::settle( 3000, array( 'gift' => '40' ) ) ) );
+	}
+
+	public function test_kinkekaardi_kood_kehtivus_ja_kontroll(): void {
+		$i    = 0;
+		$code = \SB\Giftcards::make_code( static function ( int $max ) use ( &$i ): int { return $i++ % ( $max + 1 ); } );
+		$this->assertSame( 'SK-ABCD-EFGH', $code );
+		$this->assertSame( 1, preg_match( '/^SK-[A-HJKMNP-Z2-9]{4}-[A-HJKMNP-Z2-9]{4}$/', \SB\Giftcards::make_code() ) );
+		$this->assertSame( 'SK-ABCD-2345', \SB\Giftcards::normalize( ' sk abcd 2345 ' ) );
+		$this->assertSame( 'SK-ABCD-2345', \SB\Giftcards::normalize( 'sk-abcd-2345' ) );
+		$this->assertSame( '2027-12-04', \SB\Giftcards::expires( '2026-12-04' ) );
+		$card = array( 'balance_cents' => 3000, 'expires_on' => '2027-12-04' );
+		$this->assertSame( 'active', \SB\Giftcards::state( $card, '2027-12-04' ) ); // viimane päev kehtib veel
+		$this->assertSame( 'expired', \SB\Giftcards::state( $card, '2027-12-05' ) );
+		$this->assertSame( 'used', \SB\Giftcards::state( array( 'balance_cents' => 0 ) + $card, '2026-12-10' ) );
+		$this->assertSame( null, \SB\Giftcards::check_use( $card, 3000, 5000, '2026-12-10' ) );
+		$this->assertSame( null, \SB\Giftcards::check_use( $card, 2000, 2000, '2026-12-10' ) ); // jääk 10 € jääb kaardile
+		$this->assertSame( true, is_string( \SB\Giftcards::check_use( null, 1000, 5000, '2026-12-10' ) ) );
+		$this->assertSame( true, is_string( \SB\Giftcards::check_use( $card, 3500, 5000, '2026-12-10' ) ) ); // jääki ei jätku
+		$this->assertSame( true, is_string( \SB\Giftcards::check_use( $card, 1000, 5000, '2027-12-05' ) ) ); // aegunud
+		$this->assertSame( true, is_string( \SB\Giftcards::check_use( $card, 1000, 0, '2026-12-10' ) ) ); // kinkekaarti kinkekaardiga ei osta
+		$this->assertSame( 5000, \SB\Giftcards::sold_cents( array( array( 'kind' => 'giftcard', 'total_cents' => 5000 ), array( 'kind' => 'product', 'total_cents' => 900 ) ) ) );
+		$this->assertSame( 'Kinkekaart SK-ABCD-2345 (kehtib kuni 04.12.2027)', \SB\Giftcards::sale_label( 'SK-ABCD-2345', '2027-12-04' ) );
 	}
 }

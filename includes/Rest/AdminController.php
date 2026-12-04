@@ -91,6 +91,8 @@ final class AdminController {
 				'args'                => array( 'q' => array( 'type' => 'string', 'required' => true ) ),
 			)
 		);
+		// Kinkekaardi koodi kontroll kassas: jääk ja kehtivus.
+		register_rest_route( $ns, '/admin/giftcard', array( 'methods' => 'GET', 'callback' => array( self::class, 'giftcard' ), 'permission_callback' => array( self::class, 'can_manage' ), 'args' => array( 'code' => array( 'type' => 'string', 'required' => true ) ) ) );
 		// Värvikulu broneeringule: värvikood ja grammid, arvatakse värvilaost maha.
 		register_rest_route( $ns, '/admin/tickets/(?P<id>\d+)/colors', array( 'methods' => 'GET', 'callback' => array( self::class, 'ticket_colors' ), 'permission_callback' => array( self::class, 'can_manage' ) ) );
 		register_rest_route( $ns, '/admin/color-uses', array( 'methods' => 'POST', 'callback' => array( self::class, 'color_use_create' ), 'permission_callback' => array( self::class, 'can_manage' ) ) );
@@ -592,6 +594,10 @@ final class AdminController {
 	/** Toote otsing veebipoest nime, tootekoodi või triipkoodi järgi. */
 	public static function shop_search( \WP_REST_Request $req ) {
 		return \SB\Integrations\Woo::search( sanitize_text_field( (string) $req['q'] ) );
+	}
+
+	public static function giftcard( \WP_REST_Request $req ) {
+		return \SB\Giftcards::lookup( sanitize_text_field( (string) $req['code'] ) );
 	}
 
 	public static function block_delete( \WP_REST_Request $req ) {

@@ -559,3 +559,12 @@ Kaubi soov 04.12.2026: broneeringuta arvele peab saama kliendi panna (otsing tel
 ## 0.61.0: arve leht uue paigutusega
 
 Kaubi soov 04.12.2026 (Saloninfra kassa pildi järgi, valik "Paigutus + kastid 1 ja 2"): maksmata arve lehel on üleval klient, arve kuupäev koos märkustega (ei trükita) ja infotekst (trükitakse kviitungile ja läheb kviitungi e-kirja); selle all üks rida teenindaja, otsingu "Otsi toodet või teenust" ja nuppudega Teenus, Materjal, Toode; siis üks arve tabel (Kood, Nimetus, Teenindaja, Hind, Kogus, Kokku), makseviisid ühes reas ja all Tühista, Pane ootele, Kinnita arve. Kood: `Kassa::page_ticket_open()`, `handle_meta()`, `handle_staff()`; DB 28 (`sb_payments.invoice_date`, `notes`, `info_text`). Varasema kuupäevaga arve läheb selle päeva aruandesse; suletud kassaga päeva ei saa valida. KM %, rea soodustus, promokood ja "Muud" jäid teadlikult välja.
+
+## 0.62.0: kinkekaardid
+
+- **Müük.** Arvel on nupp "Kinkekaart": kirjuta summa (vaba) ja lisa arvele. Kood (kujul SK-XXXX-XXXX) tekib siis, kui arve kinnitatakse; kood ja kehtivuse lõpp on kviitungil ja kviitungi e-kirjas. Kaart kehtib 12 kuud.
+- **Vastuvõtt.** Makseviiside hulgas on "Kinkekaart": kirjuta kood, kassa näitab jääki ja kehtivust ning pakub summa. Kasutamata osa jääb kaardile; kui arve on suurem, makstakse ülejäänu muu makseviisiga. Uut kinkekaarti kinkekaardiga osta ei saa.
+- **Nimekiri.** Kassa lehel nupp "Kinkekaardid": kood, müügi kuupäev, klient, summa, jääk, kehtivus ja seis; otsing koodi järgi.
+- **Arvestus.** Kinkekaardi müük on ettemaks, mitte käive: päeva ja kuu aruandes on see eraldi real ("Kinkekaartide müük") ega lähe tasude ega käibemaksu arvestusse. Käive tekib siis, kui kaardiga makstakse (teenus või toode läheb käibesse nagu ikka, makseviis on "Kinkekaart").
+- **Tühistamine.** Makse tühistamisel või arve kustutamisel läheb kinkekaardiga makstud summa kaardile tagasi. Müüdud kinkekaardi rida ei saa eemaldada, kui kaardiga on juba makstud.
+- Andmebaasi versioon 29: tabelid `sb_giftcards` ja `sb_giftcard_uses`, veerg `sb_payments.gift_cents`.

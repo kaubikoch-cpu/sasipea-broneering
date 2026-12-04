@@ -12,7 +12,7 @@ wp_clear_scheduled_hook( 'sb_mail_flush' );
 
 if ( defined( 'SB_REMOVE_DATA_ON_UNINSTALL' ) && SB_REMOVE_DATA_ON_UNINSTALL ) {
 	global $wpdb;
-	foreach ( array( 'categories', 'services', 'staff', 'staff_services', 'schedules', 'schedule_exceptions', 'blocks', 'clients', 'bookings', 'consents', 'booking_log', 'products', 'sales', 'payments', 'cash_days', 'cash_moves', 'colors', 'color_moves', 'salon_items', 'salon_stock', 'salon_stock_moves', 'inventory_lines', 'profiles', 'mail_log' ) as $t ) {
+	foreach ( array( 'categories', 'services', 'staff', 'staff_services', 'schedules', 'schedule_exceptions', 'blocks', 'clients', 'bookings', 'consents', 'booking_log', 'products', 'sales', 'payments', 'cash_days', 'cash_moves', 'giftcards', 'giftcard_uses', 'colors', 'color_moves', 'salon_items', 'salon_stock', 'salon_stock_moves', 'inventory_lines', 'profiles', 'mail_log' ) as $t ) {
 		$wpdb->query( 'DROP TABLE IF EXISTS ' . $wpdb->prefix . 'sb_' . $t ); // phpcs:ignore
 	}
 	delete_option( 'sb_settings' );

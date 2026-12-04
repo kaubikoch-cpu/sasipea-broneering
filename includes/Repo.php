@@ -744,6 +744,11 @@ final class Repo {
 	 */
 	public static function delete_sale( int $id ) {
 		global $wpdb;
+		// Kinkekaardi rida: kaart kustub koos reaga, kui sellega pole veel makstud.
+		$gift = Giftcards::drop_for_sale( $id );
+		if ( is_wp_error( $gift ) ) {
+			return $gift;
+		}
 		$order = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT woo_order_id FROM ' . self::t( 'sales' ) . ' WHERE id = %d', $id ) );
 		if ( $order ) {
 			$res = Integrations\Woo::cancel( $order );
@@ -821,7 +826,7 @@ final class Repo {
 		foreach ( $rows ?: array() as $r ) {
 			$out[ (int) $r['staff_id'] ]['services'][] = $r;
 		}
-		$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . self::t( 'sales' ) . ' WHERE sold_at >= %s AND sold_at < %s ORDER BY sold_at, id', $from, $to ), ARRAY_A );
+		$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . self::t( 'sales' ) . " WHERE kind <> 'giftcard' AND sold_at >= %s AND sold_at < %s ORDER BY sold_at, id", $from, $to ), ARRAY_A );
 		foreach ( $rows as $r ) {
 			$out[ (int) $r['staff_id'] ]['sales'][] = self::sale_out( $r );
 		}
