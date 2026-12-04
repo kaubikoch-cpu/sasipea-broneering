@@ -10,7 +10,7 @@ defined( 'ABSPATH' ) || exit;
 final class Dashboard {
 
 	/** Rollid, mille kasutajad töötavad ainult töölaual (WP adminni neid ei lasta). */
-	private const SALON_ROLES = array( Roles::PRAKTIKANT, Roles::JUHENDAJA, Roles::OMANIK, Roles::SOTSIAAL, Kiosk::ROLE );
+	private const SALON_ROLES = array( Roles::PRAKTIKANT, Roles::JUHENDAJA, Roles::OMANIK, Kiosk::ROLE );
 
 	public static function init(): void {
 		add_action( 'template_redirect', array( self::class, 'maybe_render' ), 0 );
@@ -168,18 +168,10 @@ final class Dashboard {
 	}
 
 	public static function can_view(): bool {
-		return current_user_can( 'sb_view_own' ) || current_user_can( 'sb_manage_bookings' ) || current_user_can( 'sb_manage_settings' ) || current_user_can( Social::CAP );
-	}
-
-	/** Ainult sotsiaalmeedia tegija: salongi broneeringuid, kassat ega kliente ei näe. */
-	public static function social_only(): bool {
-		return current_user_can( Social::CAP ) && ! current_user_can( 'sb_view_own' ) && ! current_user_can( 'sb_manage_bookings' ) && ! current_user_can( 'sb_manage_settings' );
+		return current_user_can( 'sb_view_own' ) || current_user_can( 'sb_manage_bookings' ) || current_user_can( 'sb_manage_settings' );
 	}
 
 	public static function role_label(): string {
-		if ( self::social_only() ) {
-			return __( 'Sotsiaalmeedia', 'sasipea-broneering' );
-		}
 		if ( current_user_can( 'sb_manage_settings' ) ) {
 			return __( 'Omanik', 'sasipea-broneering' );
 		}
@@ -205,11 +197,6 @@ final class Dashboard {
 		$add     = static function ( string $key, string $label, string $icon, string $group, callable $render ) use ( &$v ): void {
 			$v[ $key ] = compact( 'label', 'icon', 'group', 'render' );
 		};
-		if ( self::social_only() ) {
-			$add( 'sotsiaalmeedia', __( 'Sotsiaalmeedia', 'sasipea-broneering' ), 'share', '', array( Social::class, 'page' ) );
-			$add( 'konto', __( 'Minu konto', 'sasipea-broneering' ), 'user', 'konto', array( self::class, 'view_account' ) );
-			return $v;
-		}
 		$add( 'avaleht', __( 'Avaleht', 'sasipea-broneering' ), 'home', '', array( self::class, 'view_home' ) );
 		$add( 'paevaplaan', __( 'Päevaplaan', 'sasipea-broneering' ), 'calendar', '', array( Admin::class, 'page_planner' ) );
 		if ( $manager ) {
@@ -242,9 +229,6 @@ final class Dashboard {
 		// Vana modellide plugin on veel sees: menüüpunkt on olemas ja selgitab, mida teha.
 		if ( $manager && ! $kiosk && ModellidModule::$legacy ) {
 			$add( 'modellid', __( 'Modellid', 'sasipea-broneering' ), 'camera', '', array( ModellidModule::class, 'view_legacy' ) );
-		}
-		if ( current_user_can( Social::CAP ) && ! $kiosk ) {
-			$add( 'sotsiaalmeedia', __( 'Sotsiaalmeedia', 'sasipea-broneering' ), 'share', '', array( Social::class, 'page' ) );
 		}
 		if ( $owner ) {
 			$add( 'tasud', __( 'Tasud', 'sasipea-broneering' ), 'coins', 'raha', array( Admin::class, 'page_pay' ) );
@@ -282,6 +266,20 @@ final class Dashboard {
 			self::invite_page();
 			exit;
 		}
+		// 0.49.0: vaade Sotsiaalmeedia on Lisatööde pluginas; vanad lingid ja järjehoidjad viivad sinna.
+		if ( 'sotsiaalmeedia' === $vaade ) {
+			$to = wp_validate_redirect( (string) apply_filters( 'sasipea_social_url', '' ), '' );
+			if ( '' !== $to ) {
+				$keep = array();
+				foreach ( array( 'konto', 'kuu', 'postitus' ) as $k ) {
+					if ( isset( $_GET[ $k ] ) && is_scalar( $_GET[ $k ] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
+						$keep[ $k ] = rawurlencode( sanitize_text_field( wp_unslash( (string) $_GET[ $k ] ) ) ); // phpcs:ignore WordPress.Security.NonceVerification
+					}
+				}
+				wp_safe_redirect( add_query_arg( $keep, $to ) );
+				exit;
+			}
+		}
 		if ( ! is_user_logged_in() ) {
 			if ( 'google' === $vaade && self::google_enabled() ) {
 				$error = self::handle_google();
@@ -311,10 +309,6 @@ final class Dashboard {
 				wp_safe_redirect( add_query_arg( 'vaade', 'meeskond' ) );
 				exit;
 			}
-		}
-		if ( 'avaleht' === $view && ! isset( $views['avaleht'] ) && $views ) {
-			wp_safe_redirect( self::url( (string) array_key_first( $views ) ) );
-			exit;
 		}
 		if ( ! isset( $views[ $view ] ) ) {
 			// Tundmatu vaade viib avalehele; olemasolev, kuid keelatud vaade annab selge teate.
@@ -496,7 +490,7 @@ final class Dashboard {
 		if ( ! $user ) {
 			return $none;
 		}
-		$can = user_can( $user, 'sb_view_own' ) || user_can( $user, 'sb_manage_bookings' ) || user_can( $user, 'sb_manage_settings' ) || user_can( $user, Social::CAP );
+		$can = user_can( $user, 'sb_view_own' ) || user_can( $user, 'sb_manage_bookings' ) || user_can( $user, 'sb_manage_settings' );
 		if ( ! self::google_allowed( (array) $user->roles, $can, Users::is_disabled( (int) $user->ID ), ! empty( $s['google_admins'] ) ) ) {
 			return in_array( 'administrator', (array) $user->roles, true ) && $can && ! Users::is_disabled( (int) $user->ID )
 				? __( 'Administraatori kontoga saab sisse logida ainult parooliga.', 'sasipea-broneering' )
@@ -611,7 +605,7 @@ final class Dashboard {
 
 		// Kiirlingid: pehmed pillinupud nendele vaadetele, mida see kasutaja näha tohib.
 		$views = self::views();
-		$quick = array( 'paevaplaan' => 'blue', 'kassa' => 'amber', 'toograafik' => 'green', 'kliendid' => 'purple', 'varviladu' => 'red', 'sotsiaalmeedia' => 'blue', 'tasud' => 'purple' );
+		$quick = array( 'paevaplaan' => 'blue', 'kassa' => 'amber', 'toograafik' => 'green', 'kliendid' => 'purple', 'varviladu' => 'red', 'tasud' => 'purple' );
 		echo '<nav class="sbd-quick" aria-label="' . esc_attr__( 'Kiirlingid', 'sasipea-broneering' ) . '">';
 		foreach ( $quick as $key => $tone ) {
 			if ( isset( $views[ $key ] ) && ( 'tasud' !== $key || ! $manager ) ) {
@@ -734,7 +728,6 @@ final class Dashboard {
 			'drop'     => '<path d="M12 3c3.5 4.2 6 7.4 6 10.5a6 6 0 01-12 0C6 10.4 8.5 7.2 12 3z"/><path d="M9.5 14.5a2.6 2.6 0 002.5 2.5"/>',
 			'logout'   => '<path d="M9 4H5v16h4M15 8l4 4-4 4M19 12H9"/>',
 			'link'     => '<path d="M8 16L18 6M10 6h8v8"/>',
-			'share'    => '<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r=".6"/>',
 		);
 		return '<svg class="sbd-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . ( $paths[ $name ] ?? '' ) . '</svg>';
 	}

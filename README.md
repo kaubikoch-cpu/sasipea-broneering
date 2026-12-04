@@ -447,3 +447,9 @@ Plugin ise Instagrami ega Facebooki ei postita. Andmebaas: tabelid `sb_social_po
 - Uus roll **Sotsiaalmeedia** (`sb_sotsiaal`, õigus `sb_social`): inimene logib sisse aadressil `/salong/` ja näeb ainult vaadet Sotsiaalmeedia ning „Minu konto“. Broneeringuid, kassat, kliente, tasusid ega seadeid ta ei näe; WordPressi adminni ei pääse.
 - Rolli saab anda lehel Meeskond: „Lisa meeskonnaliige“ (linnuke Sotsiaalmeedia) või inimese kaardil vahelehel „Rollid ja konto“. Sobib ka inimesele, kellel on juba lisatööde töötaja konto.
 - Vaadet Sotsiaalmeedia näevad nüüd need, kellel on õigus `sb_social`: admin, omanik ja uus roll. DB versioon 21 (lisab rolli ja õiguse).
+
+## 0.49.0: Sotsiaalmeedia kolis Lisatööde alla
+
+- Vaade Sotsiaalmeedia ei ole enam salongi töölaual: see on nüüd Lisatööde pluginas (`/tood/?v=sotsiaalmeedia`, Lisatööd 0.5.0). Postitused, pildiread ja kontode ühised lõpud toob Lisatööd ise üle, midagi uuesti sisestada pole vaja.
+- Vana aadress `/salong/?vaade=sotsiaalmeedia` suunab uuele (filter `sasipea_social_url`), nii et järjehoidjad ja varem antud lingid töötavad edasi.
+- Roll Sotsiaalmeedia (`sb_sotsiaal`) ja õigus `sb_social` on eemaldatud; ligipääsu annab nüüd linnuke „Sotsiaalmeedia“ lisatööde töötaja juures. DB versioon 22.

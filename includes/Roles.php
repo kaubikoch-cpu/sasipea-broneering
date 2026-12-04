@@ -8,7 +8,6 @@ defined( 'ABSPATH' ) || exit;
  *  - sb_manage_settings: teenused, juuksuriõpilased, tasud, seaded (admin, salongi omanik)
  *  - sb_manage_bookings: kõik broneeringud ja päevaplaan (admin, omanik, juhendaja)
  *  - sb_view_own: ainult enda graafik ja broneeringud (juuksuriõpilane)
- *  - sb_social: sotsiaalmeedia postituste kalender (admin, omanik ja roll sb_sotsiaal, kes näeb ainult seda vaadet)
  *  Roll sb_salong (salongi arvuti ühiskonto) saab sb_manage_bookings, kuid Kiosk::is_kiosk() piirab vaateid.
  */
 final class Roles {
@@ -16,12 +15,20 @@ final class Roles {
 	public const PRAKTIKANT = 'sb_praktikant';
 	public const JUHENDAJA  = 'sb_juhendaja';
 	public const OMANIK     = 'sb_omanik';
-	public const SOTSIAAL   = 'sb_sotsiaal';
 
 	public static function install(): void {
+		// 0.49.0: vaade Sotsiaalmeedia kolis Lisatööde pluginasse (/tood/); siinne roll ja õigus (0.48.0) eemaldatakse.
+		remove_role( 'sb_sotsiaal' );
+		foreach ( array( 'administrator', self::OMANIK ) as $slug ) {
+			$r = get_role( $slug );
+			if ( $r ) {
+				$r->remove_cap( 'sb_social' );
+			}
+		}
+
 		$admin = get_role( 'administrator' );
 		if ( $admin ) {
-			foreach ( array( 'sb_manage_settings', 'sb_manage_bookings', 'sb_view_own', 'sb_social' ) as $cap ) {
+			foreach ( array( 'sb_manage_settings', 'sb_manage_bookings', 'sb_view_own' ) as $cap ) {
 				$admin->add_cap( $cap );
 			}
 		}
@@ -35,21 +42,9 @@ final class Roles {
 		}
 		$owner = get_role( self::OMANIK );
 		if ( $owner ) {
-			foreach ( array( 'sb_manage_settings', 'sb_manage_bookings', 'sb_view_own', 'sb_social' ) as $cap ) {
+			foreach ( array( 'sb_manage_settings', 'sb_manage_bookings', 'sb_view_own' ) as $cap ) {
 				$owner->add_cap( $cap );
 			}
-		}
-
-		// Sotsiaalmeedia tegija: näeb töölaual ainult vaadet Sotsiaalmeedia (0.48.0).
-		if ( ! get_role( self::SOTSIAAL ) ) {
-			add_role(
-				self::SOTSIAAL,
-				__( 'Sotsiaalmeedia', 'sasipea-broneering' ),
-				array(
-					'read'      => true,
-					'sb_social' => true,
-				)
-			);
 		}
 
 		// OLETUS: modellide plugina juhendaja roll sisaldab nimes või slugis sõna "juhendaja".

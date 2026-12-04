@@ -12,7 +12,7 @@ wp_clear_scheduled_hook( 'sb_mail_flush' );
 
 if ( defined( 'SB_REMOVE_DATA_ON_UNINSTALL' ) && SB_REMOVE_DATA_ON_UNINSTALL ) {
 	global $wpdb;
-	foreach ( array( 'categories', 'services', 'staff', 'staff_services', 'schedules', 'schedule_exceptions', 'blocks', 'clients', 'bookings', 'consents', 'booking_log', 'products', 'sales', 'payments', 'cash_days', 'cash_moves', 'colors', 'color_moves', 'profiles', 'mail_log', 'social_posts', 'social_tasks' ) as $t ) {
+	foreach ( array( 'categories', 'services', 'staff', 'staff_services', 'schedules', 'schedule_exceptions', 'blocks', 'clients', 'bookings', 'consents', 'booking_log', 'products', 'sales', 'payments', 'cash_days', 'cash_moves', 'colors', 'color_moves', 'profiles', 'mail_log' ) as $t ) {
 		$wpdb->query( 'DROP TABLE IF EXISTS ' . $wpdb->prefix . 'sb_' . $t ); // phpcs:ignore
 	}
 	delete_option( 'sb_settings' );
@@ -27,10 +27,8 @@ if ( defined( 'SB_REMOVE_DATA_ON_UNINSTALL' ) && SB_REMOVE_DATA_ON_UNINSTALL ) {
 	delete_option( 'sb_health_mail' );
 	delete_option( 'sb_pending_moves' );
 	delete_option( 'sb_mail_log_since' );
-	delete_option( 'sb_social' );
 	remove_role( 'sb_salong' );
 	remove_role( 'sb_praktikant' );
 	remove_role( 'sb_juhendaja' );
 	remove_role( 'sb_omanik' );
-	remove_role( 'sb_sotsiaal' );
 }

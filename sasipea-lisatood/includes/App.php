@@ -20,12 +20,18 @@ final class App {
 		add_filter( 'sasipea_person_roles', array( self::class, 'person_roles' ) );
 		add_filter( 'sasipea_person_sections', array( self::class, 'person_sections' ), 10, 2 );
 		add_filter( 'sasipea_person_add', array( self::class, 'person_add' ), 10, 2 );
+		add_filter( 'sasipea_social_url', array( self::class, 'social_url' ) );
 	}
 
 	/* ---------- ühine meeskonna vaade teise Sasipea pluginaga ----------
 	 * Nõrk sidumine nagu vahetajal: see plugin annab filtritesse oma töötajad ja oma jaotise inimese kaardile.
 	 * Kes filtreid ei kutsu, see midagi ei saa; vaade Töötajad siin töötab edasi ka üksi.
 	 */
+
+	/** Kus on vaade Sotsiaalmeedia (vanad lingid broneerimisplugina töölaualt suunatakse siia). */
+	public static function social_url( $url ) {
+		return self::url( 'sotsiaalmeedia' );
+	}
 
 	/** Lisatööde töötajad ühisesse nimekirja (ainult adminile). */
 	public static function people( $rows ) {
@@ -485,6 +491,10 @@ final class App {
 		$do    = sanitize_key( self::p( 'sl_do' ) );
 		$admin = Access::is_admin();
 
+		if ( Social::handle( $do ) ) {
+			self::back( 'sotsiaalmeedia' );
+		}
+
 		switch ( $do ) {
 			case 'entry_save':
 				$id               = (int) self::p( 'id' );
@@ -556,6 +566,7 @@ final class App {
 					'email'  => $email,
 					'color'  => max( 1, min( 11, (int) self::p( 'color' ) ) ),
 					'active' => '' !== self::p( 'active' ) ? 1 : 0,
+					'social' => '' !== self::p( 'social' ) ? 1 : 0,
 				);
 				$u   = $email ? get_user_by( 'email', $email ) : false;
 				if ( $u ) {
@@ -569,6 +580,17 @@ final class App {
 					$wpdb->insert( Install::t( 'employees' ), $row );
 				}
 				self::flash( 'Töötaja salvestatud.' );
+				self::back( 'tootajad' );
+				break;
+
+			case 'emp_social':
+				self::need_admin();
+				$emp = self::employee_of( (int) self::p( 'user_id' ) );
+				if ( $emp ) {
+					$on = 'on' === self::p( 'mode' ) ? 1 : 0;
+					$wpdb->update( Install::t( 'employees' ), array( 'social' => $on ), array( 'id' => (int) $emp['id'] ) );
+					self::flash( $on ? 'Sotsiaalmeedia vaade on talle nüüd nähtav.' : 'Sotsiaalmeedia vaade on tal nüüd peidetud.' );
+				}
 				self::back( 'tootajad' );
 				break;
 

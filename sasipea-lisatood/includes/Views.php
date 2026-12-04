@@ -73,6 +73,7 @@ final class Views {
 				'kanded'    => 'Kanded',
 				'kokkuvote' => 'Kuu kokkuvõte',
 				'plaan'     => 'Aastaplaan',
+				'sotsiaalmeedia' => 'Sotsiaalmeedia',
 				'tootajad'  => 'Töötajad',
 				'liigid'    => 'Tööliigid',
 				'seaded'    => 'Seaded',
@@ -82,7 +83,7 @@ final class Views {
 				'graafik' => 'Töögraafik',
 				'kuu'     => 'Minu kuu',
 				'plaan'   => 'Aastaplaan',
-			);
+			) + ( Social::can() ? array( 'sotsiaalmeedia' => 'Sotsiaalmeedia' ) : array() );
 		$map   = array(
 			'avaleht'   => $admin ? 'admin_home' : 'emp_home',
 			'kanne'     => 'entry_form',
@@ -92,6 +93,7 @@ final class Views {
 			'kokkuvote' => 'summary',
 			'kuu'       => 'my_month',
 			'plaan'     => 'plan',
+			'sotsiaalmeedia' => 'social',
 			'tootajad'  => 'employees',
 			'liigid'    => 'types',
 			'seaded'    => 'settings',
@@ -109,12 +111,12 @@ final class Views {
 		$title   = $nav[ $view ] ?? ( $admin ? 'Kanne' : 'Lisa töö' );
 		$groups  = $admin
 			? array(
-				'too'       => array( 'Igapäevatöö', 'calendar', array( 'avaleht', 'ootel', 'graafik', 'kanded', 'plaan' ) ),
+				'too'       => array( 'Igapäevatöö', 'calendar', array( 'avaleht', 'ootel', 'graafik', 'kanded', 'plaan', 'sotsiaalmeedia' ) ),
 				'raha'      => array( 'Lisatasu', 'coins', array( 'kokkuvote' ) ),
 				'seadistus' => array( 'Seadistus', 'gear', array( 'tootajad', 'liigid', 'seaded' ) ),
 			)
 			: array(
-				'too'  => array( 'Igapäevatöö', 'calendar', array( 'avaleht', 'kanne', 'graafik', 'plaan' ) ),
+				'too'  => array( 'Igapäevatöö', 'calendar', array_merge( array( 'avaleht', 'kanne', 'graafik', 'plaan' ), Social::can() ? array( 'sotsiaalmeedia' ) : array() ) ),
 				'raha' => array( 'Lisatasu', 'coins', array( 'kuu' ) ),
 			);
 		$labels  = $nav + array( 'kanne' => 'Lisa töö' );
@@ -151,6 +153,10 @@ final class Views {
 		}
 		echo $body; // phpcs:ignore WordPress.Security.EscapeOutput -- vaated escape'ivad ise.
 		echo '</main><script src="' . esc_url( SL_URL . 'assets/app.js?v=' . SL_VERSION ) . '"></script></body></html>';
+	}
+
+	public static function social(): void {
+		Social::page();
 	}
 
 	/* ====================== töötaja ====================== */
@@ -642,7 +648,7 @@ final class Views {
 		if ( '' !== $team ) {
 			echo '<div class="sl-note">Kogu meeskond (juuksuriõpilased, juhendajad, kontod ja palgalehed) on ühes kohas: <a href="' . esc_url( $team ) . '">Meeskond</a>. Siin on ainult lisatööde töötajad ja nende tunnihinnad.</div>';
 		}
-		foreach ( $emps + array( 0 => array( 'id' => 0, 'name' => '', 'email' => '', 'color' => 7, 'active' => 1, 'user_id' => null, 'invited_at' => null ) ) as $id => $emp ) {
+		foreach ( $emps + array( 0 => array( 'id' => 0, 'name' => '', 'email' => '', 'color' => 7, 'active' => 1, 'social' => 0, 'user_id' => null, 'invited_at' => null ) ) as $id => $emp ) {
 			$now = Calc::rate_for( $rates[ $id ] ?? array(), Calc::today() );
 			echo '<details class="sl-card sl-emp"' . ( ( $edit === $id && $id ) ? ' open' : '' ) . '><summary>';
 			if ( $id ) {
@@ -657,7 +663,7 @@ final class Views {
 			foreach ( Calc::COLORS as $cid => $c ) {
 				echo '<option value="' . (int) $cid . '"' . selected( (int) $emp['color'], $cid, false ) . '>' . self::h( $c[0] ) . '</option>';
 			}
-			echo '</select></label><label class="sl-check"><input type="checkbox" name="active" value="1"' . checked( (int) $emp['active'], 1, false ) . '> Aktiivne</label></div><button class="sl-btn sl-primary sl-small" type="submit">Salvesta</button></form>';
+			echo '</select></label><label class="sl-check"><input type="checkbox" name="active" value="1"' . checked( (int) $emp['active'], 1, false ) . '> Aktiivne</label></div><div class="sl-row"><label class="sl-check"><input type="checkbox" name="social" value="1"' . checked( (int) ( $emp['social'] ?? 0 ), 1, false ) . '> Sotsiaalmeedia: näeb postituste kalendrit, laadib pilte üles ja muudab postitusi</label></div><button class="sl-btn sl-primary sl-small" type="submit">Salvesta</button></form>';
 			if ( $id ) {
 				echo '<h3>Tunnihind</h3><table class="sl-table">';
 				foreach ( $rates[ $id ] ?? array() as $r ) {
@@ -703,6 +709,8 @@ final class Views {
 		if ( is_email( (string) $emp['email'] ) ) {
 			$out .= self::form( 'emp_invite', $ret + array( 'id' => $id ), 'onsubmit="return confirm(\'Kas saata kutse e-kiri aadressile ' . esc_attr( esc_js( (string) $emp['email'] ) ) . '?\')"' ) . '<button class="button" type="submit">Saada lisatööde kutse e-kiri</button> <span class="description">' . ( $emp['invited_at'] ? 'Viimati saadetud ' . self::h( gmdate( 'd.m.Y', strtotime( $emp['invited_at'] ) ) ) . '.' : 'Kutset ei ole saadetud.' ) . '</span></form>';
 		}
+		$soc  = ! empty( $emp['social'] );
+		$out .= self::form( 'emp_social', $ret + array( 'user_id' => $user_id, 'mode' => $soc ? 'off' : 'on' ) ) . '<p>Sotsiaalmeedia (postituste kalender ja piltide üleslaadimine): <strong>' . ( $soc ? 'näeb ja muudab' : 'ei näe' ) . '</strong> <button class="button button-small" type="submit">' . ( $soc ? 'Peida' : 'Luba' ) . '</button></p></form>';
 		$out .= self::form( 'emp_quick', $ret + array( 'user_id' => $user_id, 'mode' => 'off' ) ) . '<button class="button button-small" type="submit">Eemalda lisatööde töötajate hulgast</button></form>';
 		return $out;
 	}

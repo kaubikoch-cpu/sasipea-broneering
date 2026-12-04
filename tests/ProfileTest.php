@@ -115,13 +115,6 @@ final class ProfileTest extends TestCase {
 		// Juuksuriõpilane ilma kontota on ainult broneeritav.
 		$this->assertSame( '', Profile::new_role( true, false, false, false ) );
 		$this->assertSame( '', Profile::new_role( false, false, false, true ) );
-		// 0.48.0: sotsiaalmeedia roll ainult sellele, kellel suuremat rolli pole.
-		$this->assertSame( 'sb_sotsiaal', Profile::new_role( false, false, false, true, true ) );
-		$this->assertSame( 'sb_juhendaja', Profile::new_role( false, true, false, true, true ) );
-		$this->assertSame( 'sb_praktikant', Profile::new_role( true, false, false, true, true ) );
-		$this->assertSame( 'sb_sotsiaal', \SB\Users::managed_role( array( 'sl_tootaja', 'sb_sotsiaal' ) ) );
-		$this->assertSame( 'sb_juhendaja', \SB\Users::managed_role( array( 'sb_sotsiaal', 'sb_juhendaja' ) ) );
-		$this->assertSame( true, \SB\Dashboard::roles_salon_only( array( 'sb_sotsiaal', 'sl_tootaja' ), array( 'sl_tootaja' ) ) );
 	}
 
 	public function test_vanad_lehed_suunatakse_meeskonda(): void {

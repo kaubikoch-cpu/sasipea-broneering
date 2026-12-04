@@ -79,3 +79,12 @@ Broneerimisplugina tervisekontrollis (0.39.0) on rida "Lisatööde kalender": ho
 ## 0.4.3
 
 Nimi "Muud tööd" on igal pool "Lisatööd": sisselogimise leht, menüü päis, vahetaja, Meeskonna rollimärk ja jaotis, tervisekontrolli rida "Lisatööde kalender" ja kutsekiri. Aadress /tood/ ja andmed ei muutunud.
+
+## 0.5.0: Sotsiaalmeedia
+
+Uus vaade **Sotsiaalmeedia** (`/tood/?v=sotsiaalmeedia`), toodud siia üle broneerimisplugina töölaualt (seal 0.47.0 ja 0.48.0).
+
+- Kuukalender postitustega (Kinnitamata, Kinnitatud, Ajastatud, Avaldatud), „Järgmisena üles laadida“, postituse kaart (tekst koos konto ühise lõpuga, story pealkiri, albumi link, üles laaditud pildid ja videod), nimekiri „Pildid ja videod“ ning import CSV-failist. Plugin ise Instagrami ega Facebooki ei postita.
+- Näevad ja muudavad admin ning töötaja, kellel on lehel Töötajad linnuke „Sotsiaalmeedia“ (veerg `social` tabelis `sl_employees`). Sama saab lubada ka Meeskonna kaardilt (jaotis Lisatööd).
+- Andmed: tabelid `sl_social_posts` ja `sl_social_tasks`, seade `sl_social`. Uuendamisel tuuakse read üks kord üle tabelitest `sb_social_*` ja seadest `sb_social`; vana tabel kustutatakse alles siis, kui kõik read on kohal. Kellel oli broneerimisplugina roll Sotsiaalmeedia ja kes on lisatööde töötaja, saab linnukese ise. DB versioon 2.
+- Kood: `includes/Social.php`, `assets/social.css`; testid failis `tests/run.php`.

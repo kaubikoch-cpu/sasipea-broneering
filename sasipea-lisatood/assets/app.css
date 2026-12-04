@@ -60,7 +60,7 @@ h3{margin:22px 0 8px;font-size:16px;font-weight:600}
 .sl-warn{background:var(--warn)}.sl-warn::before{content:"!";background:var(--warn-ink)}
 .sl-err{background:var(--err)}.sl-err::before{content:"!";background:var(--err-ink)}
 .sl-form label,.sl-login-card label{display:block;font-size:.88rem;color:var(--muted);margin:0 0 12px}
-input[type=text],input[type=email],input[type=password],input[type=date],input[type=time],input[type=number],select,textarea{display:block;width:100%;min-height:46px;margin-top:4px;padding:10px 12px;border:1px solid #d5d8dd;border-radius:12px;background:#fff;color:var(--ink);font:inherit;font-size:16px}input:focus,select:focus,textarea:focus{border-color:var(--ink);outline:1px solid var(--ink);outline-offset:0}input[type=checkbox],input[type=radio]{accent-color:var(--ink)}
+input[type=text],input[type=email],input[type=password],input[type=date],input[type=time],input[type=number],input[type=url],select,textarea{display:block;width:100%;min-height:46px;margin-top:4px;padding:10px 12px;border:1px solid #d5d8dd;border-radius:12px;background:#fff;color:var(--ink);font:inherit;font-size:16px}input:focus,select:focus,textarea:focus{border-color:var(--ink);outline:1px solid var(--ink);outline-offset:0}input[type=checkbox],input[type=radio]{accent-color:var(--ink)}
 textarea{min-height:0;resize:vertical}
 input[type=color]{display:block;margin-top:4px;width:56px;height:46px;padding:2px;border:1px solid #ddd6c8;border-radius:10px;background:#fff}
 .sl-narrow{max-width:90px}

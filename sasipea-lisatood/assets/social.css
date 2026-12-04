@@ -1,9 +1,9 @@
-/* Sasipea broneering – vaade Sotsiaalmeedia: postituste kalender, postituse kaart, pildid ja videod. */
+/* Sasipea Lisatööd – vaade Sotsiaalmeedia: postituste kalender, postituse kaart, pildid ja videod. */
 .sb-social {
-	--so-ink: var(--sbd-ink, #0f1114);
-	--so-muted: var(--sbd-muted, #6b7178);
-	--so-line: var(--sbd-line, #e8eaed);
-	--so-soft: var(--sbd-soft, #f3f4f6);
+	--so-ink: var(--ink, #0f1114);
+	--so-muted: var(--muted, #6b7178);
+	--so-line: var(--line, #e8eaed);
+	--so-soft: var(--soft, #f3f4f6);
 	--so-gray: #f1f2f4; --so-gray-ink: #4b5158;
 	--so-amber: #fdf1e1; --so-amber-ink: #8f5309;
 	--so-blue: #e3f3fb; --so-blue-ink: #14638d;
@@ -47,14 +47,14 @@
 /* Kuu riba */
 .sb-so-monthbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 34px 0 12px; }
 .sb-social .sb-so-monthbar h2 { margin: 0 6px; min-width: 9.5em; text-align: center; }
-.sb-social .sb-so-monthbar .button { min-width: 40px; padding-left: 12px; padding-right: 12px; }
+.sb-social .sb-so-monthbar .sl-btn { min-width: 40px; padding-left: 12px; padding-right: 12px; }
 .sb-so-legend { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
 
 /* Kalender */
 .sb-so-cal { border: 1px solid var(--so-line); border-radius: 20px; background: #fff; overflow: hidden; }
 .sb-so-wd, .sb-so-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .sb-so-wd span { padding: 10px 12px; color: var(--so-muted); font-size: 13px; font-weight: 500; border-bottom: 1px solid var(--so-line); }
-.sb-so-day { display: flex; flex-direction: column; gap: 5px; min-height: 112px; padding: 8px; border-right: 1px solid var(--sbd-line-soft, #f1f2f4); border-bottom: 1px solid var(--sbd-line-soft, #f1f2f4); }
+.sb-so-day { display: flex; flex-direction: column; gap: 5px; min-height: 112px; padding: 8px; border-right: 1px solid var(--line-soft, #f1f2f4); border-bottom: 1px solid var(--line-soft, #f1f2f4); }
 .sb-so-day:nth-child(7n) { border-right: 0; }
 .sb-so-week:last-child .sb-so-day { border-bottom: 0; }
 .sb-so-day.is-out { background: #fafafb; }
@@ -73,7 +73,7 @@
 
 /* Pildid ja videod */
 .sb-so-tasks { list-style: none; margin: 14px 0; padding: 0; border: 1px solid var(--so-line); border-radius: 20px; background: #fff; }
-.sb-so-tasks li { display: flex; align-items: flex-start; gap: 14px; padding: 16px 18px; border-bottom: 1px solid var(--sbd-line-soft, #f1f2f4); }
+.sb-so-tasks li { display: flex; align-items: flex-start; gap: 14px; padding: 16px 18px; border-bottom: 1px solid var(--line-soft, #f1f2f4); }
 .sb-so-tasks li:last-child { border-bottom: 0; }
 .sb-so-tasks form { margin: 0; }
 .sb-social .sb-so-check { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 1.5px solid #b9bdc3; border-radius: 9px; background: #fff; color: #fff; font-size: 16px; font-weight: 700; line-height: 1; cursor: pointer; }
@@ -130,7 +130,7 @@
 	.sb-so-wd { display: none; }
 	.sb-so-week { display: block; }
 	.sb-so-day { min-height: 0; border-right: 0; padding: 10px 14px; }
-	.sb-so-week:last-child .sb-so-day { border-bottom: 1px solid var(--sbd-line-soft, #f1f2f4); }
+	.sb-so-week:last-child .sb-so-day { border-bottom: 1px solid var(--line-soft, #f1f2f4); }
 	.sb-so-day.is-out { display: none; }
 	.sb-so-daynum > span { font-size: 0; }
 	.sb-so-daynum small { display: inline; font-size: 14px; font-weight: 600; color: var(--so-ink); }
@@ -142,5 +142,7 @@
 	.sb-so-chip small { font-size: 12.5px; }
 	.sb-so-chip-t { white-space: normal; }
 	.sb-so-tasks li { flex-wrap: wrap; }
-	.sb-so-tasks li > a.button { margin-left: 42px; }
+	.sb-so-tasks li > a.sl-btn { margin-left: 42px; }
 }
+
+.sb-social .sb-so-del { color: var(--so-red-ink); font-size: 14px; }

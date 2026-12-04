@@ -37,6 +37,7 @@ final class Install {
 			email varchar(190) NOT NULL DEFAULT '',
 			color tinyint(3) unsigned NOT NULL DEFAULT 7,
 			active tinyint(1) NOT NULL DEFAULT 1,
+			social tinyint(1) NOT NULL DEFAULT 0,
 			invited_at datetime NULL,
 			created_at datetime NOT NULL,
 			PRIMARY KEY  (id),
@@ -118,6 +119,48 @@ final class Install {
 			) $c;"
 		);
 
+		// 0.5.0: sotsiaalmeedia postituste kalender (toodud üle broneerimispluginast, vt migrate_social()).
+		dbDelta(
+			"CREATE TABLE {$t('social_posts')} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			account varchar(40) NOT NULL DEFAULT '',
+			post_date date NOT NULL,
+			status varchar(20) NOT NULL DEFAULT 'uus',
+			topic varchar(190) NOT NULL DEFAULT '',
+			body longtext NULL,
+			story varchar(190) NOT NULL DEFAULT '',
+			album_url text NULL,
+			image_ref text NULL,
+			note text NULL,
+			media text NULL,
+			published_at datetime NULL,
+			created_at datetime NOT NULL,
+			updated_at datetime NOT NULL,
+			created_by bigint(20) unsigned NOT NULL DEFAULT 0,
+			PRIMARY KEY  (id),
+			KEY post_date (post_date),
+			KEY account (account)
+			) $c;"
+		);
+		dbDelta(
+			"CREATE TABLE {$t('social_tasks')} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			account varchar(40) NOT NULL DEFAULT '',
+			title varchar(190) NOT NULL DEFAULT '',
+			due_date date NULL,
+			post_date date NULL,
+			need varchar(10) NOT NULL DEFAULT 'must',
+			todo text NULL,
+			format varchar(190) NOT NULL DEFAULT '',
+			done tinyint(1) NOT NULL DEFAULT 0,
+			done_at datetime NULL,
+			created_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			KEY due_date (due_date)
+			) $c;"
+		);
+		self::migrate_social();
+
 		if ( ! get_role( self::ROLE ) ) {
 			add_role( self::ROLE, 'Sasipea töötaja', array( 'read' => true ) );
 		}
@@ -159,5 +202,55 @@ final class Install {
 			update_option( 'sl_seeded', 1, false );
 		}
 		update_option( 'sl_db_version', SL_DB_VERSION );
+	}
+
+	/**
+	 * 0.5.0: vaade Sotsiaalmeedia oli versioonides 0.47.0 ja 0.48.0 broneerimisplugina töölaual (tabelid sb_social_*,
+	 * seade sb_social, roll sb_sotsiaal). Andmed tuuakse siia üle üks kord. Vana tabel kustutatakse ainult siis,
+	 * kui kõik read on kohal; muidu jääb see puutumata ja proovitakse järgmisel korral uuesti.
+	 */
+	private static function migrate_social(): void {
+		global $wpdb;
+		if ( get_option( 'sl_social_moved' ) ) {
+			return;
+		}
+		$ok   = true;
+		$cols = array(
+			'social_posts' => 'id, account, post_date, status, topic, body, story, album_url, image_ref, note, media, published_at, created_at, updated_at, created_by',
+			'social_tasks' => 'id, account, title, due_date, post_date, need, todo, format, done, done_at, created_at',
+		);
+		foreach ( $cols as $name => $list ) {
+			$old = $wpdb->prefix . 'sb_' . $name;
+			$new = self::t( $name );
+			if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $old ) ) ) !== $old ) {
+				continue;
+			}
+			$n_old = (int) $wpdb->get_var( "SELECT COUNT(*) FROM $old" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			if ( $n_old && 0 === (int) $wpdb->get_var( "SELECT COUNT(*) FROM $new" ) ) { // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				$wpdb->query( "INSERT INTO $new ($list) SELECT $list FROM $old" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			}
+			if ( (int) $wpdb->get_var( "SELECT COUNT(*) FROM $new" ) >= $n_old ) { // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				$wpdb->query( "DROP TABLE $old" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			} else {
+				$ok = false;
+			}
+		}
+		$opt = get_option( 'sb_social' );
+		if ( is_array( $opt ) ) {
+			if ( false === get_option( 'sl_social' ) ) {
+				update_option( 'sl_social', $opt, false );
+			}
+			delete_option( 'sb_social' );
+		}
+		// Kellel oli roll "Sotsiaalmeedia" ja kes on lisatööde töötaja, saab siin sama ligipääsu.
+		foreach ( (array) $wpdb->get_results( 'SELECT id, user_id FROM ' . self::t( 'employees' ) . ' WHERE user_id IS NOT NULL', ARRAY_A ) as $e ) {
+			$u = get_userdata( (int) $e['user_id'] );
+			if ( $u && ! empty( $u->caps['sb_sotsiaal'] ) ) { // roll ise võib olla juba eemaldatud, kasutaja küljes on see alles
+				$wpdb->update( self::t( 'employees' ), array( 'social' => 1 ), array( 'id' => (int) $e['id'] ) );
+			}
+		}
+		if ( $ok ) {
+			update_option( 'sl_social_moved', 1, false );
+		}
 	}
 }

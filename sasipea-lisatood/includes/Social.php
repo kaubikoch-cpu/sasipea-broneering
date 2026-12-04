@@ -1,23 +1,20 @@
 <?php
-namespace SB;
+namespace SL;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
  * Sotsiaalmeedia: postituste kalender (Instagram, Facebook) ja nimekiri piltidest, mida on vaja teha.
  *
- * - Postitus on rida tabelis sb_social_posts: konto (nt Fuente), kuupäev, olek, teema, tekst, story pealkiri,
+ * - Postitus on rida tabelis sl_social_posts: konto (nt Fuente), kuupäev, olek, teema, tekst, story pealkiri,
  *   albumi link (nt Fuente SharePoint), vihje, millist pilti kasutada, ja siia üles laaditud failid (meediateegi id-d).
  * - Iga konto juurde käib "ühine lõpp" (lingid ja teemaviited), mis lisatakse kopeerimisel teksti lõppu.
- * - Tabel sb_social_tasks on "Pildid ja videod": mida on vaja pildistada või filmida, tähtaeg ja linnuke "Tehtud".
+ * - Tabel sl_social_tasks on "Pildid ja videod": mida on vaja pildistada või filmida, tähtaeg ja linnuke "Tehtud".
  * - Plugin ise Instagrami ega Facebooki ei postita: siit kopeeritakse tekst ja laaditakse pildid alla.
  */
 final class Social {
 
-	/** Kes vaadet näeb ja muudab: omanik, lehe admin ja roll Sotsiaalmeedia (Roles::SOTSIAAL). */
-	public const CAP = 'sb_social';
-
-	public const OPTION = 'sb_social';
+	public const OPTION = 'sl_social';
 
 	/** Ühe faili ülempiir (pilt 25 MB, video 300 MB); serveri enda piir võib olla väiksem. */
 	private const IMAGE_MAX = 26214400;
@@ -32,14 +29,38 @@ final class Social {
 		'mov|qt'   => 'video/quicktime',
 	);
 
-	public static function init(): void {
-		foreach ( array( 'save', 'delete', 'status', 'media_delete', 'task_save', 'task_toggle', 'task_delete', 'accounts', 'import' ) as $a ) {
-			add_action( 'admin_post_sb_social_' . $a, array( self::class, 'handle_' . $a ) );
+	private const ACTIONS = array( 'save', 'delete', 'status', 'media_delete', 'task_save', 'task_toggle', 'task_delete', 'accounts', 'import' );
+
+	/** Kes vaadet näeb ja muudab: admin ja töötaja, kellele admin on andnud linnukese "Sotsiaalmeedia". */
+	public static function can(): bool {
+		if ( Access::is_admin() ) {
+			return true;
 		}
+		$e = Access::employee();
+		return null !== $e && ! empty( $e['social'] );
+	}
+
+	/** Vormi töötlus: App::handle_post() on nonce'i juba kontrollinud. true, kui tegevus oli selle vaate oma. */
+	public static function handle( string $do ): bool {
+		if ( ! str_starts_with( $do, 'social_' ) || ! in_array( substr( $do, 7 ), self::ACTIONS, true ) ) {
+			return false;
+		}
+		if ( ! self::can() ) {
+			App::flash( 'Sotsiaalmeedia vaatele pole sul ligipääsu.', 'err' );
+			wp_safe_redirect( App::url() );
+			exit;
+		}
+		call_user_func( array( self::class, 'handle_' . substr( $do, 7 ) ) );
+		return true;
 	}
 
 	private static function t( string $n ): string {
-		return Install::table( $n );
+		return Install::t( $n );
+	}
+
+	/** Vormi tekstiväli (nonce on kontrollitud App::handle_post()'is). */
+	private static function p( string $k ): string {
+		return isset( $_POST[ $k ] ) && is_scalar( $_POST[ $k ] ) ? trim( sanitize_text_field( wp_unslash( (string) $_POST[ $k ] ) ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
 	}
 
 	/* ================= Puhtad abifunktsioonid (testitavad) ================= */
@@ -52,19 +73,19 @@ final class Social {
 	public static function statuses(): array {
 		return array(
 			'uus'        => array(
-				'label' => __( 'Kinnitamata', 'sasipea-broneering' ),
+				'label' => __( 'Kinnitamata', 'sasipea-lisatood' ),
 				'tone'  => 'gray',
 			),
 			'kinnitatud' => array(
-				'label' => __( 'Kinnitatud', 'sasipea-broneering' ),
+				'label' => __( 'Kinnitatud', 'sasipea-lisatood' ),
 				'tone'  => 'amber',
 			),
 			'ajastatud'  => array(
-				'label' => __( 'Ajastatud', 'sasipea-broneering' ),
+				'label' => __( 'Ajastatud', 'sasipea-lisatood' ),
 				'tone'  => 'blue',
 			),
 			'avaldatud'  => array(
-				'label' => __( 'Avaldatud', 'sasipea-broneering' ),
+				'label' => __( 'Avaldatud', 'sasipea-lisatood' ),
 				'tone'  => 'green',
 			),
 		);
@@ -367,12 +388,12 @@ final class Social {
 			}
 		}
 		$args = array_filter( array_merge( $keep, $args ), static fn( $v ) => null !== $v && '' !== $v );
-		return add_query_arg( array_map( 'rawurlencode', array_map( 'strval', $args ) ), Admin::url( 'sb-social' ) );
+		return add_query_arg( array_map( 'rawurlencode', array_map( 'strval', $args ) ), App::url( 'sotsiaalmeedia' ) );
 	}
 
 	private static function hidden( string $action ): void {
-		echo '<input type="hidden" name="action" value="' . esc_attr( $action ) . '">';
-		wp_nonce_field( $action );
+		echo '<input type="hidden" name="sl_do" value="' . esc_attr( $action ) . '">';
+		wp_nonce_field( 'sl_action', 'sl_nonce', false );
 		foreach ( array( 'kuu', 'konto' ) as $k ) {
 			if ( isset( $_GET[ $k ] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
 				echo '<input type="hidden" name="back_' . esc_attr( $k ) . '" value="' . esc_attr( sanitize_text_field( wp_unslash( $_GET[ $k ] ) ) ) . '">'; // phpcs:ignore WordPress.Security.NonceVerification
@@ -386,11 +407,11 @@ final class Social {
 	}
 
 	public static function page(): void {
-		if ( ! current_user_can( self::CAP ) ) {
+		if ( ! self::can() ) {
 			return;
 		}
-		echo '<link rel="stylesheet" href="' . esc_url( SB_URL . 'assets/css/social.css?ver=' . SB_VERSION ) . '">'; // phpcs:ignore WordPress.WP.EnqueuedResources -- vaade joonistatakse ka töölaual ilma wp_head-ita.
-		echo '<div class="wrap sb-social">';
+		echo '<link rel="stylesheet" href="' . esc_url( SL_URL . 'assets/social.css?v=' . SL_VERSION ) . '">'; // phpcs:ignore WordPress.WP.EnqueuedResources -- leht joonistatakse ilma wp_head-ita.
+		echo '<div class="sb-social">';
 		$open = isset( $_GET['postitus'] ) ? sanitize_key( wp_unslash( $_GET['postitus'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
 		if ( 'uus' === $open ) {
 			self::page_post( null );
@@ -401,17 +422,6 @@ final class Social {
 		}
 		echo '</div>';
 		self::script();
-	}
-
-	private static function notices(): void {
-		Admin::notice();
-		if ( isset( $_GET['sb_imported'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
-			/* translators: 1: imported rows, 2: skipped rows */
-			echo '<div class="notice notice-success"><p>' . esc_html( sprintf( __( 'Tabelist lisatud %1$d rida, vahele jäetud %2$d (juba olemas või ilma kuupäevata).', 'sasipea-broneering' ), (int) $_GET['sb_imported'], (int) ( $_GET['sb_skipped'] ?? 0 ) ) ) . '</p></div>'; // phpcs:ignore WordPress.Security.NonceVerification
-		}
-		if ( isset( $_GET['sb_removed'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
-			echo '<div class="notice notice-success"><p>' . esc_html__( 'Kustutatud.', 'sasipea-broneering' ) . '</p></div>';
-		}
 	}
 
 	private static function page_calendar(): void {
@@ -431,13 +441,12 @@ final class Social {
 			}
 		}
 
-		echo '<div class="sb-so-head"><h1>' . esc_html__( 'Sotsiaalmeedia', 'sasipea-broneering' ) . '</h1>';
-		echo '<a class="button button-primary" href="' . esc_url( self::link( array( 'postitus' => 'uus' ) ) ) . '">' . esc_html__( 'Lisa postitus', 'sasipea-broneering' ) . '</a></div>';
-		self::notices();
+		echo '<div class="sb-so-head"><h1>' . esc_html__( 'Sotsiaalmeedia', 'sasipea-lisatood' ) . '</h1>';
+		echo '<a class="sl-btn sl-primary" href="' . esc_url( self::link( array( 'postitus' => 'uus' ) ) ) . '">' . esc_html__( 'Lisa postitus', 'sasipea-lisatood' ) . '</a></div>';
 
 		// Konto valik.
-		echo '<nav class="sb-so-tabs" aria-label="' . esc_attr__( 'Konto', 'sasipea-broneering' ) . '">';
-		echo '<a href="' . esc_url( self::link( array( 'konto' => null ) ) ) . '"' . ( '' === $account ? ' class="is-current" aria-current="true"' : '' ) . '>' . esc_html__( 'Kõik kontod', 'sasipea-broneering' ) . '</a>';
+		echo '<nav class="sb-so-tabs" aria-label="' . esc_attr__( 'Konto', 'sasipea-lisatood' ) . '">';
+		echo '<a href="' . esc_url( self::link( array( 'konto' => null ) ) ) . '"' . ( '' === $account ? ' class="is-current" aria-current="true"' : '' ) . '>' . esc_html__( 'Kõik kontod', 'sasipea-lisatood' ) . '</a>';
 		foreach ( $accounts as $key => $a ) {
 			echo '<a href="' . esc_url( self::link( array( 'konto' => $key ) ) ) . '"' . ( $key === $account ? ' class="is-current" aria-current="true"' : '' ) . '>' . esc_html( $a['name'] ) . '</a>';
 		}
@@ -445,16 +454,16 @@ final class Social {
 
 		// Järgmisena üles laadida: hilinenud ja lähimad tegemata postitused.
 		$queue = self::queue( $account, 6 );
-		echo '<section class="sb-so-next" aria-label="' . esc_attr__( 'Järgmisena üles laadida', 'sasipea-broneering' ) . '"><h2>' . esc_html__( 'Järgmisena üles laadida', 'sasipea-broneering' ) . '</h2>';
+		echo '<section class="sb-so-next" aria-label="' . esc_attr__( 'Järgmisena üles laadida', 'sasipea-lisatood' ) . '"><h2>' . esc_html__( 'Järgmisena üles laadida', 'sasipea-lisatood' ) . '</h2>';
 		if ( ! $queue ) {
-			echo '<p class="sb-so-empty">' . esc_html__( 'Kõik postitused on avaldatud. Lisa uus postitus või impordi tabel lehe lõpus.', 'sasipea-broneering' ) . '</p>';
+			echo '<p class="sb-so-empty">' . esc_html__( 'Kõik postitused on avaldatud. Lisa uus postitus või impordi tabel lehe lõpus.', 'sasipea-lisatood' ) . '</p>';
 		} else {
 			echo '<div class="sb-so-cards">';
 			foreach ( $queue as $p ) {
 				$late  = self::is_late( $p['post_date'], $p['status'], $today );
 				$media = count( self::ids( (string) $p['media'] ) );
 				echo '<a class="sb-so-card' . ( $late ? ' is-late' : '' ) . ( $p['post_date'] === $today ? ' is-today' : '' ) . '" href="' . esc_url( self::link( array( 'postitus' => $p['id'] ) ) ) . '">';
-				echo '<span class="sb-so-card-date">' . esc_html( $p['post_date'] === $today ? __( 'Täna', 'sasipea-broneering' ) : self::day_label( $p['post_date'] ) ) . ( $late ? ' · ' . esc_html__( 'hilinenud', 'sasipea-broneering' ) : '' ) . '</span>';
+				echo '<span class="sb-so-card-date">' . esc_html( $p['post_date'] === $today ? __( 'Täna', 'sasipea-lisatood' ) : self::day_label( $p['post_date'] ) ) . ( $late ? ' · ' . esc_html__( 'hilinenud', 'sasipea-lisatood' ) : '' ) . '</span>';
 				echo '<strong>' . esc_html( $p['topic'] ) . '</strong>';
 				echo '<span class="sb-so-card-meta">' . self::badge( self::norm_status( $p['status'] ) ); // phpcs:ignore WordPress.Security.EscapeOutput -- badge() escape'ib ise.
 				if ( '' === $account ) {
@@ -462,13 +471,13 @@ final class Social {
 				}
 				if ( $media ) {
 					/* translators: %d: number of files */
-					echo '<span>' . esc_html( sprintf( _n( '%d fail', '%d faili', $media, 'sasipea-broneering' ), $media ) ) . '</span>';
+					echo '<span>' . esc_html( sprintf( _n( '%d fail', '%d faili', $media, 'sasipea-lisatood' ), $media ) ) . '</span>';
 				} elseif ( '' !== (string) $p['album_url'] ) {
-					echo '<span>' . esc_html__( 'albumi link', 'sasipea-broneering' ) . '</span>';
+					echo '<span>' . esc_html__( 'albumi link', 'sasipea-lisatood' ) . '</span>';
 				} elseif ( '' !== (string) $p['image_ref'] ) {
-					echo '<span>' . esc_html__( 'pilt albumist', 'sasipea-broneering' ) . '</span>';
+					echo '<span>' . esc_html__( 'pilt albumist', 'sasipea-lisatood' ) . '</span>';
 				} else {
-					echo '<span class="sb-so-miss">' . esc_html__( 'pilt puudu', 'sasipea-broneering' ) . '</span>';
+					echo '<span class="sb-so-miss">' . esc_html__( 'pilt puudu', 'sasipea-lisatood' ) . '</span>';
 				}
 				echo '</span></a>';
 			}
@@ -477,11 +486,11 @@ final class Social {
 		echo '</section>';
 
 		// Kuu kalender.
-		echo '<div class="sb-so-monthbar"><a class="button" href="' . esc_url( self::link( array( 'kuu' => self::shift_month( $ym, -1 ) ) ) ) . '" aria-label="' . esc_attr__( 'Eelmine kuu', 'sasipea-broneering' ) . '">‹</a>';
+		echo '<div class="sb-so-monthbar"><a class="sl-btn" href="' . esc_url( self::link( array( 'kuu' => self::shift_month( $ym, -1 ) ) ) ) . '" aria-label="' . esc_attr__( 'Eelmine kuu', 'sasipea-lisatood' ) . '">‹</a>';
 		echo '<h2>' . esc_html( self::month_label( $ym ) ) . '</h2>';
-		echo '<a class="button" href="' . esc_url( self::link( array( 'kuu' => self::shift_month( $ym, 1 ) ) ) ) . '" aria-label="' . esc_attr__( 'Järgmine kuu', 'sasipea-broneering' ) . '">›</a>';
+		echo '<a class="sl-btn" href="' . esc_url( self::link( array( 'kuu' => self::shift_month( $ym, 1 ) ) ) ) . '" aria-label="' . esc_attr__( 'Järgmine kuu', 'sasipea-lisatood' ) . '">›</a>';
 		if ( substr( $today, 0, 7 ) !== $ym ) {
-			echo '<a class="button" href="' . esc_url( self::link( array( 'kuu' => null ) ) ) . '">' . esc_html__( 'Täna', 'sasipea-broneering' ) . '</a>';
+			echo '<a class="sl-btn" href="' . esc_url( self::link( array( 'kuu' => null ) ) ) . '">' . esc_html__( 'Täna', 'sasipea-lisatood' ) . '</a>';
 		}
 		echo '<span class="sb-so-legend">';
 		foreach ( self::statuses() as $key => $s ) {
@@ -500,11 +509,11 @@ final class Social {
 				$list = $by_day[ $day['date'] ] ?? array();
 				$cls  = ( $day['in'] ? '' : ' is-out' ) . ( $day['date'] === $today ? ' is-today' : '' ) . ( $list ? ' has-posts' : '' );
 				echo '<div class="sb-so-day' . esc_attr( $cls ) . '" role="cell"><div class="sb-so-daynum"><span>' . esc_html( (string) (int) substr( $day['date'], 8, 2 ) ) . '<small> ' . esc_html( self::day_label( $day['date'] ) ) . '</small></span>';
-				echo '<a class="sb-so-add" href="' . esc_url( self::link( array( 'postitus' => 'uus', 'kp' => $day['date'] ) ) ) . '" aria-label="' . esc_attr( sprintf( /* translators: %s: date */ __( 'Lisa postitus: %s', 'sasipea-broneering' ), self::day_label( $day['date'] ) ) ) . '">+</a></div>';
+				echo '<a class="sb-so-add" href="' . esc_url( self::link( array( 'postitus' => 'uus', 'kp' => $day['date'] ) ) ) . '" aria-label="' . esc_attr( sprintf( /* translators: %s: date */ __( 'Lisa postitus: %s', 'sasipea-lisatood' ), self::day_label( $day['date'] ) ) ) . '">+</a></div>';
 				foreach ( $list as $p ) {
 					$st   = self::norm_status( $p['status'] );
 					$late = self::is_late( $p['post_date'], $st, $today );
-					echo '<a class="sb-so-chip is-' . esc_attr( self::statuses()[ $st ]['tone'] ) . ( $late ? ' is-late' : '' ) . '" href="' . esc_url( self::link( array( 'postitus' => $p['id'] ) ) ) . '" title="' . esc_attr( self::statuses()[ $st ]['label'] . ( $late ? ' · ' . __( 'hilinenud', 'sasipea-broneering' ) : '' ) ) . '">';
+					echo '<a class="sb-so-chip is-' . esc_attr( self::statuses()[ $st ]['tone'] ) . ( $late ? ' is-late' : '' ) . '" href="' . esc_url( self::link( array( 'postitus' => $p['id'] ) ) ) . '" title="' . esc_attr( self::statuses()[ $st ]['label'] . ( $late ? ' · ' . __( 'hilinenud', 'sasipea-lisatood' ) : '' ) ) . '">';
 					echo '<span class="sb-so-chip-t">' . esc_html( $p['topic'] ) . '</span><small>' . esc_html( ( '' === $account ? ( $accounts[ $p['account'] ]['name'] ?? $p['account'] ) . ' · ' : '' ) . self::statuses()[ $st ]['label'] ) . '</small></a>';
 				}
 				echo '</div>';
@@ -522,9 +531,9 @@ final class Social {
 	private static function section_tasks( string $account, array $accounts, string $today ): void {
 		$tasks = self::tasks( $account );
 		$edit  = isset( $_GET['ulesanne'] ) ? (int) $_GET['ulesanne'] : 0; // phpcs:ignore WordPress.Security.NonceVerification
-		$url   = esc_url( admin_url( 'admin-post.php' ) );
-		echo '<h2 id="pildid">' . esc_html__( 'Pildid ja videod', 'sasipea-broneering' ) . '</h2>';
-		echo '<p class="description">' . esc_html__( 'Mida on vaja pildistada või filmida ja mis ajaks. Kui materjal on olemas, märgi rida tehtuks.', 'sasipea-broneering' ) . '</p>';
+		$url   = esc_url( App::base() );
+		echo '<h2 id="pildid">' . esc_html__( 'Pildid ja videod', 'sasipea-lisatood' ) . '</h2>';
+		echo '<p class="sl-muted">' . esc_html__( 'Mida on vaja pildistada või filmida ja mis ajaks. Kui materjal on olemas, märgi rida tehtuks.', 'sasipea-lisatood' ) . '</p>';
 		$current = null;
 		if ( $tasks ) {
 			echo '<ul class="sb-so-tasks">';
@@ -535,10 +544,10 @@ final class Social {
 				$late = ! $t['done'] && $t['due_date'] && $t['due_date'] < $today;
 				echo '<li class="' . ( $t['done'] ? 'is-done' : '' ) . ( $late ? ' is-late' : '' ) . '">';
 				echo '<form method="post" action="' . $url . '">'; // phpcs:ignore WordPress.Security.EscapeOutput -- esc_url() ülal.
-				self::hidden( 'sb_social_task_toggle' );
-				echo '<input type="hidden" name="id" value="' . (int) $t['id'] . '"><button type="submit" class="sb-so-check" aria-pressed="' . ( $t['done'] ? 'true' : 'false' ) . '" aria-label="' . esc_attr( $t['done'] ? __( 'Märgi tegemata', 'sasipea-broneering' ) : __( 'Märgi tehtuks', 'sasipea-broneering' ) ) . '">' . ( $t['done'] ? '✓' : '' ) . '</button></form>';
+				self::hidden( 'social_task_toggle' );
+				echo '<input type="hidden" name="id" value="' . (int) $t['id'] . '"><button type="submit" class="sb-so-check" aria-pressed="' . ( $t['done'] ? 'true' : 'false' ) . '" aria-label="' . esc_attr( $t['done'] ? __( 'Märgi tegemata', 'sasipea-lisatood' ) : __( 'Märgi tehtuks', 'sasipea-lisatood' ) ) . '">' . ( $t['done'] ? '✓' : '' ) . '</button></form>';
 				echo '<div class="sb-so-task"><strong>' . esc_html( $t['title'] ) . '</strong> ';
-				echo '<span class="sb-so-badge is-' . ( 'must' === $t['need'] ? 'amber' : 'gray' ) . '">' . esc_html( 'must' === $t['need'] ? __( 'Kindlasti', 'sasipea-broneering' ) : __( 'Hea, kui jõuab', 'sasipea-broneering' ) ) . '</span>';
+				echo '<span class="sb-so-badge is-' . ( 'must' === $t['need'] ? 'amber' : 'gray' ) . '">' . esc_html( 'must' === $t['need'] ? __( 'Kindlasti', 'sasipea-lisatood' ) : __( 'Hea, kui jõuab', 'sasipea-lisatood' ) ) . '</span>';
 				if ( '' === $account ) {
 					echo ' <span class="sb-so-muted">' . esc_html( $accounts[ $t['account'] ]['name'] ?? $t['account'] ) . '</span>';
 				}
@@ -547,46 +556,46 @@ final class Social {
 				}
 				$meta = array();
 				if ( $t['due_date'] ) {
-					$meta[] = ( $late ? __( 'Tähtaeg möödas', 'sasipea-broneering' ) : __( 'Tähtaeg', 'sasipea-broneering' ) ) . ' ' . self::day_label( $t['due_date'], true );
+					$meta[] = ( $late ? __( 'Tähtaeg möödas', 'sasipea-lisatood' ) : __( 'Tähtaeg', 'sasipea-lisatood' ) ) . ' ' . self::day_label( $t['due_date'], true );
 				}
 				if ( $t['post_date'] ) {
-					$meta[] = __( 'postitus', 'sasipea-broneering' ) . ' ' . self::day_label( $t['post_date'] );
+					$meta[] = __( 'postitus', 'sasipea-lisatood' ) . ' ' . self::day_label( $t['post_date'] );
 				}
 				if ( '' !== (string) $t['format'] ) {
 					$meta[] = $t['format'];
 				}
 				echo '<small>' . esc_html( implode( ' · ', $meta ) ) . '</small></div>';
-				echo '<a class="button button-small" href="' . esc_url( self::link( array( 'ulesanne' => $t['id'] ) ) . '#pildid-vorm' ) . '">' . esc_html__( 'Muuda', 'sasipea-broneering' ) . '</a></li>';
+				echo '<a class="sl-btn sl-small" href="' . esc_url( self::link( array( 'ulesanne' => $t['id'] ) ) . '#pildid-vorm' ) . '">' . esc_html__( 'Muuda', 'sasipea-lisatood' ) . '</a></li>';
 			}
 			echo '</ul>';
 		}
 
-		echo '<details class="sb-so-box" id="pildid-vorm"' . ( $current ? ' open' : '' ) . '><summary>' . esc_html( $current ? __( 'Muuda rida', 'sasipea-broneering' ) : __( 'Lisa rida', 'sasipea-broneering' ) ) . '</summary>';
+		echo '<details class="sb-so-box" id="pildid-vorm"' . ( $current ? ' open' : '' ) . '><summary>' . esc_html( $current ? __( 'Muuda rida', 'sasipea-lisatood' ) : __( 'Lisa rida', 'sasipea-lisatood' ) ) . '</summary>';
 		echo '<form method="post" action="' . $url . '" class="sb-so-form">'; // phpcs:ignore WordPress.Security.EscapeOutput
-		self::hidden( 'sb_social_task_save' );
+		self::hidden( 'social_task_save' );
 		echo '<input type="hidden" name="id" value="' . (int) ( $current['id'] ?? 0 ) . '">';
-		echo '<label class="is-wide">' . esc_html__( 'Postitus või teema', 'sasipea-broneering' ) . '<input type="text" name="title" required maxlength="190" value="' . esc_attr( $current['title'] ?? '' ) . '"></label>';
+		echo '<label class="is-wide">' . esc_html__( 'Postitus või teema', 'sasipea-lisatood' ) . '<input type="text" name="title" required maxlength="190" value="' . esc_attr( $current['title'] ?? '' ) . '"></label>';
 		self::field_account( $accounts, $current['account'] ?? $account );
-		echo '<label>' . esc_html__( 'Tähtaeg', 'sasipea-broneering' ) . '<input type="date" name="due_date" value="' . esc_attr( $current['due_date'] ?? '' ) . '"></label>';
-		echo '<label>' . esc_html__( 'Postituse kuupäev', 'sasipea-broneering' ) . '<input type="date" name="post_date" value="' . esc_attr( $current['post_date'] ?? '' ) . '"></label>';
-		echo '<label>' . esc_html__( 'Vajalikkus', 'sasipea-broneering' ) . '<select name="need"><option value="must"' . selected( $current['need'] ?? 'must', 'must', false ) . '>' . esc_html__( 'Kindlasti', 'sasipea-broneering' ) . '</option><option value="nice"' . selected( $current['need'] ?? '', 'nice', false ) . '>' . esc_html__( 'Hea, kui jõuab', 'sasipea-broneering' ) . '</option></select></label>';
-		echo '<label>' . esc_html__( 'Formaat', 'sasipea-broneering' ) . '<input type="text" name="format" maxlength="190" placeholder="' . esc_attr__( 'nt video 9:16, fotod 4:5', 'sasipea-broneering' ) . '" value="' . esc_attr( $current['format'] ?? '' ) . '"></label>';
-		echo '<label class="is-wide">' . esc_html__( 'Mida teha', 'sasipea-broneering' ) . '<textarea name="todo" rows="3">' . esc_textarea( $current['todo'] ?? '' ) . '</textarea></label>';
-		echo '<p class="is-wide"><button type="submit" class="button button-primary">' . esc_html__( 'Salvesta', 'sasipea-broneering' ) . '</button>';
+		echo '<label>' . esc_html__( 'Tähtaeg', 'sasipea-lisatood' ) . '<input type="date" name="due_date" value="' . esc_attr( $current['due_date'] ?? '' ) . '"></label>';
+		echo '<label>' . esc_html__( 'Postituse kuupäev', 'sasipea-lisatood' ) . '<input type="date" name="post_date" value="' . esc_attr( $current['post_date'] ?? '' ) . '"></label>';
+		echo '<label>' . esc_html__( 'Vajalikkus', 'sasipea-lisatood' ) . '<select name="need"><option value="must"' . selected( $current['need'] ?? 'must', 'must', false ) . '>' . esc_html__( 'Kindlasti', 'sasipea-lisatood' ) . '</option><option value="nice"' . selected( $current['need'] ?? '', 'nice', false ) . '>' . esc_html__( 'Hea, kui jõuab', 'sasipea-lisatood' ) . '</option></select></label>';
+		echo '<label>' . esc_html__( 'Formaat', 'sasipea-lisatood' ) . '<input type="text" name="format" maxlength="190" placeholder="' . esc_attr__( 'nt video 9:16, fotod 4:5', 'sasipea-lisatood' ) . '" value="' . esc_attr( $current['format'] ?? '' ) . '"></label>';
+		echo '<label class="is-wide">' . esc_html__( 'Mida teha', 'sasipea-lisatood' ) . '<textarea name="todo" rows="3">' . esc_textarea( $current['todo'] ?? '' ) . '</textarea></label>';
+		echo '<p class="is-wide"><button type="submit" class="sl-btn sl-primary">' . esc_html__( 'Salvesta', 'sasipea-lisatood' ) . '</button>';
 		if ( $current ) {
-			echo ' <a class="button" href="' . esc_url( self::link() . '#pildid' ) . '">' . esc_html__( 'Loobu', 'sasipea-broneering' ) . '</a>';
+			echo ' <a class="sl-btn" href="' . esc_url( self::link() . '#pildid' ) . '">' . esc_html__( 'Loobu', 'sasipea-lisatood' ) . '</a>';
 		}
 		echo '</p></form>';
 		if ( $current ) {
-			echo '<form method="post" action="' . $url . '" onsubmit="return confirm(\'' . esc_js( __( 'Kustutan selle rea?', 'sasipea-broneering' ) ) . '\')">'; // phpcs:ignore WordPress.Security.EscapeOutput
-			self::hidden( 'sb_social_task_delete' );
-			echo '<input type="hidden" name="id" value="' . (int) $current['id'] . '"><button type="submit" class="button button-link-delete">' . esc_html__( 'Kustuta rida', 'sasipea-broneering' ) . '</button></form>';
+			echo '<form method="post" action="' . $url . '" onsubmit="return confirm(\'' . esc_js( __( 'Kustutan selle rea?', 'sasipea-lisatood' ) ) . '\')">'; // phpcs:ignore WordPress.Security.EscapeOutput
+			self::hidden( 'social_task_delete' );
+			echo '<input type="hidden" name="id" value="' . (int) $current['id'] . '"><button type="submit" class="sl-link sb-so-del">' . esc_html__( 'Kustuta rida', 'sasipea-lisatood' ) . '</button></form>';
 		}
 		echo '</details>';
 	}
 
 	private static function field_account( array $accounts, string $value ): void {
-		echo '<label>' . esc_html__( 'Konto', 'sasipea-broneering' ) . '<select name="account">';
+		echo '<label>' . esc_html__( 'Konto', 'sasipea-lisatood' ) . '<select name="account">';
 		foreach ( $accounts as $key => $a ) {
 			echo '<option value="' . esc_attr( $key ) . '"' . selected( $value, $key, false ) . '>' . esc_html( $a['name'] ) . '</option>';
 		}
@@ -596,29 +605,29 @@ final class Social {
 	/* ---------- Seadistus: kontod, ühine lõpp, import ---------- */
 
 	private static function section_setup( string $account, array $accounts ): void {
-		$url = esc_url( admin_url( 'admin-post.php' ) );
-		echo '<h2>' . esc_html__( 'Seadistus', 'sasipea-broneering' ) . '</h2>';
-		echo '<details class="sb-so-box"><summary>' . esc_html__( 'Kontod ja ühine lõpp', 'sasipea-broneering' ) . '</summary>';
-		echo '<p class="description">' . esc_html__( 'Ühine lõpp (lingid ja teemaviited) lisatakse selle konto iga postituse teksti lõppu, kui vajutad „Kopeeri tekst“. Muuda seda siin ühe korra.', 'sasipea-broneering' ) . '</p>';
+		$url = esc_url( App::base() );
+		echo '<h2>' . esc_html__( 'Seadistus', 'sasipea-lisatood' ) . '</h2>';
+		echo '<details class="sb-so-box"><summary>' . esc_html__( 'Kontod ja ühine lõpp', 'sasipea-lisatood' ) . '</summary>';
+		echo '<p class="sl-muted">' . esc_html__( 'Ühine lõpp (lingid ja teemaviited) lisatakse selle konto iga postituse teksti lõppu, kui vajutad „Kopeeri tekst“. Muuda seda siin ühe korra.', 'sasipea-lisatood' ) . '</p>';
 		echo '<form method="post" action="' . $url . '" class="sb-so-accounts">'; // phpcs:ignore WordPress.Security.EscapeOutput
-		self::hidden( 'sb_social_accounts' );
+		self::hidden( 'social_accounts' );
 		$i = 0;
 		foreach ( array_merge( $accounts, array( '' => array( 'name' => '', 'footer' => '' ) ) ) as $key => $a ) {
 			echo '<fieldset><input type="hidden" name="acc[' . (int) $i . '][key]" value="' . esc_attr( (string) $key ) . '">';
-			echo '<label>' . esc_html( '' === $key ? __( 'Uus konto', 'sasipea-broneering' ) : __( 'Konto nimi', 'sasipea-broneering' ) ) . '<input type="text" name="acc[' . (int) $i . '][name]" maxlength="40" value="' . esc_attr( $a['name'] ) . '"></label>';
-			echo '<label>' . esc_html__( 'Ühine lõpp', 'sasipea-broneering' ) . '<textarea name="acc[' . (int) $i . '][footer]" rows="3">' . esc_textarea( $a['footer'] ) . '</textarea></label></fieldset>';
+			echo '<label>' . esc_html( '' === $key ? __( 'Uus konto', 'sasipea-lisatood' ) : __( 'Konto nimi', 'sasipea-lisatood' ) ) . '<input type="text" name="acc[' . (int) $i . '][name]" maxlength="40" value="' . esc_attr( $a['name'] ) . '"></label>';
+			echo '<label>' . esc_html__( 'Ühine lõpp', 'sasipea-lisatood' ) . '<textarea name="acc[' . (int) $i . '][footer]" rows="3">' . esc_textarea( $a['footer'] ) . '</textarea></label></fieldset>';
 			++$i;
 		}
-		echo '<p class="description">' . esc_html__( 'Konto eemaldamiseks jäta nimi tühjaks. Selle konto postitused jäävad alles.', 'sasipea-broneering' ) . '</p>';
-		echo '<p><button type="submit" class="button button-primary">' . esc_html__( 'Salvesta kontod', 'sasipea-broneering' ) . '</button></p></form></details>';
+		echo '<p class="sl-muted">' . esc_html__( 'Konto eemaldamiseks jäta nimi tühjaks. Selle konto postitused jäävad alles.', 'sasipea-lisatood' ) . '</p>';
+		echo '<p><button type="submit" class="sl-btn sl-primary">' . esc_html__( 'Salvesta kontod', 'sasipea-lisatood' ) . '</button></p></form></details>';
 
-		echo '<details class="sb-so-box"><summary>' . esc_html__( 'Impordi tabelist (CSV)', 'sasipea-broneering' ) . '</summary>';
-		echo '<p class="description">' . esc_html__( 'Laadi postituste kalender alla CSV-failina ja vali see siin. Veerud: Kuupäev, Olek, Teema, Postituse tekst, Pilt, Story pealkiri, Märkus (lisaks võib olla Album). Tabel päisega Tähtaeg, Postituse kuupäev, Postitus, Vajalikkus, Mida teha, Formaat läheb nimekirja „Pildid ja videod“. Juba olemas olevaid ridu (sama konto, kuupäev ja teema) teist korda ei lisata.', 'sasipea-broneering' ) . '</p>';
+		echo '<details class="sb-so-box"><summary>' . esc_html__( 'Impordi tabelist (CSV)', 'sasipea-lisatood' ) . '</summary>';
+		echo '<p class="sl-muted">' . esc_html__( 'Laadi postituste kalender alla CSV-failina ja vali see siin. Veerud: Kuupäev, Olek, Teema, Postituse tekst, Pilt, Story pealkiri, Märkus (lisaks võib olla Album). Tabel päisega Tähtaeg, Postituse kuupäev, Postitus, Vajalikkus, Mida teha, Formaat läheb nimekirja „Pildid ja videod“. Juba olemas olevaid ridu (sama konto, kuupäev ja teema) teist korda ei lisata.', 'sasipea-lisatood' ) . '</p>';
 		echo '<form method="post" action="' . $url . '" enctype="multipart/form-data" class="sb-so-form">'; // phpcs:ignore WordPress.Security.EscapeOutput
-		self::hidden( 'sb_social_import' );
+		self::hidden( 'social_import' );
 		self::field_account( $accounts, $account );
-		echo '<label>' . esc_html__( 'CSV-fail', 'sasipea-broneering' ) . '<input type="file" name="csv" accept=".csv,text/csv" required></label>';
-		echo '<p class="is-wide"><button type="submit" class="button button-primary">' . esc_html__( 'Impordi', 'sasipea-broneering' ) . '</button></p></form></details>';
+		echo '<label>' . esc_html__( 'CSV-fail', 'sasipea-lisatood' ) . '<input type="file" name="csv" accept=".csv,text/csv" required></label>';
+		echo '<p class="is-wide"><button type="submit" class="sl-btn sl-primary">' . esc_html__( 'Impordi', 'sasipea-lisatood' ) . '</button></p></form></details>';
 	}
 
 	/* ---------- Postituse kaart ---------- */
@@ -626,7 +635,7 @@ final class Social {
 	private static function page_post( ?array $p ): void {
 		$accounts = self::accounts();
 		$today    = self::today();
-		$url      = esc_url( admin_url( 'admin-post.php' ) );
+		$url      = esc_url( App::base() );
 		$new      = null === $p;
 		$konto    = isset( $_GET['konto'] ) ? sanitize_key( wp_unslash( $_GET['konto'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
 		$kp       = self::parse_date( isset( $_GET['kp'] ) ? sanitize_text_field( wp_unslash( $_GET['kp'] ) ) : '' ); // phpcs:ignore WordPress.Security.NonceVerification
@@ -650,59 +659,58 @@ final class Social {
 		$full   = self::compose( (string) $p['body'], $footer );
 		$media  = self::ids( (string) $p['media'] );
 
-		echo '<p class="sb-so-back"><a href="' . esc_url( self::link( array( 'kuu' => $new ? null : substr( (string) $p['post_date'], 0, 7 ) ) ) ) . '">← ' . esc_html__( 'Kalender', 'sasipea-broneering' ) . '</a></p>';
-		echo '<div class="sb-so-head"><h1>' . esc_html( $new ? __( 'Uus postitus', 'sasipea-broneering' ) : $p['topic'] ) . '</h1>';
+		echo '<p class="sb-so-back"><a href="' . esc_url( self::link( array( 'kuu' => $new ? null : substr( (string) $p['post_date'], 0, 7 ) ) ) ) . '">← ' . esc_html__( 'Kalender', 'sasipea-lisatood' ) . '</a></p>';
+		echo '<div class="sb-so-head"><h1>' . esc_html( $new ? __( 'Uus postitus', 'sasipea-lisatood' ) : $p['topic'] ) . '</h1>';
 		if ( ! $new ) {
-			echo '<span>' . self::badge( $status ) . ( self::is_late( $p['post_date'], $status, $today ) ? ' <span class="sb-so-badge is-red">' . esc_html__( 'Hilinenud', 'sasipea-broneering' ) . '</span>' : '' ) . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput
+			echo '<span>' . self::badge( $status ) . ( self::is_late( $p['post_date'], $status, $today ) ? ' <span class="sb-so-badge is-red">' . esc_html__( 'Hilinenud', 'sasipea-lisatood' ) . '</span>' : '' ) . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput
 		}
 		echo '</div>';
-		self::notices();
 
 		echo '<div class="sb-so-cols">';
 
 		// Vasak pool: andmed.
 		echo '<form method="post" action="' . $url . '" enctype="multipart/form-data" class="sb-so-form sb-so-edit">'; // phpcs:ignore WordPress.Security.EscapeOutput
-		self::hidden( 'sb_social_save' );
+		self::hidden( 'social_save' );
 		echo '<input type="hidden" name="id" value="' . (int) $p['id'] . '">';
-		echo '<label>' . esc_html__( 'Kuupäev', 'sasipea-broneering' ) . '<input type="date" name="post_date" required value="' . esc_attr( $p['post_date'] ) . '"></label>';
+		echo '<label>' . esc_html__( 'Kuupäev', 'sasipea-lisatood' ) . '<input type="date" name="post_date" required value="' . esc_attr( $p['post_date'] ) . '"></label>';
 		self::field_account( $accounts, (string) $p['account'] );
-		echo '<label>' . esc_html__( 'Olek', 'sasipea-broneering' ) . '<select name="status">';
+		echo '<label>' . esc_html__( 'Olek', 'sasipea-lisatood' ) . '<select name="status">';
 		foreach ( self::statuses() as $key => $s ) {
 			echo '<option value="' . esc_attr( $key ) . '"' . selected( $status, $key, false ) . '>' . esc_html( $s['label'] ) . '</option>';
 		}
 		echo '</select></label>';
-		echo '<label class="is-wide">' . esc_html__( 'Teema', 'sasipea-broneering' ) . '<input type="text" name="topic" required maxlength="190" value="' . esc_attr( $p['topic'] ) . '"></label>';
-		echo '<label class="is-wide">' . esc_html__( 'Postituse tekst (Instagram ja Facebook)', 'sasipea-broneering' ) . '<textarea name="body" rows="11">' . esc_textarea( $p['body'] ) . '</textarea><small>' . esc_html__( 'Ühist lõppu (lingid ja teemaviited) siia ei kirjuta, see lisatakse kopeerimisel ise.', 'sasipea-broneering' ) . '</small></label>';
-		echo '<label class="is-wide">' . esc_html__( 'Story pealkiri', 'sasipea-broneering' ) . '<input type="text" name="story" maxlength="190" value="' . esc_attr( $p['story'] ) . '"></label>';
-		echo '<label class="is-wide">' . esc_html__( 'Albumi link', 'sasipea-broneering' ) . '<input type="url" name="album_url" maxlength="1000" placeholder="https://" value="' . esc_attr( $p['album_url'] ) . '"><small>' . esc_html__( 'Kaust või album, kus pildid asuvad (nt Fuente SharePoint, Google Drive).', 'sasipea-broneering' ) . '</small></label>';
-		echo '<label class="is-wide">' . esc_html__( 'Milline pilt', 'sasipea-broneering' ) . '<input type="text" name="image_ref" maxlength="500" placeholder="' . esc_attr__( 'nt 1. Product Photos › Moisture_Shampoo_250ml_1', 'sasipea-broneering' ) . '" value="' . esc_attr( $p['image_ref'] ) . '"></label>';
+		echo '<label class="is-wide">' . esc_html__( 'Teema', 'sasipea-lisatood' ) . '<input type="text" name="topic" required maxlength="190" value="' . esc_attr( $p['topic'] ) . '"></label>';
+		echo '<label class="is-wide">' . esc_html__( 'Postituse tekst (Instagram ja Facebook)', 'sasipea-lisatood' ) . '<textarea name="body" rows="11">' . esc_textarea( $p['body'] ) . '</textarea><small>' . esc_html__( 'Ühist lõppu (lingid ja teemaviited) siia ei kirjuta, see lisatakse kopeerimisel ise.', 'sasipea-lisatood' ) . '</small></label>';
+		echo '<label class="is-wide">' . esc_html__( 'Story pealkiri', 'sasipea-lisatood' ) . '<input type="text" name="story" maxlength="190" value="' . esc_attr( $p['story'] ) . '"></label>';
+		echo '<label class="is-wide">' . esc_html__( 'Albumi link', 'sasipea-lisatood' ) . '<input type="url" name="album_url" maxlength="1000" placeholder="https://" value="' . esc_attr( $p['album_url'] ) . '"><small>' . esc_html__( 'Kaust või album, kus pildid asuvad (nt Fuente SharePoint, Google Drive).', 'sasipea-lisatood' ) . '</small></label>';
+		echo '<label class="is-wide">' . esc_html__( 'Milline pilt', 'sasipea-lisatood' ) . '<input type="text" name="image_ref" maxlength="500" placeholder="' . esc_attr__( 'nt 1. Product Photos › Moisture_Shampoo_250ml_1', 'sasipea-lisatood' ) . '" value="' . esc_attr( $p['image_ref'] ) . '"></label>';
 		/* translators: %s: max upload size */
-		echo '<label class="is-wide">' . esc_html__( 'Laadi pildid või video siia üles', 'sasipea-broneering' ) . '<input type="file" name="media[]" multiple accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/quicktime"><small>' . esc_html( sprintf( __( 'Võid valida mitu faili korraga (JPG, PNG, WebP, GIF, MP4, MOV). Ühe korraga kuni %s.', 'sasipea-broneering' ), size_format( wp_max_upload_size() ) ) ) . '</small></label>';
-		echo '<label class="is-wide">' . esc_html__( 'Märkus', 'sasipea-broneering' ) . '<textarea name="note" rows="2">' . esc_textarea( $p['note'] ) . '</textarea></label>';
-		echo '<p class="is-wide"><button type="submit" class="button button-primary">' . esc_html__( 'Salvesta', 'sasipea-broneering' ) . '</button></p></form>';
+		echo '<label class="is-wide">' . esc_html__( 'Laadi pildid või video siia üles', 'sasipea-lisatood' ) . '<input type="file" name="media[]" multiple accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/quicktime"><small>' . esc_html( sprintf( __( 'Võid valida mitu faili korraga (JPG, PNG, WebP, GIF, MP4, MOV). Ühe korraga kuni %s.', 'sasipea-lisatood' ), size_format( wp_max_upload_size() ) ) ) . '</small></label>';
+		echo '<label class="is-wide">' . esc_html__( 'Märkus', 'sasipea-lisatood' ) . '<textarea name="note" rows="2">' . esc_textarea( $p['note'] ) . '</textarea></label>';
+		echo '<p class="is-wide"><button type="submit" class="sl-btn sl-primary">' . esc_html__( 'Salvesta', 'sasipea-lisatood' ) . '</button></p></form>';
 
 		// Parem pool: kõik, mida on üleslaadimiseks vaja.
 		echo '<aside class="sb-so-side">';
 		if ( ! $new ) {
-			echo '<section class="sb-so-box"><h2>' . esc_html__( 'Üleslaadimiseks', 'sasipea-broneering' ) . '</h2>';
+			echo '<section class="sb-so-box"><h2>' . esc_html__( 'Üleslaadimiseks', 'sasipea-lisatood' ) . '</h2>';
 			echo '<p class="sb-so-when">' . esc_html( self::day_label( $p['post_date'], true ) ) . ' · ' . esc_html( $accounts[ $p['account'] ]['name'] ?? $p['account'] ) . '</p>';
 			echo '<div class="sb-so-text" id="sb-so-full">' . esc_html( $full ) . '</div>';
-			echo '<p class="sb-so-actions"><button type="button" class="button button-primary" data-sb-copy="sb-so-full">' . esc_html__( 'Kopeeri tekst', 'sasipea-broneering' ) . '</button>';
+			echo '<p class="sb-so-actions"><button type="button" class="sl-btn sl-primary" data-sb-copy="sb-so-full">' . esc_html__( 'Kopeeri tekst', 'sasipea-lisatood' ) . '</button>';
 			if ( '' !== (string) $p['story'] ) {
-				echo '<button type="button" class="button" data-sb-copy="sb-so-story">' . esc_html__( 'Kopeeri story pealkiri', 'sasipea-broneering' ) . '</button>';
+				echo '<button type="button" class="sl-btn" data-sb-copy="sb-so-story">' . esc_html__( 'Kopeeri story pealkiri', 'sasipea-lisatood' ) . '</button>';
 			}
 			echo '<span class="sb-so-copied" role="status" aria-live="polite"></span></p>';
 			if ( '' !== (string) $p['story'] ) {
-				echo '<p class="sb-so-muted">' . esc_html__( 'Story:', 'sasipea-broneering' ) . ' <span id="sb-so-story">' . esc_html( $p['story'] ) . '</span></p>';
+				echo '<p class="sb-so-muted">' . esc_html__( 'Story:', 'sasipea-lisatood' ) . ' <span id="sb-so-story">' . esc_html( $p['story'] ) . '</span></p>';
 			}
 			if ( '' === $footer ) {
-				echo '<p class="description">' . esc_html__( 'Sellel kontol pole ühist lõppu. Lisa see kalendri lehe lõpus (Seadistus).', 'sasipea-broneering' ) . '</p>';
+				echo '<p class="sl-muted">' . esc_html__( 'Sellel kontol pole ühist lõppu. Lisa see kalendri lehe lõpus (Seadistus).', 'sasipea-lisatood' ) . '</p>';
 			}
 			echo '</section>';
 
-			echo '<section class="sb-so-box"><h2>' . esc_html__( 'Pildid', 'sasipea-broneering' ) . '</h2>';
+			echo '<section class="sb-so-box"><h2>' . esc_html__( 'Pildid', 'sasipea-lisatood' ) . '</h2>';
 			if ( '' !== (string) $p['album_url'] ) {
-				echo '<p><a class="button" href="' . esc_url( $p['album_url'] ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Ava album', 'sasipea-broneering' ) . ' ↗</a></p>';
+				echo '<p><a class="sl-btn" href="' . esc_url( $p['album_url'] ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Ava album', 'sasipea-lisatood' ) . ' ↗</a></p>';
 			}
 			if ( '' !== (string) $p['image_ref'] ) {
 				echo '<p class="sb-so-muted">' . esc_html( $p['image_ref'] ) . '</p>';
@@ -718,64 +726,70 @@ final class Social {
 					$thumb  = $is_img ? ( wp_get_attachment_image_url( $mid, 'medium' ) ?: $src ) : '';
 					$name   = wp_basename( $src );
 					echo '<li>' . ( $is_img ? '<a href="' . esc_url( $src ) . '" target="_blank" rel="noopener"><img src="' . esc_url( $thumb ) . '" alt="' . esc_attr( $name ) . '" loading="lazy"></a>' : '<video src="' . esc_url( $src ) . '" controls preload="metadata"></video>' );
-					echo '<div><a class="button button-small" href="' . esc_url( $src ) . '" download="' . esc_attr( $name ) . '">' . esc_html__( 'Laadi alla', 'sasipea-broneering' ) . '</a>';
-					echo '<form method="post" action="' . $url . '" onsubmit="return confirm(\'' . esc_js( __( 'Eemaldan selle faili?', 'sasipea-broneering' ) ) . '\')">'; // phpcs:ignore WordPress.Security.EscapeOutput
-					self::hidden( 'sb_social_media_delete' );
-					echo '<input type="hidden" name="id" value="' . (int) $p['id'] . '"><input type="hidden" name="media" value="' . (int) $mid . '"><button type="submit" class="button button-small button-link-delete">' . esc_html__( 'Eemalda', 'sasipea-broneering' ) . '</button></form></div></li>';
+					echo '<div><a class="sl-btn sl-small" href="' . esc_url( $src ) . '" download="' . esc_attr( $name ) . '">' . esc_html__( 'Laadi alla', 'sasipea-lisatood' ) . '</a>';
+					echo '<form method="post" action="' . $url . '" onsubmit="return confirm(\'' . esc_js( __( 'Eemaldan selle faili?', 'sasipea-lisatood' ) ) . '\')">'; // phpcs:ignore WordPress.Security.EscapeOutput
+					self::hidden( 'social_media_delete' );
+					echo '<input type="hidden" name="id" value="' . (int) $p['id'] . '"><input type="hidden" name="media" value="' . (int) $mid . '"><button type="submit" class="sl-link sb-so-del">' . esc_html__( 'Eemalda', 'sasipea-lisatood' ) . '</button></form></div></li>';
 				}
 				echo '</ul>';
 			} elseif ( '' === (string) $p['album_url'] && '' === (string) $p['image_ref'] ) {
-				echo '<p class="sb-so-miss">' . esc_html__( 'Pilti pole veel lisatud. Lisa albumi link või laadi failid üles vasakul.', 'sasipea-broneering' ) . '</p>';
+				echo '<p class="sb-so-miss">' . esc_html__( 'Pilti pole veel lisatud. Lisa albumi link või laadi failid üles vasakul.', 'sasipea-lisatood' ) . '</p>';
 			}
 			echo '</section>';
 
-			echo '<section class="sb-so-box"><h2>' . esc_html__( 'Olek', 'sasipea-broneering' ) . '</h2><form method="post" action="' . $url . '" class="sb-so-status">'; // phpcs:ignore WordPress.Security.EscapeOutput
-			self::hidden( 'sb_social_status' );
+			echo '<section class="sb-so-box"><h2>' . esc_html__( 'Olek', 'sasipea-lisatood' ) . '</h2><form method="post" action="' . $url . '" class="sb-so-status">'; // phpcs:ignore WordPress.Security.EscapeOutput
+			self::hidden( 'social_status' );
 			echo '<input type="hidden" name="id" value="' . (int) $p['id'] . '">';
 			foreach ( self::statuses() as $key => $s ) {
 				echo '<button type="submit" name="status" value="' . esc_attr( $key ) . '" class="sb-so-badge is-' . esc_attr( $s['tone'] ) . ( $key === $status ? ' is-current' : '' ) . '"' . ( $key === $status ? ' aria-current="true"' : '' ) . '>' . esc_html( $s['label'] ) . '</button>';
 			}
 			echo '</form>';
 			if ( ! empty( $p['published_at'] ) ) {
-				echo '<p class="sb-so-muted">' . esc_html( sprintf( /* translators: %s: date and time */ __( 'Avaldatuks märgitud %s', 'sasipea-broneering' ), wp_date( 'j.m.Y H:i', (int) strtotime( $p['published_at'] . ' UTC' ) ) ) ) . '</p>';
+				echo '<p class="sb-so-muted">' . esc_html( sprintf( /* translators: %s: date and time */ __( 'Avaldatuks märgitud %s', 'sasipea-lisatood' ), wp_date( 'j.m.Y H:i', (int) strtotime( $p['published_at'] . ' UTC' ) ) ) ) . '</p>';
 			}
 			echo '</section>';
 
-			echo '<form method="post" action="' . $url . '" onsubmit="return confirm(\'' . esc_js( __( 'Kustutan selle postituse koos siia üles laaditud failidega?', 'sasipea-broneering' ) ) . '\')">'; // phpcs:ignore WordPress.Security.EscapeOutput
-			self::hidden( 'sb_social_delete' );
-			echo '<input type="hidden" name="id" value="' . (int) $p['id'] . '"><button type="submit" class="button button-link-delete">' . esc_html__( 'Kustuta postitus', 'sasipea-broneering' ) . '</button></form>';
+			echo '<form method="post" action="' . $url . '" onsubmit="return confirm(\'' . esc_js( __( 'Kustutan selle postituse koos siia üles laaditud failidega?', 'sasipea-lisatood' ) ) . '\')">'; // phpcs:ignore WordPress.Security.EscapeOutput
+			self::hidden( 'social_delete' );
+			echo '<input type="hidden" name="id" value="' . (int) $p['id'] . '"><button type="submit" class="sl-link sb-so-del">' . esc_html__( 'Kustuta postitus', 'sasipea-lisatood' ) . '</button></form>';
 		} else {
-			echo '<section class="sb-so-box"><p>' . esc_html__( 'Pärast salvestamist näed siin valmis teksti koos ühise lõpuga, kopeerimise nuppe ja üles laaditud pilte.', 'sasipea-broneering' ) . '</p></section>';
+			echo '<section class="sb-so-box"><p>' . esc_html__( 'Pärast salvestamist näed siin valmis teksti koos ühise lõpuga, kopeerimise nuppe ja üles laaditud pilte.', 'sasipea-lisatood' ) . '</p></section>';
 		}
 		echo '</aside></div>';
 	}
 
 	private static function script(): void {
-		$done = esc_js( __( 'Kopeeritud', 'sasipea-broneering' ) );
-		$fail = esc_js( __( 'Kopeerimine ei õnnestunud, märgi tekst käsitsi.', 'sasipea-broneering' ) );
+		$done = esc_js( __( 'Kopeeritud', 'sasipea-lisatood' ) );
+		$fail = esc_js( __( 'Kopeerimine ei õnnestunud, märgi tekst käsitsi.', 'sasipea-lisatood' ) );
 		echo "<script>(function(){document.querySelectorAll('[data-sb-copy]').forEach(function(b){b.addEventListener('click',function(){var el=document.getElementById(b.getAttribute('data-sb-copy')),out=document.querySelector('.sb-so-copied');if(!el)return;var t=el.textContent;function ok(){if(out)out.textContent='{$done}';setTimeout(function(){if(out)out.textContent='';},2500);}function old(){var a=document.createElement('textarea');a.value=t;a.style.position='fixed';a.style.opacity='0';document.body.appendChild(a);a.select();var r=false;try{r=document.execCommand('copy');}catch(e){}document.body.removeChild(a);if(r){ok();}else if(out){out.textContent='{$fail}';}}if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(t).then(ok,old);}else{old();}});});})();</script>"; // phpcs:ignore WordPress.Security.EscapeOutput -- esc_js() ülal.
 	}
 
 	/* ================= Salvestamine ================= */
 
-	/** Tagasi vaatesse; kuu ja konto tulevad vormi peidetud väljadest. */
-	private static function back( array $args = array() ): void {
+	/** Tagasi vaatesse koos teatega; kuu ja konto tulevad vormi peidetud väljadest. */
+	private static function back( array $args = array(), string $ok = 'Salvestatud.', string $err = '' ): void {
 		foreach ( array( 'kuu', 'konto' ) as $k ) {
-			$v = Admin::post( 'back_' . $k );
+			$v = self::p( 'back_' . $k );
 			if ( '' !== $v && ! array_key_exists( $k, $args ) ) {
 				$args[ $k ] = 'kuu' === $k ? self::norm_month( $v, '' ) : sanitize_key( $v );
 			}
 		}
-		Admin::back( 'sb-social', array_filter( $args, static fn( $v ) => null !== $v && '' !== $v ) );
+		if ( '' !== $err ) {
+			App::flash( $err, 'err' );
+		} elseif ( '' !== $ok ) {
+			App::flash( $ok );
+		}
+		wp_safe_redirect( App::url( 'sotsiaalmeedia', array_filter( $args, static fn( $v ) => null !== $v && '' !== $v ) ) );
+		exit;
 	}
 
 	private static function fail( string $msg, array $args = array() ): void {
-		self::back( array_merge( $args, array( 'sb_saved' => false, 'sb_error' => $msg ) ) );
+		self::back( $args, '', $msg );
 	}
 
 	private static function post_account(): string {
 		$accounts = self::accounts();
-		$a        = sanitize_key( Admin::post( 'account' ) );
+		$a        = sanitize_key( self::p( 'account' ) );
 		return isset( $accounts[ $a ] ) ? $a : (string) array_key_first( $accounts );
 	}
 
@@ -783,26 +797,25 @@ final class Social {
 		return isset( $_POST[ $k ] ) ? trim( sanitize_textarea_field( wp_unslash( $_POST[ $k ] ) ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification -- kontrollitud guard()'is.
 	}
 
-	public static function handle_save(): void {
+	private static function handle_save(): void {
 		global $wpdb;
-		Admin::guard( self::CAP, 'sb_social_save' );
-		$id   = (int) Admin::post( 'id' );
+		$id   = (int) self::p( 'id' );
 		$old  = $id ? self::post_row( $id ) : null;
-		$date = self::parse_date( Admin::post( 'post_date' ) );
+		$date = self::parse_date( self::p( 'post_date' ) );
 		$data = array(
 			'account'    => self::post_account(),
 			'post_date'  => $date,
-			'status'     => self::norm_status( Admin::post( 'status' ) ),
-			'topic'      => mb_substr( Admin::post( 'topic' ), 0, 190 ),
+			'status'     => self::norm_status( self::p( 'status' ) ),
+			'topic'      => mb_substr( self::p( 'topic' ), 0, 190 ),
 			'body'       => self::textarea( 'body' ),
-			'story'      => mb_substr( Admin::post( 'story' ), 0, 190 ),
-			'album_url'  => mb_substr( esc_url_raw( Admin::post( 'album_url' ), array( 'http', 'https' ) ), 0, 1000 ),
-			'image_ref'  => mb_substr( Admin::post( 'image_ref' ), 0, 500 ),
+			'story'      => mb_substr( self::p( 'story' ), 0, 190 ),
+			'album_url'  => mb_substr( esc_url_raw( self::p( 'album_url' ), array( 'http', 'https' ) ), 0, 1000 ),
+			'image_ref'  => mb_substr( self::p( 'image_ref' ), 0, 500 ),
 			'note'       => self::textarea( 'note' ),
 			'updated_at' => current_time( 'mysql', true ),
 		);
 		if ( ( $id && ! $old ) || null === $date || '' === $data['topic'] ) {
-			self::fail( __( 'Postitusel peab olema kuupäev ja teema.', 'sasipea-broneering' ), array( 'postitus' => $old ? $id : 'uus' ) );
+			self::fail( __( 'Postitusel peab olema kuupäev ja teema.', 'sasipea-lisatood' ), array( 'postitus' => $old ? $id : 'uus' ) );
 		}
 		if ( 'avaldatud' === $data['status'] && ( ! $old || 'avaldatud' !== $old['status'] ) ) {
 			$data['published_at'] = current_time( 'mysql', true );
@@ -821,7 +834,7 @@ final class Social {
 			$wpdb->insert( self::t( 'social_posts' ), $data );
 			$id = (int) $wpdb->insert_id;
 		}
-		self::back( array_merge( array( 'postitus' => $id ), $errors ? array( 'sb_error' => implode( ' ', $errors ) ) : array() ) );
+		self::back( array( 'postitus' => $id ), 'Salvestatud.', implode( ' ', $errors ) );
 	}
 
 	/**
@@ -847,15 +860,15 @@ final class Social {
 			$video = str_starts_with( (string) $files['type'][ $i ], 'video/' );
 			if ( ! empty( $files['error'][ $i ] ) || empty( $files['tmp_name'][ $i ] ) ) {
 				/* translators: %s: file name */
-				$errors[] = sprintf( __( 'Faili %s üleslaadimine ebaõnnestus (võib olla serveri jaoks liiga suur).', 'sasipea-broneering' ), $label );
+				$errors[] = sprintf( __( 'Faili %s üleslaadimine ebaõnnestus (võib olla serveri jaoks liiga suur).', 'sasipea-lisatood' ), $label );
 				continue;
 			}
 			if ( (int) $files['size'][ $i ] > ( $video ? self::VIDEO_MAX : self::IMAGE_MAX ) ) {
 				/* translators: %s: file name */
-				$errors[] = sprintf( __( 'Fail %s on liiga suur.', 'sasipea-broneering' ), $label );
+				$errors[] = sprintf( __( 'Fail %s on liiga suur.', 'sasipea-lisatood' ), $label );
 				continue;
 			}
-			$_FILES['sb_social_one'] = array(
+			$_FILES['sl_social_one'] = array(
 				'name'     => $files['name'][ $i ],
 				'type'     => $files['type'][ $i ],
 				'tmp_name' => $files['tmp_name'][ $i ],
@@ -863,7 +876,7 @@ final class Social {
 				'size'     => $files['size'][ $i ],
 			);
 			$aid                     = media_handle_upload(
-				'sb_social_one',
+				'sl_social_one',
 				0,
 				array(),
 				array(
@@ -873,24 +886,23 @@ final class Social {
 			);
 			if ( is_wp_error( $aid ) ) {
 				/* translators: %s: file name */
-				$errors[] = sprintf( __( 'Faili %s ei saa kasutada. Sobivad JPG, PNG, WebP, GIF, MP4 ja MOV.', 'sasipea-broneering' ), $label );
+				$errors[] = sprintf( __( 'Faili %s ei saa kasutada. Sobivad JPG, PNG, WebP, GIF, MP4 ja MOV.', 'sasipea-lisatood' ), $label );
 				continue;
 			}
-			update_post_meta( (int) $aid, '_sb_social', 1 );
+			update_post_meta( (int) $aid, '_sl_social', 1 );
 			$ids[] = (int) $aid;
 		}
-		unset( $_FILES['sb_social_one'] );
+		unset( $_FILES['sl_social_one'] );
 		return array( $ids, $errors );
 	}
 
-	public static function handle_status(): void {
+	private static function handle_status(): void {
 		global $wpdb;
-		Admin::guard( self::CAP, 'sb_social_status' );
-		$p = self::post_row( (int) Admin::post( 'id' ) );
+		$p = self::post_row( (int) self::p( 'id' ) );
 		if ( ! $p ) {
-			self::fail( __( 'Postitust ei leitud.', 'sasipea-broneering' ) );
+			self::fail( __( 'Postitust ei leitud.', 'sasipea-lisatood' ) );
 		}
-		$status = self::norm_status( Admin::post( 'status' ) );
+		$status = self::norm_status( self::p( 'status' ) );
 		$data   = array(
 			'status'     => $status,
 			'updated_at' => current_time( 'mysql', true ),
@@ -906,53 +918,50 @@ final class Social {
 
 	/** Kustutab meediateegist ainult faili, mis laaditi üles siit vaatest. */
 	private static function drop_attachment( int $mid ): void {
-		if ( $mid && get_post_meta( $mid, '_sb_social', true ) ) {
+		if ( $mid && ( get_post_meta( $mid, '_sl_social', true ) || get_post_meta( $mid, '_sb_social', true ) ) ) {
 			wp_delete_attachment( $mid, true );
 		}
 	}
 
-	public static function handle_media_delete(): void {
+	private static function handle_media_delete(): void {
 		global $wpdb;
-		Admin::guard( self::CAP, 'sb_social_media_delete' );
-		$p   = self::post_row( (int) Admin::post( 'id' ) );
-		$mid = (int) Admin::post( 'media' );
+		$p   = self::post_row( (int) self::p( 'id' ) );
+		$mid = (int) self::p( 'media' );
 		$ids = $p ? self::ids( (string) $p['media'] ) : array();
 		if ( ! $p || ! in_array( $mid, $ids, true ) ) {
-			self::fail( __( 'Faili ei leitud.', 'sasipea-broneering' ), $p ? array( 'postitus' => (int) $p['id'] ) : array() );
+			self::fail( __( 'Faili ei leitud.', 'sasipea-lisatood' ), $p ? array( 'postitus' => (int) $p['id'] ) : array() );
 		}
 		$wpdb->update( self::t( 'social_posts' ), array( 'media' => implode( ',', array_diff( $ids, array( $mid ) ) ) ), array( 'id' => (int) $p['id'] ) );
 		self::drop_attachment( $mid );
 		self::back( array( 'postitus' => (int) $p['id'] ) );
 	}
 
-	public static function handle_delete(): void {
+	private static function handle_delete(): void {
 		global $wpdb;
-		Admin::guard( self::CAP, 'sb_social_delete' );
-		$p = self::post_row( (int) Admin::post( 'id' ) );
+		$p = self::post_row( (int) self::p( 'id' ) );
 		if ( $p ) {
 			foreach ( self::ids( (string) $p['media'] ) as $mid ) {
 				self::drop_attachment( $mid );
 			}
 			$wpdb->delete( self::t( 'social_posts' ), array( 'id' => (int) $p['id'] ) );
 		}
-		self::back( array( 'sb_saved' => false, 'sb_removed' => 1, 'kuu' => $p ? substr( (string) $p['post_date'], 0, 7 ) : '' ) );
+		self::back( array( 'kuu' => $p ? substr( (string) $p['post_date'], 0, 7 ) : '' ), 'Kustutatud.' );
 	}
 
-	public static function handle_task_save(): void {
+	private static function handle_task_save(): void {
 		global $wpdb;
-		Admin::guard( self::CAP, 'sb_social_task_save' );
-		$id   = (int) Admin::post( 'id' );
+		$id   = (int) self::p( 'id' );
 		$data = array(
 			'account'   => self::post_account(),
-			'title'     => mb_substr( Admin::post( 'title' ), 0, 190 ),
-			'due_date'  => self::parse_date( Admin::post( 'due_date' ) ),
-			'post_date' => self::parse_date( Admin::post( 'post_date' ) ),
-			'need'      => 'nice' === Admin::post( 'need' ) ? 'nice' : 'must',
+			'title'     => mb_substr( self::p( 'title' ), 0, 190 ),
+			'due_date'  => self::parse_date( self::p( 'due_date' ) ),
+			'post_date' => self::parse_date( self::p( 'post_date' ) ),
+			'need'      => 'nice' === self::p( 'need' ) ? 'nice' : 'must',
 			'todo'      => self::textarea( 'todo' ),
-			'format'    => mb_substr( Admin::post( 'format' ), 0, 190 ),
+			'format'    => mb_substr( self::p( 'format' ), 0, 190 ),
 		);
 		if ( '' === $data['title'] ) {
-			self::fail( __( 'Kirjuta, millise postituse või teema jaoks pilti vaja on.', 'sasipea-broneering' ) );
+			self::fail( __( 'Kirjuta, millise postituse või teema jaoks pilti vaja on.', 'sasipea-lisatood' ) );
 		}
 		if ( $id ) {
 			$wpdb->update( self::t( 'social_tasks' ), $data, array( 'id' => $id ) );
@@ -963,23 +972,20 @@ final class Social {
 		self::back();
 	}
 
-	public static function handle_task_toggle(): void {
+	private static function handle_task_toggle(): void {
 		global $wpdb;
-		Admin::guard( self::CAP, 'sb_social_task_toggle' );
-		$id = (int) Admin::post( 'id' );
+		$id = (int) self::p( 'id' );
 		$wpdb->query( $wpdb->prepare( 'UPDATE ' . self::t( 'social_tasks' ) . ' SET done = 1 - done, done_at = %s WHERE id = %d', current_time( 'mysql', true ), $id ) );
 		self::back();
 	}
 
-	public static function handle_task_delete(): void {
+	private static function handle_task_delete(): void {
 		global $wpdb;
-		Admin::guard( self::CAP, 'sb_social_task_delete' );
-		$wpdb->delete( self::t( 'social_tasks' ), array( 'id' => (int) Admin::post( 'id' ) ) );
-		self::back( array( 'sb_saved' => false, 'sb_removed' => 1 ) );
+		$wpdb->delete( self::t( 'social_tasks' ), array( 'id' => (int) self::p( 'id' ) ) );
+		self::back( array(), 'Kustutatud.' );
 	}
 
-	public static function handle_accounts(): void {
-		Admin::guard( self::CAP, 'sb_social_accounts' );
+	private static function handle_accounts(): void {
 		$rows = isset( $_POST['acc'] ) && is_array( $_POST['acc'] ) ? wp_unslash( $_POST['acc'] ) : array(); // phpcs:ignore WordPress.Security.NonceVerification, WordPress.Security.ValidatedSanitizedInput -- väljad puhastatakse allpool.
 		$out  = array();
 		foreach ( $rows as $r ) {
@@ -1000,23 +1006,22 @@ final class Social {
 			);
 		}
 		if ( ! $out ) {
-			self::fail( __( 'Vähemalt üks konto peab alles jääma.', 'sasipea-broneering' ) );
+			self::fail( __( 'Vähemalt üks konto peab alles jääma.', 'sasipea-lisatood' ) );
 		}
 		update_option( self::OPTION, array( 'accounts' => $out ), false );
 		self::back();
 	}
 
-	public static function handle_import(): void {
+	private static function handle_import(): void {
 		global $wpdb;
-		Admin::guard( self::CAP, 'sb_social_import' );
 		$account = self::post_account();
 		$f       = $_FILES['csv'] ?? null; // phpcs:ignore WordPress.Security.NonceVerification, WordPress.Security.ValidatedSanitizedInput -- loetakse ainult tekstina.
 		if ( ! is_array( $f ) || ! empty( $f['error'] ) || empty( $f['tmp_name'] ) || ! is_uploaded_file( $f['tmp_name'] ) || (int) $f['size'] > 2097152 ) {
-			self::fail( __( 'CSV-faili ei saanud lugeda (kuni 2 MB).', 'sasipea-broneering' ) );
+			self::fail( __( 'CSV-faili ei saanud lugeda (kuni 2 MB).', 'sasipea-lisatood' ) );
 		}
 		$h = fopen( $f['tmp_name'], 'r' ); // phpcs:ignore WordPress.WP.AlternativeFunctions
 		if ( ! $h ) {
-			self::fail( __( 'CSV-faili ei saanud lugeda (kuni 2 MB).', 'sasipea-broneering' ) );
+			self::fail( __( 'CSV-faili ei saanud lugeda (kuni 2 MB).', 'sasipea-lisatood' ) );
 		}
 		$delim  = self::detect_delim( (string) fgets( $h ) );
 		rewind( $h );
@@ -1024,7 +1029,7 @@ final class Social {
 		$map    = self::map_header( is_array( $header ) ? $header : array() );
 		if ( '' === $map['type'] ) {
 			fclose( $h ); // phpcs:ignore WordPress.WP.AlternativeFunctions
-			self::fail( __( 'Tabeli päist ei tuntud ära. Esimesel real peavad olema veergude nimed, nt Kuupäev ja Teema.', 'sasipea-broneering' ) );
+			self::fail( __( 'Tabeli päist ei tuntud ära. Esimesel real peavad olema veergude nimed, nt Kuupäev ja Teema.', 'sasipea-lisatood' ) );
 		}
 		$added   = 0;
 		$skipped = 0;
@@ -1088,6 +1093,6 @@ final class Social {
 			++$added;
 		}
 		fclose( $h ); // phpcs:ignore WordPress.WP.AlternativeFunctions
-		self::back( array( 'sb_saved' => false, 'sb_imported' => $added, 'sb_skipped' => $skipped ) );
+		self::back( array(), sprintf( 'Tabelist lisatud %1$d rida, vahele jäetud %2$d (juba olemas või ilma kuupäevata).', $added, $skipped ) );
 	}
 }
