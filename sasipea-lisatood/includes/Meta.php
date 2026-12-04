@@ -9,7 +9,7 @@ defined( 'ABSPATH' ) || exit;
  * - Admin loob Meta arendajalehel ühe rakenduse ja kleebib siia App ID ja App Secreti. Nupp "Ühenda Facebookiga"
  *   toob lehed, mida ta haldab, koos lehe võtmete ja seotud Instagrami ärikontodega.
  * - Iga kalendri konto (nt Fuente) seotakse ühe Facebooki lehega; eraldi linnukesed Instagram, Facebook ja "automaatne".
- * - Postitus läheb ise üles ainult siis, kui olek on "Kinnitatud", kellaaeg on määratud, siia on üles laaditud
+ * - Postitus läheb ise üles ainult siis, kui olek on "Kinnitatud" või "Ajastatud", kellaaeg on määratud, siia on üles laaditud
  *   vähemalt üks pilt või video ja aeg on käes (kuid mitte rohkem kui LATE_HOURS tundi möödas).
  * - Instagram ja Facebook märgitakse eraldi (pub_ig, pub_fb), nii et kordus ei postita sama asja kaks korda.
  * - Võtmeid ei näidata kunagi lehel tagasi.
@@ -60,8 +60,8 @@ final class Meta {
 			$out[] = 'konto pole Instagrami ega Facebookiga ühendatud';
 			return $out;
 		}
-		if ( 'kinnitatud' !== (string) ( $post['status'] ?? '' ) ) {
-			$out[] = 'olek peab olema „Kinnitatud“';
+		if ( ! in_array( (string) ( $post['status'] ?? '' ), array( 'kinnitatud', 'ajastatud' ), true ) ) {
+			$out[] = 'olek peab olema „Kinnitatud“ või „Ajastatud“';
 		}
 		if ( '' === self::norm_time( (string) ( $post['post_time'] ?? '' ) ) ) {
 			$out[] = 'kellaaeg on määramata';
@@ -488,7 +488,7 @@ final class Meta {
 		}
 		$t    = Install::t( 'social_posts' );
 		$now  = wp_date( 'Y-m-d H:i' );
-		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT id, account, post_date, post_time, pub_state, pub_tries FROM $t WHERE status = 'kinnitatud' AND post_time <> '' AND post_date <= %s AND pub_state IN ( '', 'error', 'working' ) ORDER BY post_date, post_time LIMIT 20", substr( $now, 0, 10 ) ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT id, account, post_date, post_time, pub_state, pub_tries FROM $t WHERE status IN ( 'kinnitatud', 'ajastatud' ) AND post_time <> '' AND post_date <= %s AND pub_state IN ( '', 'error', 'working' ) ORDER BY post_date, post_time LIMIT 20", substr( $now, 0, 10 ) ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		foreach ( (array) $rows as $r ) {
 			$link = self::link( (string) $r['account'] );
 			if ( ! $link['auto'] || '' === $link['page'] ) {
