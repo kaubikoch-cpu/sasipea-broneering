@@ -49,6 +49,7 @@ final class ColorsTest extends TestCase {
 		$this->assertSame( 'tuub', Colors::pack_kind( 'Fuente Cream Color 5.0' ) );
 		$this->assertSame( '≈ 1,5 pudelit', Colors::packs_label( 1500.0, 1000.0, 'pudel' ) );
 		$this->assertSame( '≈ 4 kotti', Colors::packs_label( 2000.0, 500.0, 'kott' ) );
+		$this->assertSame( '≈ 1 pudel', Colors::packs_label( 1000.0, 1000.0, 'pudel' ) );
 		$this->assertSame( 'out', Colors::level( 0.0, 100.0 ) );
 		$this->assertSame( 'out', Colors::level( -15.0, 100.0 ) );
 		$this->assertSame( 'low', Colors::level( 49.0, 100.0 ) );

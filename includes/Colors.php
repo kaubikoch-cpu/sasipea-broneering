@@ -199,7 +199,8 @@ final class Colors {
 		if ( $pack_g <= 0 ) {
 			return '';
 		}
-		return '≈ ' . rtrim( rtrim( number_format( max( 0, $stock_g ) / $pack_g, 1, ',', '' ), '0' ), ',' ) . ' ' . self::pack_word( $kind, true );
+		$n = rtrim( rtrim( number_format( max( 0, $stock_g ) / $pack_g, 1, ',', '' ), '0' ), ',' );
+		return '≈ ' . $n . ' ' . self::pack_word( $kind, '1' !== $n );
 	}
 
 	/** Laoseisu tase: out (otsas), low (alla poole tuubi) või ok. */
