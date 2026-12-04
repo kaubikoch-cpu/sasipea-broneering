@@ -142,7 +142,7 @@ final class Users {
 		$owner = email_exists( $email );
 		$adopt = null;
 		if ( $owner && (int) $owner !== $id ) {
-			// Konto on juba olemas teise Sasipea plugina kaudu (nt muude tööde töötaja): sama inimene saab salongi rolli juurde.
+			// Konto on juba olemas teise Sasipea plugina kaudu (nt lisatööde töötaja): sama inimene saab salongi rolli juurde.
 			$existing = get_userdata( (int) $owner );
 			$extra    = array_map( 'strval', (array) apply_filters( 'sasipea_staff_roles', array( 'sl_tootaja' ) ) );
 			if ( ! $id && $existing && self::adoptable( (array) $existing->roles, $extra ) && ! self::is_disabled( (int) $owner ) ) {

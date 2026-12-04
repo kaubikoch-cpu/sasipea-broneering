@@ -258,7 +258,7 @@ final class Profile {
 		if ( user_can( $u, 'sb_view_own' ) || user_can( $u, 'sb_manage_bookings' ) || user_can( $u, 'sb_manage_settings' ) ) {
 			return true;
 		}
-		// Teise Sasipea plugina töötaja (nt muude tööde töötaja), kellel salongi töölauale ligipääsu ei ole.
+		// Teise Sasipea plugina töötaja (nt lisatööde töötaja), kellel salongi töölauale ligipääsu ei ole.
 		$extra = array_map( 'strval', (array) apply_filters( 'sasipea_staff_roles', array( 'sl_tootaja' ) ) );
 		return (bool) array_intersect( (array) $u->roles, $extra );
 	}
@@ -490,7 +490,7 @@ final class Profile {
 		return array_values( array_unique( array_merge( $out, $extra ) ) );
 	}
 
-	/** Teiste Sasipea pluginate inimesed (nt muude tööde töötajad). Teise plugina viga ei tohi lehte maha võtta. */
+	/** Teiste Sasipea pluginate inimesed (nt lisatööde töötajad). Teise plugina viga ei tohi lehte maha võtta. */
 	private static function ext_people(): array {
 		try {
 			return self::clean_people( apply_filters( 'sasipea_people', array() ) );
@@ -546,7 +546,7 @@ final class Profile {
 		self::css();
 		echo '<div class="wrap sb-prof sb-prof-list"><h1 class="wp-heading-inline">' . esc_html__( 'Meeskond', 'sasipea-broneering' ) . '</h1> <a class="button sb-prof-add" href="#sb-lisa">' . esc_html__( 'Lisa meeskonnaliige', 'sasipea-broneering' ) . '</a><hr class="wp-header-end">';
 		self::notices();
-		echo '<p>' . esc_html__( 'Kõik inimesed ühes kohas: juuksuriõpilased, juhendajad, omanikud ja muude tööde tegijad. Ava kaart, et muuta põhiandmeid, rolle ja kontot, broneerimise seadeid ning näha palga andmeid ja palgalehti.', 'sasipea-broneering' ) . '</p>';
+		echo '<p>' . esc_html__( 'Kõik inimesed ühes kohas: juuksuriõpilased, juhendajad, omanikud ja lisatööde tegijad. Ava kaart, et muuta põhiandmeid, rolle ja kontot, broneerimise seadeid ning näha palga andmeid ja palgalehti.', 'sasipea-broneering' ) . '</p>';
 
 		$people = array();
 		$seen   = array();
@@ -833,7 +833,7 @@ final class Profile {
 		} elseif ( in_array( 'administrator', (array) $u->roles, true ) ) {
 			echo '<p>' . esc_html( sprintf( /* translators: %s: e-mail */ __( 'Administraator (%s). Seda kontot hallatakse WordPressis.', 'sasipea-broneering' ), $u->user_email ) ) . '</p>';
 		} elseif ( null === Users::managed_role( (array) $u->roles ) ) {
-			// Konto on olemas teise plugina kaudu (nt muude tööde töötaja); salongi töölauale saab ligipääsu juurde anda.
+			// Konto on olemas teise plugina kaudu (nt lisatööde töötaja); salongi töölauale saab ligipääsu juurde anda.
 			echo '<p>' . esc_html( sprintf( /* translators: %s: e-mail */ __( 'Konto on olemas (%s), aga salongi töölauale ligipääsu ei ole.', 'sasipea-broneering' ), $u->user_email ) ) . '</p>';
 			self::account_form( 'sb_user_save', $person, array( 'id' => 0, 'name' => $person['name'], 'email' => $u->user_email, 'staff_id' => $sid ) );
 			echo '<p><label for="sb-acc-role">' . esc_html__( 'Roll', 'sasipea-broneering' ) . '</label> ' . self::role_select( (bool) $staff, $staff ? Roles::PRAKTIKANT : Roles::JUHENDAJA ) . ' <button class="button" type="submit">' . esc_html__( 'Anna ligipääs töölauale', 'sasipea-broneering' ) . '</button></p><p class="description">' . esc_html__( 'Ta logib sisse sama e-posti ja parooliga nagu seni.', 'sasipea-broneering' ) . '</p></form>'; // phpcs:ignore WordPress.Security.EscapeOutput
@@ -858,7 +858,7 @@ final class Profile {
 			echo '</div><p class="description">' . esc_html__( 'Kutse on e-kiri lingiga, kust ta seab endale parooli (link kehtib 24 tundi). Peatatud konto ei saa sisse logida, andmed jäävad alles.', 'sasipea-broneering' ) . '</p>';
 		}
 
-		// --- Teiste Sasipea pluginate jaotised (nt Muud tööd) ---
+		// --- Teiste Sasipea pluginate jaotised (nt Lisatööd) ---
 		if ( $u ) {
 			try {
 				$sections = self::clean_sections(
@@ -953,7 +953,7 @@ final class Profile {
 		// Kuu rea link viib Tasude lehele, kus on näha iga teenus ja müük eraldi.
 		$detail = $has_s && ( $owner || Roles::current_staff_id() === (int) $person['staff']['id'] );
 
-		echo '<p class="description">' . esc_html__( 'Kuu kokkuvõte süsteemi andmetest: tasu teenustelt (broneeringud staatusega "Kohal"), materjali ja toodete müügilt ning kinnitatud lisatasu muudest töödest. See on brutosumma, makse siin ei arvutata.', 'sasipea-broneering' ) . '</p>';
+		echo '<p class="description">' . esc_html__( 'Kuu kokkuvõte süsteemi andmetest: tasu teenustelt (broneeringud staatusega "Kohal"), materjali ja toodete müügilt ning kinnitatud lisatasu lisatöödest. See on brutosumma, makse siin ei arvutata.', 'sasipea-broneering' ) . '</p>';
 		if ( $person['staff'] && ! $with_pay ) {
 			echo '<div class="notice notice-info"><p>' . esc_html__( 'Tasu teenustelt ja müügilt näed siin siis, kui salongi omanik on selle seadetes lubanud.', 'sasipea-broneering' ) . '</p></div>';
 		}
@@ -966,7 +966,7 @@ final class Profile {
 			echo '<th class="num">' . esc_html__( 'Teenustelt', 'sasipea-broneering' ) . '</th><th class="num">' . esc_html__( 'Materjalilt', 'sasipea-broneering' ) . '</th><th class="num">' . esc_html__( 'Toodetelt', 'sasipea-broneering' ) . '</th>';
 		}
 		if ( $has_x ) {
-			echo '<th class="num">' . esc_html__( 'Muud tööd', 'sasipea-broneering' ) . '</th>';
+			echo '<th class="num">' . esc_html__( 'Lisatööd', 'sasipea-broneering' ) . '</th>';
 		}
 		echo '<th class="num">' . esc_html__( 'Kokku', 'sasipea-broneering' ) . '</th>' . ( $detail ? '<th></th>' : '' ) . '</tr></thead><tbody>';
 		foreach ( $slips as $s ) {
@@ -1118,7 +1118,7 @@ final class Profile {
 		);
 	}
 
-	/** Olemasolev konto (juhendaja, omanik, muude tööde töötaja) saab ka juuksuriõpilaseks. */
+	/** Olemasolev konto (juhendaja, omanik, lisatööde töötaja) saab ka juuksuriõpilaseks. */
 	public static function handle_make_staff(): void {
 		Admin::guard( 'sb_manage_settings', 'sb_profile_staff' );
 		$person = self::person( sanitize_key( Admin::post( 'p' ) ) );

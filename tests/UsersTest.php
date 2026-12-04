@@ -17,7 +17,7 @@ final class UsersTest extends TestCase {
 
 	public function test_olemasolevale_tootaja_kontole_saab_salongi_rolli_juurde(): void {
 		$staff = array( 'sl_tootaja' );
-		// Muude tööde töötaja, kellest saab ka juhendaja: sama konto.
+		// Lisatööde töötaja, kellest saab ka juhendaja: sama konto.
 		$this->assertSame( true, Users::adoptable( array( 'sl_tootaja' ), $staff ) );
 		$this->assertSame( true, Users::adoptable( array( 'subscriber' ), $staff ) );
 		$this->assertSame( true, Users::adoptable( array(), $staff ) );
@@ -47,7 +47,7 @@ final class UsersTest extends TestCase {
 	public function test_vahetaja_nimekiri_puhastatakse_ja_jarjestatakse(): void {
 		$apps = Dashboard::clean_apps(
 			array(
-				'lisatood'   => array( 'label' => 'Muud tööd', 'url' => 'https://example.test/tood/', 'order' => 20 ),
+				'lisatood'   => array( 'label' => 'Lisatööd', 'url' => 'https://example.test/tood/', 'order' => 20 ),
 				'katki'      => 'jama',
 				'tyhi'       => array( 'label' => ' ', 'url' => 'https://example.test/' ),
 				'broneering' => array( 'label' => 'Broneerimine', 'url' => 'https://example.test/salong/', 'order' => 10 ),

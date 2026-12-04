@@ -1,6 +1,6 @@
 # Sasipea Broneering
 
-Sasipea Akadeemia online-broneerimine ja päevaplaan WordPressi pluginana. Versioon 0.45.0 (1. etapp + kuu töögraafik, tasemed, tasude arvestus, veebipoe ladu, käibemaksu aruanne, oma töölaud /salong/ sidumine modellide andmebaasiga ja kassa).
+Sasipea Akadeemia online-broneerimine ja päevaplaan WordPressi pluginana. Versioon 0.46.0 (1. etapp + kuu töögraafik, tasemed, tasude arvestus, veebipoe ladu, käibemaksu aruanne, oma töölaud /salong/ sidumine modellide andmebaasiga ja kassa).
 
 **NB! Paigalda esmalt staging-keskkonda, mitte päris lehele.**
 
@@ -217,7 +217,7 @@ Nupp töötab lehel, kuhu plugin on paigaldatud.
 ## Liikumine pluginate vahel ja tagasi WordPressi (alates 0.20.0)
 
 - Töölaua menüüs on lehe adminil (õigus `manage_options`) link **WordPressi töölaud**. Salongi rollidega kasutajad (omanik, juhendaja, juuksuriõpilane) seda ei näe ja WP adminni ei pääse.
-- Kui inimesel on ligipääs ka teise Sasipea pluginasse (nt Sasipea Lisatööd), tekib menüü ülaossa vahetaja **Broneerimine | Muud tööd**. Ühe ligipääsuga inimene vahetajat ei näe.
+- Kui inimesel on ligipääs ka teise Sasipea pluginasse (nt Sasipea Lisatööd), tekib menüü ülaossa vahetaja **Broneerimine | Lisatööd**. Ühe ligipääsuga inimene vahetajat ei näe.
 - Sidumine on nõrk: plugin lisab end filtrisse `sasipea_apps` (`label`, `url`, `order`) ainult siis, kui praegusel kasutajal on töölauale õigus. Teise plugina koodi ei kutsuta, seega töötab kumbki ka üksi.
 - Filter `sasipea_staff_roles` ütleb, millised teiste pluginate rollid ei ava WP adminni (vaikimisi `sl_tootaja`). Nii jääb juhendaja, kes on ka lisatööde töötaja, ikka töölauale.
 
@@ -227,7 +227,7 @@ Leitud põhjaliku läbitestimisega päris WordPressis (MariaDB), kõik on kontro
 
 - **Sisselogimise piirang** loeb nüüd ainult ebaõnnestunud katseid (20 tk 10 minuti jooksul ühelt IP-lt). Varem loeti ka õnnestunud sisselogimisi, nii et salongi ühisest võrgust sai 10 minuti jooksul sisse ainult 10 inimest.
 - **Kliendikaart**: sama telefon või e-post ei tähenda enam automaatselt sama inimest. Kui eesnimi erineb (ema broneerib tütrele), tehakse uus kliendikaart ja vana kliendi nimi, ajalugu ja värviretseptid jäävad puutumata. Tühi väli ei kustuta enam kliendikaardil olevat perekonnanime, telefoni ega e-posti.
-- **Kasutajad**: inimesele, kellel on juba konto teise Sasipea plugina kaudu (muude tööde töötaja), saab töölaualt salongi rolli juurde anda. Varem tuli teade "Selle e-posti aadressiga konto on juba olemas". Adminni ja muude rollidega kontosid siit endiselt ei puututa.
+- **Kasutajad**: inimesele, kellel on juba konto teise Sasipea plugina kaudu (lisatööde töötaja), saab töölaualt salongi rolli juurde anda. Varem tuli teade "Selle e-posti aadressiga konto on juba olemas". Adminni ja muude rollidega kontosid siit endiselt ei puututa.
 - Avalik API: vigane kuupäev (nt `2026-13`) annab vea 400, mitte PHP vea 500. Massiiv tekstivälja asemel lükatakse tagasi. Broneerimise päringupiirang loeb ainult korrektselt täidetud vormi saatmisi.
 - Töölaua aadressi `?day=` ei satu enam WordPressi enda päringusse (PHP teade logis).
 - Telefonis: Tasude ja Käibemaksu vaade ei lähe enam ekraanist laiemaks, laiad tabelid on keritavad.
@@ -302,7 +302,7 @@ Päise ja jaluse link "Sisselogimine" avab igal lehel pop-up akna, kus saab vali
 
 Senised kolm lehte (Töötajad, Juuksuriõpilased, Kasutajad) on üks leht **Meeskond** (`/salong/?vaade=meeskond`, WP adminis `sb-people`).
 
-- Nimekirjas on kõik inimesed koos rollide märkidega (Juuksuriõpilane, Juhendaja, Omanik, Administraator, teiste pluginate rollid nagu Muud tööd) ja konto seisuga. Lehe lõpus on salongi arvuti (ühiskonto) seaded.
+- Nimekirjas on kõik inimesed koos rollide märkidega (Juuksuriõpilane, Juhendaja, Omanik, Administraator, teiste pluginate rollid nagu Lisatööd) ja konto seisuga. Lehe lõpus on salongi arvuti (ühiskonto) seaded.
 - **Lisa meeskonnaliige**: üks vorm, rollid linnukestega. Juuksuriõpilane lisatakse mitteaktiivsena (kliendid näevad teda alles siis, kui omanik märgib ta aktiivseks). Kutse e-kiri läheb välja ainult linnukesega "Saada kutse e-kiri kohe"; muidu on konto seis "Kutse saatmata" ja kutse saab saata kaardilt.
 - Kaardi vahelehed: Põhiandmed, **Rollid ja konto** (juuksuriõpilaseks tegemine, töölaua konto loomine, roll, e-post, kutse, peatamine, teiste pluginate jaotised), **Broneerimine** (endine juuksuriõpilase muutmise vorm: värv, aktiivsus, tase, erisused, tasumäärad, nädalapõhi, teenused), Aktiivsed broneeringud, Palga andmed, Palgalehed. Nimi ja pilt on ainult Põhiandmetes.
 - Vanad aadressid (`vaade=praktikandid`, `vaade=kasutajad`, `vaade=tootajad`, WP admini `sb-staff`, `sb-users`) suunatakse Meeskonda, `edit=N` õige kaardi õigele vahelehele.
@@ -355,7 +355,7 @@ Arvel, broneeringu värvikastis ja kliendikaardi retseptis on värvikoodi ees li
 
 ## 0.33.0: avalehe sisselogimise plokk päisesse
 
-Avalehelt on sisselogimise plokk (rollikaardid) eemaldatud; sama valik avaneb päise lingist "Sisselogimine". Sisseloginud kasutajale on lingi nimi "Töölaud" ja aknas on tema töölauad (Broneerimine, Muud tööd; filter `sasipea_apps`), lehe adminile ka "WordPressi töölaud", ning "Logi välja".
+Avalehelt on sisselogimise plokk (rollikaardid) eemaldatud; sama valik avaneb päise lingist "Sisselogimine". Sisseloginud kasutajale on lingi nimi "Töölaud" ja aknas on tema töölauad (Broneerimine, Lisatööd; filter `sasipea_apps`), lehe adminile ka "WordPressi töölaud", ning "Logi välja".
 
 ## 0.34.0
 
@@ -401,7 +401,7 @@ Plugin kontrollib igal ööl ise, kas kõik töötab (`Health`), ja saadab kirja
 - Kontrollitakse: taustatöö (kas cron on viimase 2 tunni jooksul käinud), saatmata meeldetuletused, kirjade saatmise vead viimase ööpäeva jooksul, veebipoe ühendus ja tootenimekirja värskus, andmebaasi versioon, teavituste aadress.
 - Töölaua avalehel näeb omanik ja administraator märki "Süsteem töötab" (roheline) või "Vajab tähelepanu" (punane) koos nimekirja ja nupuga "Kontrolli kohe".
 - Kui taustatöö ise seisab, tehakse kontroll omaniku töölaua avamisel ja kiri läheb sealt.
-- Teised pluginad lisavad oma rea filtriga `sasipea_health_checks` (Lisatööd 0.4.2 lisab muude tööde kalendri).
+- Teised pluginad lisavad oma rea filtriga `sasipea_health_checks` (Lisatööd 0.4.2 lisab lisatööde kalendri).
 
 ## 0.43.0: kinnine aeg ja vaba päeva kinnitus
 
@@ -425,3 +425,7 @@ Broneerimine ja modelliks registreerumine saavad avaneda pop-up aknas teise kodu
 - Aknas on raam (iframe) aadressiga `/?sb_embed=broneeri` või `/?sb_embed=modell` (`includes/Embed.php`): vorm ilma päise ja jaluseta. Küpsiseid pole vaja, seega töötab ka brauserites, mis kolmanda osapoole küpsised keelavad.
 - Raami tohivad näidata ainult seades `embed_origins` nimetatud lehed (päis `Content-Security-Policy: frame-ancestors`), vaikimisi sasipeaakadeemia.ee.
 - Pärast õnnestunud broneeringut või registreerumist algab akna järgmine avamine puhtalt lehelt.
+
+## 0.46.0: "Muud tööd" on nüüd "Lisatööd"
+
+- Kõik kasutajale nähtavad kohad, kus oli kirjas "Muud tööd" (töölaudade valik päise lingi "Töölaud" all, vahetaja menüü ülaosas, Meeskonna rollimärk ja kaardi jaotis, palgalehe veerg, sisselogimise akna kaart "Töötaja"), ütlevad nüüd "Lisatööd". Aadressid ja andmed ei muutunud. Käib koos Lisatööd 0.4.3-ga.

@@ -81,7 +81,7 @@ same( '2027-01', Calc::month_shift( '2026-12', 1 ), 'järgmine kuu üle aasta' )
 // Vahetaja teiste Sasipea pluginatega.
 $apps = Calc::clean_apps(
 	array(
-		'lisatood'   => array( 'label' => 'Muud tööd', 'url' => 'https://example.test/tood/', 'order' => 20 ),
+		'lisatood'   => array( 'label' => 'Lisatööd', 'url' => 'https://example.test/tood/', 'order' => 20 ),
 		'katki'      => 'jama',
 		'broneering' => array( 'label' => 'Broneerimine', 'url' => 'https://example.test/salong/', 'order' => 10 ),
 	)

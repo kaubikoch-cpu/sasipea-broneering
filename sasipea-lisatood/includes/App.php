@@ -27,7 +27,7 @@ final class App {
 	 * Kes filtreid ei kutsu, see midagi ei saa; vaade Töötajad siin töötab edasi ka üksi.
 	 */
 
-	/** Muude tööde töötajad ühisesse nimekirja (ainult adminile). */
+	/** Lisatööde töötajad ühisesse nimekirja (ainult adminile). */
 	public static function people( $rows ) {
 		$rows = is_array( $rows ) ? $rows : array();
 		if ( ! Access::is_admin() ) {
@@ -38,7 +38,7 @@ final class App {
 				'user_id' => (int) $e['user_id'],
 				'name'    => (string) $e['name'],
 				'email'   => (string) $e['email'],
-				'label'   => 'Muud tööd',
+				'label'   => 'Lisatööd',
 				'active'  => (bool) $e['active'],
 				'url'     => self::url( 'tootajad', array( 'id' => (int) $e['id'] ) ),
 			);
@@ -50,7 +50,7 @@ final class App {
 	public static function person_roles( $roles ) {
 		$roles = is_array( $roles ) ? $roles : array();
 		if ( Access::is_admin() ) {
-			$roles['lisatood'] = 'Muude tööde töötaja (tunnid ja lisatasu)';
+			$roles['lisatood'] = 'Lisatööde töötaja (tunnid ja lisatasu)';
 		}
 		return $roles;
 	}
@@ -67,7 +67,7 @@ final class App {
 	}
 
 	/**
-	 * Jaotis "Muud tööd" inimese kaardil teises pluginas: lisa töötajaks, aktiivsus, tunnihind, kutse.
+	 * Jaotis "Lisatööd" inimese kaardil teises pluginas: lisa töötajaks, aktiivsus, tunnihind, kutse.
 	 * Vormid postitavad siia (/tood/) ja tulevad väljaga sl_return kaardile tagasi.
 	 *
 	 * @param mixed $sections
@@ -87,13 +87,13 @@ final class App {
 		}
 		$emp        = self::employee_of( $uid, (string) $user->user_email );
 		$sections[] = array(
-			'title' => 'Muud tööd',
+			'title' => 'Lisatööd',
 			'html'  => Views::person_section( $emp, $uid, $ret ),
 		);
 		return $sections;
 	}
 
-	/** Lisa kasutaja muude tööde töötajaks (või seo olemasolev rida kontoga). Kutset ei saadeta. */
+	/** Lisa kasutaja lisatööde töötajaks (või seo olemasolev rida kontoga). Kutset ei saadeta. */
 	private static function add_employee( int $user_id, string $name, string $email ): int {
 		global $wpdb;
 		$emp = self::employee_of( $user_id, $email );
@@ -156,7 +156,7 @@ final class App {
 		$email = sanitize_email( (string) ( $args['email'] ?? '' ) );
 		$uid   = (int) ( $args['user_id'] ?? 0 );
 		if ( '' === $name || ! is_email( $email ) ) {
-			$result['error'] = 'Muude tööde töötaja lisamiseks on vaja nime ja e-posti.';
+			$result['error'] = 'Lisatööde töötaja lisamiseks on vaja nime ja e-posti.';
 			return $result;
 		}
 		if ( ! $uid ) {
@@ -166,14 +166,14 @@ final class App {
 			} else {
 				$new = self::make_user( $name, $email );
 				if ( is_wp_error( $new ) ) {
-					$result['error'] = 'Muude tööde kontot ei saanud luua: ' . $new->get_error_message();
+					$result['error'] = 'Lisatööde kontot ei saanud luua: ' . $new->get_error_message();
 					return $result;
 				}
 				$uid = (int) $new;
 			}
 		}
 		if ( ! self::add_employee( $uid, $name, $email ) ) {
-			$result['error'] = 'Muude tööde töötaja lisamine ebaõnnestus.';
+			$result['error'] = 'Lisatööde töötaja lisamine ebaõnnestus.';
 			return $result;
 		}
 		$result['user_id'] = $uid;
@@ -217,7 +217,7 @@ final class App {
 		$entries             = is_array( $entries ) ? $entries : array();
 		$entries['lisatood'] = array(
 			'title'  => 'Töötaja',
-			'text'   => 'Muud tööd, tunnid ja lisatasu arvestus.',
+			'text'   => 'Lisatööd, tunnid ja lisatasu arvestus.',
 			'url'    => self::base(),
 			'button' => 'Logi sisse',
 			'order'  => 30,
@@ -235,7 +235,7 @@ final class App {
 		$apps = is_array( $apps ) ? $apps : array();
 		if ( is_user_logged_in() && Access::can_use() ) {
 			$apps['lisatood'] = array(
-				'label' => 'Muud tööd',
+				'label' => 'Lisatööd',
 				'url'   => self::base(),
 				'order' => 20,
 			);
@@ -334,7 +334,7 @@ final class App {
 			'sl_manage',
 			'sasipea-lisatood',
 			static function (): void {
-				echo '<div class="wrap"><h1>Sasipea Lisatööd</h1><p>Muude tööde ja lisatasu arvestus on eraldi lehel:</p><p><a class="button button-primary" href="' . esc_url( self::url() ) . '">Ava Lisatööd</a></p></div>';
+				echo '<div class="wrap"><h1>Sasipea Lisatööd</h1><p>Lisatööde ja lisatasu arvestus on eraldi lehel:</p><p><a class="button button-primary" href="' . esc_url( self::url() ) . '">Ava Lisatööd</a></p></div>';
 			},
 			'dashicons-clock',
 			58
@@ -584,14 +584,14 @@ final class App {
 				if ( 'off' === self::p( 'mode' ) ) {
 					if ( $emp ) {
 						$wpdb->update( Install::t( 'employees' ), array( 'active' => 0 ), array( 'id' => (int) $emp['id'] ) );
-						self::flash( 'Muude tööde töötaja on nüüd mitteaktiivne. Varasemad kanded jäävad alles.' );
+						self::flash( 'Lisatööde töötaja on nüüd mitteaktiivne. Varasemad kanded jäävad alles.' );
 					}
 				} else {
 					$id = self::add_employee( (int) $user->ID, (string) $user->display_name, (string) $user->user_email );
 					if ( $id && ! array_intersect( (array) $user->roles, array( 'administrator', Install::ROLE ) ) ) {
 						$user->add_role( Install::ROLE );
 					}
-					self::flash( $id ? 'Lisatud muude tööde töötajaks. Määra talle ka tunnihind.' : 'Lisamine ebaõnnestus.', $id ? 'ok' : 'err' );
+					self::flash( $id ? 'Lisatud lisatööde töötajaks. Määra talle ka tunnihind.' : 'Lisamine ebaõnnestus.', $id ? 'ok' : 'err' );
 				}
 				self::back( 'tootajad' );
 				break;
@@ -783,7 +783,7 @@ final class App {
 		}
 		$wpdb->update( Install::t( 'employees' ), array( 'user_id' => (int) $user->ID, 'invited_at' => Calc::now() ), array( 'id' => $emp_id ) );
 
-		$lines = array( 'Tere, ' . $emp['name'] . '!', '', 'Sulle on loodud ligipääs Sasipea muude tööde arvestusele. Seal saad kirja panna tehtud tööd ja näha oma lisatasu.', '' );
+		$lines = array( 'Tere, ' . $emp['name'] . '!', '', 'Sulle on loodud ligipääs Sasipea lisatööde arvestusele. Seal saad kirja panna tehtud tööd ja näha oma lisatasu.', '' );
 		if ( $new ) {
 			$key = get_password_reset_key( $user );
 			if ( is_wp_error( $key ) ) {
@@ -799,7 +799,7 @@ final class App {
 		$lines[] = self::url();
 		$lines[] = '';
 		$lines[] = 'Telefonis saad lehe lisada avaekraanile, siis avaneb see nagu äpp.';
-		if ( ! wp_mail( $emp['email'], 'Sasipea: ligipääs muude tööde arvestusele', implode( "\n", $lines ) ) ) {
+		if ( ! wp_mail( $emp['email'], 'Sasipea: ligipääs lisatööde arvestusele', implode( "\n", $lines ) ) ) {
 			return 'Konto on olemas, aga kirja saatmine ebaõnnestus. Proovi uuesti.';
 		}
 		delete_user_meta( (int) $user->ID, 'sl_nopass' );

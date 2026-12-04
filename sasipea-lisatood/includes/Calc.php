@@ -248,7 +248,7 @@ final class Calc {
 		return $out;
 	}
 
-	/** Kas kasutajal on ainult muude tööde töötaja roll (siis WordPressi töölauda ei näidata). */
+	/** Kas kasutajal on ainult lisatööde töötaja roll (siis WordPressi töölauda ei näidata). */
 	public static function roles_only_employee( array $roles, string $own ): bool {
 		return array( $own ) === array_values( array_unique( array_map( 'strval', $roles ) ) );
 	}

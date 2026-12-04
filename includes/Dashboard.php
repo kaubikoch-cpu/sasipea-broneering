@@ -747,7 +747,7 @@ final class Dashboard {
 			echo '<div class="notice notice-success" role="status"><p>' . esc_html( $ok ) . '</p></div>';
 		}
 		if ( $logged_in ) {
-			// Ligipääs on hoopis teises kohas (nt ainult muude tööde arvestus): näita teed sinna.
+			// Ligipääs on hoopis teises kohas (nt ainult lisatööde arvestus): näita teed sinna.
 			foreach ( $apps as $a ) {
 				echo '<p><a class="button button-primary" href="' . esc_url( $a['url'] ) . '">' . esc_html( $a['label'] ) . '</a></p>';
 			}

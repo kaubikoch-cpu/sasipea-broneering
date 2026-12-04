@@ -1,6 +1,6 @@
 # Sasipea Lisatööd
 
-Töötajate muude tööde (e-pood, sotsiaalmeedia, ladu, koolitused jms) ja lisatasu arvestus. Eraldi WordPressi plugin: kasutab samu kasutajakontosid mis ülejäänud leht, aga ei sõltu broneerimispluginast ja töötab ka siis, kui see on välja lülitatud.
+Töötajate lisatööde (e-pood, sotsiaalmeedia, ladu, koolitused jms) ja lisatasu arvestus. Eraldi WordPressi plugin: kasutab samu kasutajakontosid mis ülejäänud leht, aga ei sõltu broneerimispluginast ja töötab ka siis, kui see on välja lülitatud.
 
 - Rakenduse aadress: `<lehe aadress>/tood/`. Domeen tuleb WordPressi seadetest, koodis seda kirjas ei ole.
 - Admin on WordPressi administraator ja roll „Salongi omanik“. Töötaja on igaüks, kes on vaates „Töötajad“ kirjas ja kontoga seotud.
@@ -45,7 +45,7 @@ Töötajatele ja endale jaga kalendreid Google'is tavalisel viisil, et need olek
 ## Liikumine pluginate vahel ja tagasi WordPressi (alates 0.3.0)
 
 - Lehe adminil (õigus `manage_options`) on menüüs link **WordPressi töölaud**. Töötajad seda ei näe.
-- Kui inimesel on ligipääs ka salongi töölauale (nt juhendaja, kes on ühtlasi töötaja), tekib menüü ülaossa vahetaja **Broneerimine | Muud tööd**. Kumbki pool näitab ainult seda, mida tema roll seal lubab.
+- Kui inimesel on ligipääs ka salongi töölauale (nt juhendaja, kes on ühtlasi töötaja), tekib menüü ülaossa vahetaja **Broneerimine | Lisatööd**. Kumbki pool näitab ainult seda, mida tema roll seal lubab.
 - Sidumine on nõrk: plugin lisab end filtrisse `sasipea_apps` ja loeb sealt teiste ridu. Broneerimisplugina koodi ei kutsuta. Kui broneerimisplugin on väljas või katki, kaob lihtsalt vahetaja ja see plugin töötab edasi.
 
 ## 0.3.1
@@ -63,7 +63,7 @@ Kuu kinnitatud lisatasu on nähtav ka broneerimisplugina töötaja kaardil (Palg
 
 ## 0.4.0
 
-- Ühine Meeskonna vaade broneerimispluginaga (0.27.0), nõrga sidumisega: see plugin annab filtritesse oma töötajad (`sasipea_people`), rolli "Muude tööde töötaja" lisamise vormi (`sasipea_person_roles`, `sasipea_person_add`) ja jaotise "Muud tööd" inimese kaardile (`sasipea_person_sections`: lisa töötajaks, tunnihind, kutse, eemalda).
+- Ühine Meeskonna vaade broneerimispluginaga (0.27.0), nõrga sidumisega: see plugin annab filtritesse oma töötajad (`sasipea_people`), rolli "Lisatööde töötaja" lisamise vormi (`sasipea_person_roles`, `sasipea_person_add`) ja jaotise "Lisatööd" inimese kaardile (`sasipea_person_sections`: lisa töötajaks, tunnihind, kutse, eemalda).
 - Kaardilt tulnud vormid (`sl_return`) viivad pärast salvestamist kaardile tagasi; teade läheb kaasa.
 - Vaade Töötajad töötab endiselt ka üksi; kui broneerimisplugin on sees, on seal viide Meeskonnale.
 - Ilma kutseta loodud konto saab kutse kirjas parooli seadmise lingi.
@@ -74,4 +74,8 @@ Turvaülevaatus (koos Broneering 0.38.0-ga): /tood/ leht saadab turvapäised (ei
 
 ## 0.4.2
 
-Broneerimisplugina tervisekontrollis (0.39.0) on rida "Muude tööde kalender": hoiatab, kui kandeid ei õnnestu Google'i kalendrisse saata (filter `sasipea_health_checks`).
+Broneerimisplugina tervisekontrollis (0.39.0) on rida "Lisatööde kalender": hoiatab, kui kandeid ei õnnestu Google'i kalendrisse saata (filter `sasipea_health_checks`).
+
+## 0.4.3
+
+Nimi "Muud tööd" on igal pool "Lisatööd": sisselogimise leht, menüü päis, vahetaja, Meeskonna rollimärk ja jaotis, tervisekontrolli rida "Lisatööde kalender" ja kutsekiri. Aadress /tood/ ja andmed ei muutunud.
