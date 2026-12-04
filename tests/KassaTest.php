@@ -234,4 +234,9 @@ final class KassaTest extends TestCase {
 		$this->assertSame( true, \SB\Kassa::has_service( array( 'booking_id' => null, 'service_ids' => '4' ) ) );
 		$this->assertSame( false, \SB\Kassa::has_service( array( 'booking_id' => null, 'service_ids' => null ) ) );
 	}
+
+	public function test_rea_uhikuhind(): void {
+		$this->assertSame( '0,30 €/g', \SB\Kassa::unit_label( array( 'kind' => 'material', 'qty' => 30, 'total_cents' => 900 ) ) );
+		$this->assertSame( '', \SB\Kassa::unit_label( array( 'kind' => 'product', 'qty' => 0, 'total_cents' => 0 ) ) );
+	}
 }

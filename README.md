@@ -555,3 +555,7 @@ Kaubi parandus 04.12.2026: Activator (vesinik) ja Shine on pudelis, Powder (pulb
 ## 0.60.0: klient broneeringuta arvel ja arved kliendikaardil
 
 Kaubi soov 04.12.2026: broneeringuta arvele peab saama kliendi panna (otsing telefoni, eesnime või perekonnanimega, või uus klient), et ost jääks kliendi ajalukku; kõik arved jäävad kliendile alles ja näha on, mida ta ostis ja mis värve kasutati. Arve lehel kast "Klient" (`Kassa::client_box()`, `Kassa::handle_client()`, `sb_payments.client_id`, DB 27). Kliendikaardil uus tabel "Arved": kõik makstud arved (broneeringuga ja ilma) ridade kaupa koos toodete, värvide ja grammidega (`Repo::client_purchases()`).
+
+## 0.61.0: arve leht uue paigutusega
+
+Kaubi soov 04.12.2026 (Saloninfra kassa pildi järgi, valik "Paigutus + kastid 1 ja 2"): maksmata arve lehel on üleval klient, arve kuupäev koos märkustega (ei trükita) ja infotekst (trükitakse kviitungile ja läheb kviitungi e-kirja); selle all üks rida teenindaja, otsingu "Otsi toodet või teenust" ja nuppudega Teenus, Materjal, Toode; siis üks arve tabel (Kood, Nimetus, Teenindaja, Hind, Kogus, Kokku), makseviisid ühes reas ja all Tühista, Pane ootele, Kinnita arve. Kood: `Kassa::page_ticket_open()`, `handle_meta()`, `handle_staff()`; DB 28 (`sb_payments.invoice_date`, `notes`, `info_text`). Varasema kuupäevaga arve läheb selle päeva aruandesse; suletud kassaga päeva ei saa valida. KM %, rea soodustus, promokood ja "Muud" jäid teadlikult välja.
