@@ -10,6 +10,7 @@ require dirname( __DIR__ ) . '/includes/Payroll.php';
 require dirname( __DIR__ ) . '/includes/Vat.php';
 require dirname( __DIR__ ) . '/includes/Integrations/Woo.php';
 require dirname( __DIR__ ) . '/includes/Integrations/Modellid.php';
+require dirname( __DIR__ ) . '/includes/Integrations/GiftApi.php';
 // Kassa veateated ja summade vormindus: tõlkefunktsioon tagastab testis algse teksti.
 if ( ! function_exists( '__' ) ) {
 	function __( $text, $domain = '' ) { // phpcs:ignore

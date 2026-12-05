@@ -78,6 +78,40 @@ final class Woo {
 		return $data;
 	}
 
+	/**
+	 * Päring sama poe mõnele teisele REST-liidesele (nt sasipea.ee kinkekaardid, wc/sasipea-kk/v1) sama API-võtmega.
+	 * Vastust ei tõlgendata: kutsuja saab HTTP koodi ja dekodeeritud JSON-i ning otsustab ise, mis on viga.
+	 * Võti jääb serveri poolele ja seda ei logita.
+	 *
+	 * @return array{status:int,data:mixed}|\WP_Error WP_Error ainult siis, kui ühendust ei saadud või see pole seadistatud
+	 */
+	public static function call( string $method, string $api_path, ?array $body = null, int $timeout = 10 ) {
+		$s = Settings::get();
+		if ( ! self::enabled() || ! self::valid_url( (string) $s['woo_url'] ) ) {
+			return new \WP_Error( 'sb_woo_off', __( 'Veebipoe ühendus pole seadistatud.', 'sasipea-broneering' ), array( 'status' => 400 ) );
+		}
+		$args = array(
+			'method'  => $method,
+			'timeout' => $timeout,
+			'headers' => array(
+				'Authorization' => 'Basic ' . base64_encode( $s['woo_key'] . ':' . $s['woo_secret'] ), // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions -- HTTP Basic auth.
+				'Accept'        => 'application/json',
+			),
+		);
+		if ( null !== $body ) {
+			$args['headers']['Content-Type'] = 'application/json';
+			$args['body']                    = wp_json_encode( $body );
+		}
+		$res = wp_remote_request( untrailingslashit( (string) $s['woo_url'] ) . '/wp-json/' . ltrim( $api_path, '/' ), $args );
+		if ( is_wp_error( $res ) ) {
+			return new \WP_Error( 'sb_woo_down', $res->get_error_message(), array( 'status' => 502 ) );
+		}
+		return array(
+			'status' => (int) wp_remote_retrieve_response_code( $res ),
+			'data'   => json_decode( (string) wp_remote_retrieve_body( $res ), true ),
+		);
+	}
+
 	/** Ühenduse kontroll seadete lehel: loeb ühe toote. */
 	public static function test() {
 		$r = self::request( 'GET', 'products', array( 'per_page' => 1 ) );

@@ -588,3 +588,18 @@ Kaubi soov 04.12.2026: kui üks õpilane tegi ema ja teine lapse, peab arvel saa
 ## 0.66.1: Kassa ei tee igal avamisel uut tühja arvet
 
 Viga alates 0.63.0: menüüst Kassa avades pidi avanema viimane tühi arve, aga iga kord tehti uus (kliendita arve `client_id` on NULL ja võrdlus andis NULL). Seetõttu jäid arve numbritesse vahed. Nüüd avaneb viimane tühi arve uuesti.
+
+## 0.67.0: sasipea.ee kinkekaardid
+
+Kaubi soov 05.12.2026: üks kinkekaart (kood `SASI-XXXX-XXXX`) kehtib Tartu Sasipea Salongis, Sasipea Akadeemias ja e-poes sasipea.ee. Kaardi jääk, kehtivus ja ajalugu on ainult sasipea.ee-s; kassa küsib ja muudab neid liidese `…/wp-json/wc/sasipea-kk/v1/` kaudu (`includes/Integrations/GiftApi.php`). Autentimine käib sama WooCommerce'i API-võtmega, mis on seadetes "Veebipoe ladu"; võti on ainult serveri poolel ja seda ei logita. Uut seadistust ei ole.
+
+- **Vastuvõtt.** Makseviisi "Kinkekaart" koodiväli tunneb SASI-koodi ära, küsib sasipea.ee-st jäägi, kehtivuse ja saaja ning pakub summaks väiksema arve jäägist ja kaardi jäägist. "Kinnita arve" võtab summa kaardilt maha (`kasuta`). Kui see ei õnnestu, jääb arve lahti ja kassa näitab liidese teadet. Ülejäänu makstakse muu makseviisiga. Arve juurde jääb kood, summa ja jääk pärast makset (kviitungil ja kviitungi e-kirjas).
+- **Tühistus.** Makse tühistamisel ("Tühista makse ja ava arve uuesti") ja arve kustutamisel pannakse summa kaardile tagasi (`tagasta`, sama viide ja summa). Kui tagastus ei õnnestu, arvet ei muudeta.
+- **Müük.** Arve nupp "Kinkekaart": summa 1 kuni 1000 €, soovi korral kellele, kellelt ja tervitus. Kood tekib sasipea.ee-s arve kinnitamisel; kood ja kehtivuse lõpp on arve real (kviitung ja e-kiri). Kui arve all on kliendi e-posti aadress, saadab sasipea.ee kaardi PDF-i kohe sinna. Kviitungi lehel ja lehel Kinkekaardid on nupp "Prindi kinkekaart" (avab sasipea.ee PDF-i). Müügirea eemaldamisel või arve kustutamisel müük tühistatakse (`tyhista`); kui kaarti on juba kasutatud, arvet ei kustutata ja näidatakse põhjust. Makse tühistamine (arve avaneb uuesti) müüdud kaarti ei tühista, nagu varem.
+- **Vanad SK-kaardid** kehtivad edasi ja töötavad vanaviisi (ka siis, kui sasipea.ee ei vasta). Uusi SK-koode enam ei tehta. Kood eristatakse eesliite järgi.
+- **Leht Kinkekaardid.** Otsing kogu SASI-koodiga näitab sasipea.ee andmeid (seis, jääk, algne summa, kehtivus, saaja, müügikoht). Nimekirjas on sellest kassast müüdud SASI-kaardid (ilma jäägita) ja eraldi vanad SK-kaardid. Kõik kaardid ja kuuaruanne on sasipea.ee-s: WooCommerce → Kinkekaardid → Aruanne.
+- **Kui sasipea.ee ei vasta** (ooteaeg 10 s): "Kinkekaardi kontroll ei õnnestunud, proovi uuesti." Kinkekaardiga siis maksta ega kinkekaarti müüa ei saa, muu kassatöö jätkub.
+- **Viited.** Makse viide on `AK-<arve nr>`; kui sama arve makse tühistatakse ja makstakse uuesti, on uus viide `AK-<arve nr>-2` jne, sest liides loeb sama viitega päringu korduseks. Müügi viide on `AK-<arve nr>-M<rea nr>` (ühel arvel võib olla mitu kaarti). Kui vastus jääb tulemata, saadetakse uuel katsel sama viide, nii et raha ei võeta kaks korda ja kaarti ei tehta kaks korda. Kui pärast tulemata vastust makstakse arve muul viisil ja sasipea.ee ikka ei vasta, jääb toiming lehele Kinkekaardid ("Kinnitamata kinkekaardi toimingud", nupp "Proovi uuesti").
+- **Arvestus** on sama: kinkekaardi müük on ettemaks (eraldi rida päeva- ja kuuaruandes), kinkekaardiga makstud teenus on käive.
+
+Andmebaasi versioon 32: tabel `sb_giftcard_remote` (kassa enda tehtud müügid ja kasutused koos viitega; jääki seal ei hoita).

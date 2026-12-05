@@ -17,7 +17,7 @@ final class Kassa {
 	);
 
 	public static function init(): void {
-		foreach ( array( 'new', 'add', 'remove', 'service', 'pay', 'reopen', 'delete', 'mail', 'client', 'meta', 'staff', 'row_staff', 'gift', 'open_day', 'close_day', 'reopen_day', 'move', 'move_delete', 'month_csv' ) as $a ) {
+		foreach ( array( 'new', 'add', 'remove', 'service', 'pay', 'reopen', 'delete', 'mail', 'client', 'meta', 'staff', 'row_staff', 'gift', 'gift_retry', 'gift_pdf', 'open_day', 'close_day', 'reopen_day', 'move', 'move_delete', 'month_csv' ) as $a ) {
 			add_action( 'admin_post_sb_kassa_' . $a, array( self::class, 'handle_' . $a ) );
 		}
 	}
@@ -711,8 +711,8 @@ final class Kassa {
 			.sb-kassa .sb-k-payrow .sb-k-row{flex-direction:row;flex-wrap:wrap;margin:0;max-width:230px}
 			.sb-kassa .sb-k-payrow .sb-k-row label{flex:1 0 100%;font-weight:400;font-size:13px}
 			.sb-kassa .sb-k-payrow .sb-k-left{flex:1 1 220px;margin:0}
-			.sb-kassa .sb-k-payrow .sb-k-giftrow{max-width:400px}
-			.sb-kassa .sb-k-payrow .sb-k-giftrow #sb-k-gift-code{width:130px;text-align:left;text-transform:uppercase}
+			.sb-kassa .sb-k-payrow .sb-k-giftrow{max-width:430px}
+			.sb-kassa .sb-k-payrow .sb-k-giftrow #sb-k-gift-code{width:160px;text-align:left;text-transform:uppercase}
 			.sb-kassa .sb-k-giftnote{flex:1 0 100%;font-size:13px;color:#50575e}
 			.sb-kassa .sb-k-giftnote.is-ok{color:#1a7f37}
 			.sb-kassa .sb-k-giftnote.is-bad{color:#b32d2e}
@@ -750,8 +750,8 @@ final class Kassa {
 			.sb-kassa .sb-k-foot{padding:14px 16px;border:1px solid #e3e1dc;border-radius:12px;background:#f7f7f5}
 			.sb-kassa fieldset.sb-k-payrow .sb-k-rest.button{background:#fff;border:1px solid #c9dcc9}
 			.sb-kassa fieldset.sb-k-payrow .sb-k-split{gap:10px}
-			.sb-kassa fieldset.sb-k-payrow .sb-k-giftrow{max-width:385px}
-			.sb-kassa fieldset.sb-k-payrow .sb-k-giftrow #sb-k-gift-code{width:112px}
+			.sb-kassa fieldset.sb-k-payrow .sb-k-giftrow{max-width:415px}
+			.sb-kassa fieldset.sb-k-payrow .sb-k-giftrow #sb-k-gift-code{width:142px}
 			.sb-kassa .sb-k-client{margin-bottom:16px}.sb-kassa .sb-k-newclient{margin-top:10px}.sb-kassa .sb-k-newclient summary{cursor:pointer;margin-bottom:8px}
 			.sb-kassa .sb-k-hits button{display:flex;justify-content:space-between;gap:10px;width:100%;margin-top:4px;padding:8px 10px;border:1px solid #c3c4c7;border-radius:6px;background:#fff;text-align:left;font:inherit;cursor:pointer}
 			.sb-kassa .sb-k-hits button:hover,.sb-kassa .sb-k-hits button:focus{border-color:#0f1114;background:#f3f4f6}
@@ -1317,6 +1317,10 @@ JS;
 			foreach ( Giftcards::uses_for_payment( (int) $t['id'] ) as $u ) {
 				echo '<p>' . esc_html( Giftcards::use_line( $u ) ) . '</p>';
 			}
+			foreach ( Giftcards::sold_remote( (int) $t['id'] ) as $g ) {
+				/* translators: %s: gift card code */
+				echo '<p class="sb-noprint"><a class="button" href="' . esc_url( Giftcards::pdf_action_url( (int) $g['id'] ) ) . '" target="_blank" rel="noopener">' . esc_html( sprintf( __( 'Prindi kinkekaart %s', 'sasipea-broneering' ), $g['code'] ) ) . '</a>' . ( $g['emailed'] ? ' <span class="description">' . esc_html__( 'sasipea.ee saatis kaardi PDF-i kliendi e-postile.', 'sasipea-broneering' ) . '</span>' : '' ) . '</p>';
+			}
 			if ( '' !== trim( (string) ( $t['info_text'] ?? '' ) ) ) {
 				echo '<p class="sb-k-info">' . nl2br( esc_html( (string) $t['info_text'] ) ) . '</p>';
 			}
@@ -1441,8 +1445,8 @@ JS;
 
 		echo '<div id="sb-k-p-gift" class="sb-k-panel sb-noprint" hidden><h3>' . esc_html__( 'Müü kinkekaart', 'sasipea-broneering' ) . '</h3>';
 		self::form_open( 'gift', 'sb-k-add' );
-		echo '<input type="hidden" name="arve" value="' . $id . '"><label>' . esc_html__( 'Summa (€)', 'sasipea-broneering' ) . '<input name="amount" inputmode="decimal" autocomplete="off" style="width:110px" required></label><button class="button" type="submit">' . esc_html__( 'Lisa arvele', 'sasipea-broneering' ) . '</button></form>';
-		echo '<p class="description">' . esc_html__( 'Kinkekaardi kood tekib siis, kui vajutad "Kinnita arve". Kood on kviitungil ja selle saab kliendile e-postiga saata. Kaart kehtib 12 kuud.', 'sasipea-broneering' ) . '</p></div>';
+		echo '<input type="hidden" name="arve" value="' . $id . '"><label>' . esc_html__( 'Summa (€)', 'sasipea-broneering' ) . '<input name="amount" inputmode="decimal" autocomplete="off" style="width:110px" required></label><label>' . esc_html__( 'Kellele (kaardile)', 'sasipea-broneering' ) . '<input name="recipient" autocomplete="off" maxlength="190" style="width:170px"></label><label>' . esc_html__( 'Kellelt', 'sasipea-broneering' ) . '<input name="sender" autocomplete="off" maxlength="190" style="width:170px"></label><label>' . esc_html__( 'Tervitus', 'sasipea-broneering' ) . '<input name="greeting" autocomplete="off" maxlength="500" style="width:260px"></label><button class="button" type="submit">' . esc_html__( 'Lisa arvele', 'sasipea-broneering' ) . '</button></form>';
+		echo '<p class="description">' . esc_html__( 'Summa 1 kuni 1000 €; kellele, kellelt ja tervitus ei ole kohustuslikud. Kood (SASI-…) tekib sasipea.ee-s siis, kui vajutad "Kinnita arve", ja kaart kehtib Tartu Sasipea Salongis, Sasipea Akadeemias ja e-poes sasipea.ee. Kui arve all on kliendi e-posti aadress, saadab sasipea.ee kaardi PDF-i kohe sinna. Kviitungi lehel on nupp "Prindi kinkekaart".', 'sasipea-broneering' ) . '</p></div>';
 
 		// --- Arve tabel ---
 		$who        = (string) ( $staff['name'] ?? '' );
@@ -1523,7 +1527,7 @@ JS;
 			'saving'    => __( 'Salvestan…', 'sasipea-broneering' ),
 			'unsaved'   => __( 'Salvestamine ebaõnnestus', 'sasipea-broneering' ),
 			'checking'  => __( 'Kontrollin…', 'sasipea-broneering' ),
-			'giftfail'  => __( 'Koodi ei saanud kontrollida. Proovi uuesti.', 'sasipea-broneering' ),
+			'giftfail'  => __( 'Kinkekaardi kontroll ei õnnestunud, proovi uuesti.', 'sasipea-broneering' ),
 		);
 		$data = array(
 			'services' => $can_service ? $services : array(),
@@ -2066,11 +2070,37 @@ JS;
 		$t     = self::open_ticket_from_post();
 		$args  = array( 'sb_saved' => null, 'arve' => (int) $t['id'] );
 		$cents = self::parse_money( Admin::post( 'amount' ) );
-		$res   = null === $cents ? new \WP_Error( 'sb_invalid', __( 'Kinkekaardi summa ei ole korrektne.', 'sasipea-broneering' ) ) : Giftcards::add_to_ticket( $t, $cents );
+		$res   = null === $cents ? new \WP_Error( 'sb_invalid', __( 'Kinkekaardi summa ei ole korrektne.', 'sasipea-broneering' ) ) : Giftcards::add_to_ticket( $t, $cents, array( 'recipient' => Admin::post( 'recipient' ), 'sender' => Admin::post( 'sender' ), 'greeting' => Admin::post( 'greeting' ) ) );
 		if ( is_wp_error( $res ) ) {
 			$args['sb_error'] = $res->get_error_message();
 		}
 		Admin::back( 'sb-kassa', $args );
+	}
+
+	/** Leht Kinkekaardid: kinnitamata SASI-kaardi toimingu uus katse (tagastus kaardile). */
+	public static function handle_gift_retry(): void {
+		Admin::guard( 'sb_manage_bookings', 'sb_kassa_gift_retry' );
+		$res  = Giftcards::retry_unsettled( (int) Admin::post( 'id' ) );
+		$args = array( 'kinkekaardid' => 1 );
+		if ( is_wp_error( $res ) ) {
+			$args['sb_saved'] = null;
+			$args['sb_error'] = $res->get_error_message();
+		}
+		Admin::back( 'sb-kassa', $args );
+	}
+
+	/** Nupp "Prindi kinkekaart": suunab sasipea.ee kaardi PDF-ile (allkirjastatud link, võtit brauserisse ei lähe). */
+	public static function handle_gift_pdf(): void {
+		if ( ! current_user_can( 'sb_manage_bookings' ) ) {
+			wp_die( esc_html__( 'Sul pole selleks õigust.', 'sasipea-broneering' ), 403 );
+		}
+		check_admin_referer( 'sb_kassa_gift_pdf' );
+		$url = Giftcards::pdf_link( isset( $_GET['id'] ) ? (int) $_GET['id'] : 0 );
+		if ( '' === $url ) {
+			wp_die( esc_html__( 'Kinkekaardi PDF-i ei saanud avada. Proovi uuesti või ava kaart sasipea.ee-s: WooCommerce → Kinkekaardid.', 'sasipea-broneering' ), 502 );
+		}
+		wp_redirect( $url ); // phpcs:ignore WordPress.Security.SafeRedirect -- aadress on kontrollitud: seadistatud poe host, https.
+		exit;
 	}
 
 	public static function handle_remove(): void {
@@ -2150,12 +2180,22 @@ JS;
 			$err   = is_string( $split ) ? $split : null;
 		}
 		// Kinkekaardiga makstav osa: kood peab kehtima ja jääki peab jätkuma. Uut kinkekaarti kinkekaardiga osta ei saa.
-		$gift_card = null;
-		$gift      = ! $err ? (int) $split['parts']['gift'] : 0;
+		$gift_card   = null;
+		$gift_remote = '';
+		$gift        = ! $err ? (int) $split['parts']['gift'] : 0;
 		if ( $gift > 0 ) {
 			$code      = Admin::post( 'gift_code' );
-			$gift_card = '' !== $code ? Giftcards::find( $code ) : null;
-			$err       = '' === $code ? __( 'Kirjuta kinkekaardi kood.', 'sasipea-broneering' ) : Giftcards::check_use( $gift_card, $gift, self::total( $service, $sales ) - Giftcards::sold_cents( $sales ), self::today() );
+			$payable   = self::total( $service, $sales ) - Giftcards::sold_cents( $sales );
+			if ( '' === $code ) {
+				$err = __( 'Kirjuta kinkekaardi kood.', 'sasipea-broneering' );
+			} elseif ( Integrations\GiftApi::is_code( $code ) ) {
+				// sasipea.ee kaart (SASI-…): jääk ja kehtivus küsitakse sasipea.ee-st.
+				$gift_remote = Integrations\GiftApi::normalize( $code );
+				$err         = Giftcards::remote_check( $gift_remote, $gift, $payable );
+			} else {
+				$gift_card = Giftcards::find( $code );
+				$err       = Giftcards::check_use( $gift_card, $gift, $payable, self::today() );
+			}
 		}
 		if ( $err ) {
 			Admin::back( 'sb-kassa', array( 'sb_saved' => null, 'arve' => (int) $t['id'], 'sb_error' => $err ) );
@@ -2164,6 +2204,26 @@ JS;
 		$shop = Repo::complete_shop_sales( (int) $t['id'], $t['booking_id'] ? (int) $t['booking_id'] : null );
 		if ( is_wp_error( $shop ) ) {
 			Admin::back( 'sb-kassa', array( 'sb_saved' => null, 'arve' => (int) $t['id'], 'sb_error' => __( 'Makset ei salvestatud, sest poe tellimuse tegemine ebaõnnestus: ', 'sasipea-broneering' ) . $shop->get_error_message() ) );
+		}
+		$fail = static function ( string $msg ) use ( $t ): void {
+			Admin::back( 'sb-kassa', array( 'sb_saved' => null, 'arve' => (int) $t['id'], 'sb_error' => $msg ) );
+		};
+		// Müüdavad kinkekaardid: kood (SASI-…) tehakse sasipea.ee-s. Kliendi e-posti olemasolul saadab sasipea.ee PDF-i kohe.
+		$pdf_to = sanitize_email( Admin::post( 'email' ) );
+		$issued = Giftcards::issue_for_payment( (int) $t['id'], is_email( $pdf_to ) ? $pdf_to : '' );
+		if ( is_wp_error( $issued ) ) {
+			$fail( __( 'Arvet ei kinnitatud, sest kinkekaardi müük ei õnnestunud: ', 'sasipea-broneering' ) . $issued->get_error_message() );
+		}
+		// SASI-kaardiga makstav osa võetakse kaardilt maha viimase sammuna; kui see ei õnnestu, arvet kinni ei panda.
+		if ( '' !== $gift_remote ) {
+			$used = Giftcards::remote_use( (int) $t['id'], $gift_remote, $gift );
+			if ( is_wp_error( $used ) ) {
+				$fail( __( 'Arvet ei kinnitatud: ', 'sasipea-broneering' ) . $used->get_error_message() );
+			}
+		} else {
+			// Varasem pooleli jäänud SASI-kaardi katse sellel arvel: pannakse kaardile tagasi. Kui sasipea.ee ei vasta,
+			// jääb see lehele Kinkekaardid kinnitamata toiminguks ja muu makse läheb edasi.
+			Giftcards::settle_stale( (int) $t['id'] );
 		}
 		if ( $gift_card && ! Giftcards::redeem( (int) $gift_card['id'], (int) $t['id'], $gift ) ) {
 			Admin::back( 'sb-kassa', array( 'sb_saved' => null, 'arve' => (int) $t['id'], 'sb_error' => __( 'Makset ei salvestatud, sest kinkekaardi jääk muutus vahepeal. Kontrolli koodi uuesti.', 'sasipea-broneering' ) ) );
@@ -2196,9 +2256,6 @@ JS;
 			),
 			array( 'id' => (int) $t['id'] )
 		);
-		// Müüdud kinkekaardid saavad nüüd koodi ja kehtivuse (12 kuud arve kuupäevast).
-		$buyer = (int) ( $t['client_id'] ?? 0 ) ?: (int) ( $t['booking_id'] ? ( Repo::booking( (int) $t['booking_id'] )['client_id'] ?? 0 ) : 0 );
-		Giftcards::issue_for_payment( (int) $t['id'], $buyer ?: null, Format::local( $paid_at )->format( 'Y-m-d' ) );
 		if ( $t['booking_id'] ) {
 			$b = Repo::booking( (int) $t['booking_id'] );
 			// Tasu arvestus loeb teenust broneeringu hinna ja staatuse "Kohal" järgi.
@@ -2320,7 +2377,10 @@ JS;
 		$id = (int) Admin::post( 'arve' );
 		$t  = self::ticket( $id );
 		if ( $t && 'paid' === $t['status'] ) {
-			Giftcards::refund_payment( $id ); // kinkekaardiga makstud osa läheb kaardile tagasi
+			$back = Giftcards::refund_payment( $id ); // kinkekaardiga makstud osa läheb kaardile tagasi
+			if ( is_wp_error( $back ) ) {
+				Admin::back( 'sb-kassa', array( 'sb_saved' => null, 'arve' => $id, 'sb_error' => __( 'Makset ei tühistatud, sest kinkekaardile tagastamine ei õnnestunud: ', 'sasipea-broneering' ) . $back->get_error_message() ) );
+			}
 		}
 		$wpdb->update( self::t( 'payments' ), array( 'status' => 'open', 'method' => null, 'cash_cents' => 0, 'card_cents' => 0, 'transfer_cents' => 0, 'gift_cents' => 0, 'service_lines' => null, 'service_cents' => (int) ( $t ? array_sum( array_column( self::open_service_parts( array( 'status' => 'open' ) + $t ), 'cents' ) ) ?: $t['service_cents'] : 0 ), 'cash_given_cents' => null, 'paid_at' => null, 'paid_by' => null, 'total_cents' => 0, 'emailed_at' => null ), array( 'id' => $id, 'status' => 'paid' ) );
 		Admin::back( 'sb-kassa', array( 'sb_saved' => null, 'arve' => $id ) );
@@ -2341,14 +2401,23 @@ JS;
 		if ( 'paid' === $t['status'] && ! current_user_can( 'sb_manage_settings' ) ) {
 			wp_die( esc_html__( 'Sul pole selleks õigust.', 'sasipea-broneering' ), 403 );
 		}
+		// Sellel arvel müüdud sasipea.ee kinkekaardid tühistatakse koos arvega. Kui mõnda on juba kasutatud, jääb arve alles.
+		$can = Giftcards::can_cancel_sold( (int) $t['id'] );
+		if ( is_wp_error( $can ) ) {
+			Admin::back( 'sb-kassa', array( 'sb_saved' => null, 'arve' => (int) $t['id'], 'sb_error' => __( 'Arvet ei tühistatud: ', 'sasipea-broneering' ) . $can->get_error_message() ) );
+		}
+		// Kinkekaardiga makstud osa pannakse kaardile tagasi enne, kui midagi kustutatakse.
+		$back = Giftcards::refund_payment( (int) $t['id'] );
+		if ( is_wp_error( $back ) ) {
+			Admin::back( 'sb-kassa', array( 'sb_saved' => null, 'arve' => (int) $t['id'], 'sb_error' => __( 'Arvet ei tühistatud, sest kinkekaardile tagastamine ei õnnestunud: ', 'sasipea-broneering' ) . $back->get_error_message() ) );
+		}
 		$ids = array_map( 'intval', $wpdb->get_col( $wpdb->prepare( 'SELECT id FROM ' . self::t( 'sales' ) . ' WHERE payment_id = %d OR ( booking_id IS NOT NULL AND booking_id = %d AND payment_id IS NULL ) ORDER BY id', (int) $t['id'], (int) $t['booking_id'] ) ) );
 		foreach ( $ids as $sale_id ) {
 			$res = Repo::delete_sale( $sale_id );
 			if ( is_wp_error( $res ) ) {
-				Admin::back( 'sb-kassa', array( 'sb_saved' => null, 'arve' => (int) $t['id'], 'sb_error' => __( 'Arvet ei kustutatud, sest poe tellimuse tühistamine ebaõnnestus: ', 'sasipea-broneering' ) . $res->get_error_message() ) );
+				Admin::back( 'sb-kassa', array( 'sb_saved' => null, 'arve' => (int) $t['id'], 'sb_error' => __( 'Arvet ei kustutatud: ', 'sasipea-broneering' ) . $res->get_error_message() ) );
 			}
 		}
-		Giftcards::refund_payment( (int) $t['id'] );
 		$wpdb->delete( self::t( 'payments' ), array( 'id' => (int) $t['id'] ) );
 		if ( $t['booking_id'] ) {
 			Repo::log( (int) $t['booking_id'], 'payment_deleted', array( 'payment' => (int) $t['id'] ) );

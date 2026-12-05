@@ -336,6 +336,35 @@ final class Install {
   KEY payment (payment_id)
 ) ENGINE=InnoDB $c;";
 
+		// sasipea.ee kinkekaardid (SASI-…): jääki siin EI hoita, see on ainult sasipea.ee-s. Siin on ainult see, mida kassa
+		// ise tegi: müük (kind sale: müügirida, kood, PDF-link) ja kasutamine (kind use: arve, kood, summa, viide).
+		// status: new (rida arvel, koodi veel pole), pending (päring saadeti, vastus teadmata), done,
+		// refund (tuleb tagastada, ootab kinnitust), refunded, failed.
+		$sql[] = "CREATE TABLE {$t('giftcard_remote')} (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  kind varchar(10) NOT NULL,
+  payment_id bigint(20) unsigned NOT NULL,
+  sale_id bigint(20) unsigned NULL,
+  code varchar(30) NOT NULL DEFAULT '',
+  amount_cents int(11) NOT NULL DEFAULT 0,
+  ref varchar(60) NOT NULL DEFAULT '',
+  status varchar(12) NOT NULL DEFAULT 'new',
+  expires_on date NULL,
+  left_cents int(11) NULL,
+  pdf_url text NULL,
+  pdf_at datetime NULL,
+  recipient varchar(190) NOT NULL DEFAULT '',
+  sender varchar(190) NOT NULL DEFAULT '',
+  greeting text NULL,
+  emailed tinyint(1) NOT NULL DEFAULT 0,
+  created_at datetime NOT NULL,
+  created_by bigint(20) unsigned NULL,
+  PRIMARY KEY  (id),
+  KEY payment (payment_id),
+  KEY sale (sale_id),
+  KEY code (code)
+) ENGINE=InnoDB $c;";
+
 		// Kassapäev: avamine (kes, millal, vahetusraha) ja sulgemine (kes, millal, loetud sularaha, terminali summa).
 		$sql[] = "CREATE TABLE {$t('cash_days')} (
   id bigint(20) unsigned NOT NULL AUTO_INCREMENT,

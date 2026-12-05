@@ -321,4 +321,28 @@ final class KassaTest extends TestCase {
 		$this->assertSame( array( 'A', 'B' ), array_column( $out, 'service_name' ) );
 		$this->assertSame( array( $row ), \SB\Repo::split_service_row( $row + array( 'service_lines' => null ) ) );
 	}
+
+	/** 0.67.0: sasipea.ee kinkekaardid (SASI-…): koodi äratundmine, summad, viited ja liidese vastuse tõlgendus. */
+	public function test_sasipea_ee_kinkekaardi_liides(): void {
+		$api = '\\SB\\Integrations\\GiftApi';
+		$this->assertSame( true, $api::is_code( ' sasi-abcd-2345' ) );
+		$this->assertSame( false, $api::is_code( 'SK-ABCD-2345' ) );
+		$this->assertSame( 'SASI-ABCD-2345', $api::normalize( 'sasi abcd 2345' ) );
+		$this->assertSame( 'SASI-ABCD-2345', $api::normalize( 'SASI-ABCD-2345' ) );
+		$this->assertSame( 50, $api::cents( 0.5 ) );
+		$this->assertSame( 1250, $api::cents( '12,50' ) );
+		$this->assertSame( 1999, $api::cents( 19.99 ) );
+		$this->assertSame( 0.5, $api::euros( 50 ) );
+		// Viide: sama arve esimene makse AK-12, pärast tühistust uus makse AK-12-2 (muidu loeks liides selle korduseks).
+		$this->assertSame( 'AK-12', $api::use_ref( 12, 0 ) );
+		$this->assertSame( 'AK-12-2', $api::use_ref( 12, 1 ) );
+		$this->assertSame( 'AK-12-M40', $api::sale_ref( 12, 40 ) );
+		$card = $api::card( array( 'kood' => 'SASI-ABCD-2345', 'algne' => 50, 'jaak' => '30.50', 'kehtib_kuni' => '2027-12-05', 'staatus' => 'Kehtiv', 'kehtiv' => true, 'saaja' => 'Mari', 'korduv' => true ) );
+		$this->assertSame( array( 'SASI-ABCD-2345', 5000, 3050, '2027-12-05', true, true ), array( $card['code'], $card['amount_cents'], $card['balance_cents'], $card['expires_on'], $card['valid'], $card['repeat'] ) );
+		$this->assertSame( null, $api::check_use( $card, 3050, 5000 ) );
+		$this->assertSame( true, is_string( $api::check_use( $card, 3100, 5000 ) ) ); // jääki ei jätku
+		$this->assertSame( true, is_string( $api::check_use( $card, 1000, 500 ) ) );  // kinkekaarti kinkekaardiga ei osta
+		$this->assertSame( 'Aegunud 01.12.2026', $api::check_use( array( 'valid' => false, 'message' => 'Aegunud 01.12.2026' ) + $card, 100, 5000 ) );
+		$this->assertSame( 'Kinkekaart SASI-ABCD-2345: kasutatud 20 €, jääk pärast makset 30,50 € (kehtib kuni 05.12.2027)', \SB\Giftcards::use_line( array( 'code' => 'SASI-ABCD-2345', 'amount_cents' => 2000, 'balance_cents' => 3050, 'expires_on' => '2027-12-05', 'remote' => true ) ) );
+	}
 }
